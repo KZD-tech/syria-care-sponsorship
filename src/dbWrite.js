@@ -109,14 +109,70 @@ export async function insertHistoryRecord({ orphan, previousSponsorId, sponsorId
   return saved;
 }
 
-export async function insertReportRecord({ orphan, content, userId }) {
+export const REPORT_BUCKET = 'report-attachments';
+export const REPORT_PHOTO_LIMIT = 4;
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const PHOTO_MAX_BYTES = 15 * 1024 * 1024;
+
+/** Reject files the browser cannot resize or that are clearly not photos. Returns an error message or ''. */
+export function validateReportPhotos(files) {
+  if (files.length > REPORT_PHOTO_LIMIT) return `Maksimum ${REPORT_PHOTO_LIMIT} gambar bagi setiap laporan.`;
+  const bad = files.find(f => !PHOTO_TYPES.includes(f.type));
+  if (bad) return `${bad.name}: hanya JPG, PNG atau WebP dibenarkan.`;
+  const big = files.find(f => f.size > PHOTO_MAX_BYTES);
+  if (big) return `${big.name}: saiz melebihi 15 MB.`;
+  return '';
+}
+
+/** Downscale to at most `max` px on the long side and re-encode as JPEG (also strips EXIF such as GPS location). */
+export async function compressPhoto(file, max = 1600, quality = 0.82) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Gambar tidak dapat diproses.'))), 'image/jpeg', quality));
+}
+
+/** Insert a development report, uploading its photos to private storage first (removed again if the insert fails). */
+export async function insertReportRecord({ orphan, content, userId, files = [] }) {
+  const err = validateReportPhotos(files);
+  if (err) throw new Error(err);
   const now = new Date();
-  const saved = await run(supabase.from('development_reports').insert({
-    orphan_id: orphan.dbId, title: 'Laporan perkembangan', content: String(content).trim(), report_date: now.toISOString().slice(0, 10),
-    year: now.getFullYear(), quarter: Math.floor(now.getMonth() / 3) + 1, created_by: userId || null,
-  }).select('id').single());
-  audit('report.create', 'development_reports', saved.id, { orphan: orphan.id });
-  return saved;
+  const id = globalThis.crypto?.randomUUID?.();
+  const folder = `reports/${orphan.dbId}/${id || now.getTime()}`;
+  const photos = [];
+  try {
+    for (const [i, file] of files.entries()) {
+      const blob = await compressPhoto(file);
+      const path = `${folder}/${i + 1}.jpg`;
+      const { error } = await supabase.storage.from(REPORT_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+      if (error) throw new Error(`Gambar ${i + 1} gagal dimuat naik: ${error.message}`);
+      photos.push(path);
+    }
+    const saved = await run(supabase.from('development_reports').insert({
+      ...(id ? { id } : {}), orphan_id: orphan.dbId, title: 'Laporan perkembangan', content: String(content).trim(), photos,
+      report_date: now.toISOString().slice(0, 10), year: now.getFullYear(), quarter: Math.floor(now.getMonth() / 3) + 1, created_by: userId || null,
+    }).select('id, orphan_id, title, content, photos, report_date, created_at').single());
+    audit('report.create', 'development_reports', saved.id, { orphan: orphan.id, photos: photos.length });
+    return saved;
+  } catch (error) {
+    if (photos.length) await supabase.storage.from(REPORT_BUCKET).remove(photos).catch(() => {});
+    throw error;
+  }
+}
+
+/** Short-lived links for private report photos (path -> url). */
+export async function signedPhotoUrls(paths, seconds = 3600) {
+  if (!paths.length) return {};
+  const { data, error } = await supabase.storage.from(REPORT_BUCKET).createSignedUrls(paths, seconds);
+  if (error) throw friendlyError(error);
+  return Object.fromEntries((data || []).filter(d => d.signedUrl).map(d => [d.path, d.signedUrl]));
 }
 
 export async function updateStaffRecord(member) {

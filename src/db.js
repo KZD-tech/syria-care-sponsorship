@@ -85,6 +85,12 @@ function ledgerRate(orphanRow, rows) {
   return Number(orphanRow?.monthly_amount) || (positives.length ? Math.min(...positives) : 300);
 }
 
+/** development_reports row -> report shown in the child's development history (newest first). */
+export function mapReport(row) {
+  return { id: row.id, title: row.title || 'Laporan perkembangan', content: row.content || '', photos: Array.isArray(row.photos) ? row.photos.filter(Boolean) : [],
+    date: String(row.report_date || row.created_at || '').slice(0, 10), createdAt: row.created_at || '' };
+}
+
 export function mapNgo(row) {
   return { id: row.id, code: row.code, name: row.name, fullName: row.full_name || '', country: row.country || '', contactPerson: row.contact_person || '', phone: row.phone || '', email: row.email || '', notes: row.notes || '', active: row.active !== false };
 }
@@ -173,7 +179,7 @@ export async function loadWorkspace(session) {
     fetchAll('orphans', ORPHAN_COLUMNS, 'id'),
     loadLedger(),
     fetchAll('staff_profiles', 'user_id, full_name, role, active', 'user_id'),
-    fetchAll('development_reports', 'id, orphan_id, content, report_date, created_at', 'id'),
+    fetchAll('development_reports', 'id, orphan_id, title, content, photos, report_date, created_at', 'id'),
     fetchAll('sponsorship_history', 'id, orphan_id, sponsor_id, previous_sponsor_id, action, notes, created_at', 'id'),
     fetchAll('ngos', '*', 'code'),
     fetchAll('monthly_sponsorship_counts', 'year, month, total', 'year'),
@@ -197,7 +203,12 @@ export async function loadWorkspace(session) {
   const byDbId = new Map(orphans.map(o => [o.dbId, o]));
   // Latest development report per child, and the child's sponsorship history (oldest first).
   [...reportRows].sort((a, b) => String(a.report_date || a.created_at).localeCompare(String(b.report_date || b.created_at)))
-    .forEach(r => { const o = byDbId.get(r.orphan_id); if (o && r.content) o.update = r.content; });
+    .forEach(r => {
+      const o = byDbId.get(r.orphan_id);
+      if (!o) return;
+      (o.reports ||= []).unshift(mapReport(r));
+      if (r.content) o.update = r.content;
+    });
   [...historyRows].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
     .forEach(h => { const o = byDbId.get(h.orphan_id); if (o) (o.history ||= []).push(mapHistory(h, o, sponsorsById)); });
   const toPayment = p => {

@@ -6,6 +6,7 @@ import { getMonthPayment, getOrphanLedger, getMonthlyAmount, monthLabel, payment
 import { TODAY, getSponsorshipStatus } from './domain';
 import { downloadProfilePDF, previewProfilePDF } from './lazyPdf.js';
 import SponsorPayments from './SponsorPayments.jsx';
+import DevelopmentReports from './DevelopmentReports.jsx';
 import SponsorLedgerGrid from './SponsorLedgerGrid.jsx';
 
 const RECORD_STATUS = { active: 'Aktif', tabung_yatim: 'Tabung Yatim', inactive: 'Tidak aktif' };
@@ -14,11 +15,8 @@ const Field = ({ label, wide = false, children }) => <div className={wide ? 'col
 
 const formatDate = d => d ? new Date(`${d}T00:00:00`).toLocaleDateString('ms-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Belum ditetapkan';
 
-export function OrphanProfilePage({ orphan, sponsors, role, onBack, onEdit, onAssign, onConsent, onSaveUpdate, onSponsor }) {
+export function OrphanProfilePage({ orphan, sponsors, role, onBack, onEdit, onAssign, onConsent, onAddReport, onSponsor }) {
   const sponsor = sponsors.find(s => s.id === orphan.sponsorId);
-  const [update, setUpdate] = useState(orphan.update || '');
-  const [saved, setSaved] = useState(false);
-  const submit = e => { e.preventDefault(); onSaveUpdate({ ...orphan, update }); setSaved(true); setTimeout(() => setSaved(false), 3000); };
   const sponsorship = getSponsorshipStatus(orphan);
   const status = { active: 'Aktif', expiring: 'Hampir tamat', inactive: 'Tidak aktif' }[sponsorship];
   const statusClass = `status-${sponsorship}`;
@@ -88,7 +86,7 @@ export function OrphanProfilePage({ orphan, sponsors, role, onBack, onEdit, onAs
 
       {orphan.notes && <div className="mt-4 rounded-xl bg-slate-50 p-4 text-xs"><p className="font-semibold text-slate-600">Catatan</p><p className="mt-2 leading-relaxed text-slate-500">{orphan.notes}</p></div>}</section>
       <section className="card p-5"><div className="flex items-center gap-2"><WalletCards size={18} className="text-teal-600" /><h2 className="text-sm font-bold">Tempoh & Dokumen</h2></div><div className="mt-4 rounded-xl bg-teal-50 p-4 text-xs"><p className="font-semibold text-teal-700">Pakej {orphan.durationMonths} bulan · Bayaran bulanan</p><p className="mt-2 text-teal-700">{formatDate(orphan.startDate)} — {formatDate(orphan.endDate)}</p></div>{orphan.sponsorId ? <button onClick={() => onConsent(orphan)} className="btn btn-primary mt-4 w-full text-xs"><FileSignature size={16} />{role === 'admin' ? 'Urus Surat Persetujuan' : orphan.consent?.signedAt ? 'Lihat Surat Ditandatangani' : 'Sign Digital Online'}</button> : <p className="mt-4 text-xs text-slate-400">Surat persetujuan tersedia selepas penaja dipadankan.</p>}</section></div>
-      <div className="space-y-5 lg:col-span-2"><section className="card p-5 sm:p-6"><div className="flex items-center justify-between"><div><h2 className="text-base font-bold">Perkembangan Anak</h2><p className="mt-1 text-xs text-slate-400">Kemas kini perkembangan terus di halaman ini.</p></div><GraduationCap size={20} className="text-teal-600" /></div><form onSubmit={submit} className="mt-4"><label className="text-xs font-semibold text-slate-600">Perkembangan terkini<textarea aria-label="Perkembangan anak" required maxLength={1000} rows="5" className="input mt-2 leading-relaxed" value={update} onChange={e => setUpdate(e.target.value)} placeholder="Contoh: kehadiran sekolah, pencapaian akademik atau aktiviti terkini..." /></label><div className="mt-3 flex items-center justify-between gap-3"><p className="text-[11px] text-slate-400">Perubahan akan dipaparkan pada Laporan Perkembangan.</p><button className="btn btn-primary text-xs"><Check size={15} />Simpan Perkembangan</button></div>{saved && <p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700">Perkembangan berjaya disimpan.</p>}</form></section><section className="card p-5 sm:p-6"><SponsorshipHistory orphan={orphan} sponsors={sponsors} compact onSponsor={role === 'admin' ? onSponsor : undefined} /></section></div></div>
+      <div className="space-y-5 lg:col-span-2"><DevelopmentReports orphan={orphan} canEdit={role === 'admin'} onAddReport={(content, files) => onAddReport(orphan, content, files)} /><section className="card p-5 sm:p-6"><SponsorshipHistory orphan={orphan} sponsors={sponsors} compact onSponsor={role === 'admin' ? onSponsor : undefined} /></section></div></div>
   </div>;
 }
 
