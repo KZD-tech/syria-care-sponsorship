@@ -8,6 +8,7 @@ import ToastStack from './ui/ToastStack.jsx';
 import { WorkspaceSkeleton } from './ui/Skeleton.jsx';
 import { motionTokens } from './ui/motionTokens';
 import { paginate } from './masterlistStats';
+import { canOpen, pathFor, routeFrom } from './router';
 import { LayoutDashboard, HeartHandshake, Users, Bell, Search, Plus, ChevronDown, ChevronUp, Menu, X, LogOut, CalendarDays, ArrowUpRight, GraduationCap, Pencil, Check, Clock3, ShieldCheck, HandHeart, CircleHelp, Settings, Camera, Trash2, Send, Mail, MessageCircle, FileSignature, UserCog, History, UserRound, WalletCards, Share2, Copy, ExternalLink, BarChart3, ChartColumn, Handshake, MapPin, Upload, LogIn } from 'lucide-react';
 import { getSponsorshipStatus, sortOrphans, TODAY } from './domain';
 import { addMonths, getReminders, reminderMessage } from './reminders';
@@ -525,18 +526,57 @@ function Workspace({ data, onLogout }) {
   const session = data.user;
   const activeSponsorId = session.sponsorId || null;
   const role = session.role === 'sponsor' ? 'sponsor' : 'admin';
-  const [page, setPage] = useState(session.role === 'sponsor' ? 'myProfile' : 'dashboard');
+  // Initial page comes from the URL (refresh, bookmark, shared link), checked against the user's role.
+  const access = { role: session.role === 'sponsor' ? 'sponsor' : 'admin', canManageStaff: canManageStaff(session) };
+  const homePage = session.role === 'sponsor' ? 'myProfile' : 'dashboard';
+  const [initial] = useState(() => {
+    const route = routeFrom(window.location.pathname);
+    if (route.page === 'orphanProfile') { const o = data.orphans.find(x => x.id === route.id); return o ? { page: 'orphanProfile', orphan: o } : { page: 'orphans' }; }
+    if (route.page === 'sponsorProfile' && access.role === 'admin') { const sp = data.sponsors.find(x => x.id === route.id); return sp ? { page: 'sponsorProfile', sponsor: sp } : { page: 'sponsors' }; }
+    return { page: canOpen(route.page, access) ? route.page : homePage };
+  });
+  const [page, setPage] = useState(initial.page);
   const [sidebar, setSidebar] = useState(false);
   const [orphans, setOrphans] = useState(data.orphans);
   const [sponsors, setSponsors] = useState(data.sponsors);
   const [staff, setStaff] = useState(data.staff);
   const currentUser = session;
   const [modal, setModal] = useState(null);
-  const [selected, setSelected] = useState(null);
-  const [selectedSponsor, setSelectedSponsor] = useState(null);
+  const [selected, setSelected] = useState(initial.orphan || null);
+  const [selectedSponsor, setSelectedSponsor] = useState(initial.sponsor || null);
+
+  // Keep the URL in step with the page so Back/Forward work. A first visit to an unknown or forbidden URL is replaced, not stacked.
+  const firstSync = useRef(true);
+  useEffect(() => {
+    const path = pathFor(page, page === 'orphanProfile' ? selected?.id : page === 'sponsorProfile' ? selectedSponsor?.id : null);
+    if (window.location.pathname !== path) {
+      window.history[firstSync.current ? 'replaceState' : 'pushState']({}, '', path);
+      if (!firstSync.current) window.scrollTo(0, 0);
+    }
+    firstSync.current = false;
+  }, [page, selected?.id, selectedSponsor?.id]);
+
+  // Back/Forward: restore the page (and the child or sponsor it showed) from the URL, and close any open dialog.
+  const latest = useRef({ orphans: data.orphans, sponsors: data.sponsors });
+  useEffect(() => {
+    const onPop = () => {
+      const route = routeFrom(window.location.pathname);
+      setModal(null);
+      if (route.page === 'orphanProfile') {
+        const o = latest.current.orphans.find(x => x.id === route.id);
+        if (o) { setSelected(o); setPage('orphanProfile'); } else setPage('orphans');
+      } else if (route.page === 'sponsorProfile' && access.role === 'admin') {
+        const sp = latest.current.sponsors.find(x => x.id === route.id);
+        if (sp) { setSelectedSponsor(sp); setPage('sponsorProfile'); } else setPage('sponsors');
+      } else setPage(canOpen(route.page, access) ? route.page : homePage);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [access.role, access.canManageStaff, homePage]); // eslint-disable-line react-hooks/exhaustive-deps
   const [toasts, setToasts] = useState([]);
   const [payments, setPayments] = useState(data.payments);
   const [ngos, setNgos] = useState(data.ngos || []);
+  useEffect(() => { latest.current = { orphans, sponsors }; }, [orphans, sponsors]);
   const [ledgerCells, setLedgerCells] = useState(data.ledgerCells || []);
 
   const handleLogout = () => { onLogout(); };

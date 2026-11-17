@@ -1,0 +1,34 @@
+// URL <-> page mapping so the browser Back/Forward buttons, refresh and bookmarks work.
+const PATHS = {
+  dashboard: '/', orphans: '/anak-yatim', orphanProfile: '/anak-yatim', sponsors: '/penaja', sponsorProfile: '/penaja',
+  analytics: '/analisis', ngos: '/ngo', payments: '/bayaran', annualReport: '/laporan-tahunan', reminders: '/peringatan',
+  consents: '/surat-persetujuan', staff: '/team', updates: '/perkembangan', myProfile: '/profil-saya',
+};
+const DETAIL = { orphanProfile: true, sponsorProfile: true };
+const SPONSOR_PAGES = new Set(['dashboard', 'orphans', 'orphanProfile', 'updates', 'myProfile']);
+
+export function pathFor(page, id) {
+  const base = PATHS[page] ?? '/';
+  return DETAIL[page] && id ? `${base}/${encodeURIComponent(id)}` : base;
+}
+
+/** '/anak-yatim/D240670' -> { page: 'orphanProfile', id: 'D240670' }; unknown paths -> { page: null }. */
+export function routeFrom(pathname) {
+  const parts = String(pathname || '/').replace(/\/+$/, '').split('/').filter(Boolean).map(p => { try { return decodeURIComponent(p); } catch { return p; } });
+  if (!parts.length) return { page: 'dashboard', id: null };
+  const base = `/${parts[0]}`;
+  if (parts.length === 2 && base === PATHS.orphans) return { page: 'orphanProfile', id: parts[1] };
+  if (parts.length === 2 && base === PATHS.sponsors) return { page: 'sponsorProfile', id: parts[1] };
+  if (parts.length > 1) return { page: null, id: null };
+  const page = Object.keys(PATHS).find(key => !DETAIL[key] && PATHS[key] === base);
+  return { page: page ?? null, id: null };
+}
+
+/** Whether a role may open a page. Sponsors only see their own area; staff management needs super admin. */
+export function canOpen(page, { role, canManageStaff = false } = {}) {
+  if (!page) return false;
+  if (role === 'sponsor') return SPONSOR_PAGES.has(page);
+  if (page === 'myProfile') return false;
+  if (page === 'staff') return canManageStaff;
+  return page in PATHS;
+}
