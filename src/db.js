@@ -93,7 +93,7 @@ export function mapOrphan(row, sponsorsById, ledgerRows = []) {
     notes: row.import_notes || '', endOfContract: endMonth ? MONTH_NAMES[endMonth - 1] : '', contractYear: endDate ? Number(endDate.slice(0, 4)) : '',
     endDate, startDate, durationMonths, lastPaymentDate: lastPaid, ledger,
     image: row.photo_url || null,
-    photo: initials, color: gender === 'Perempuan' ? '#fce7f3' : '#dbeafe', school: row.location || '', guardian: row.mother_name || row.father_name || '',
+    photo: initials, color: gender === 'Perempuan' ? '#fce7f3' : '#dbeafe', school: row.school || '', guardian: row.mother_name || row.father_name || '',
     update: '', monthlyAmount: Number(row.monthly_amount) || (amounts.length ? Math.min(...amounts) : 300),
   };
 }

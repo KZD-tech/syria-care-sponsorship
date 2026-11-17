@@ -148,7 +148,6 @@ export const ORPHAN_COLUMNS = [
   { key: 'motherName', label: 'Nama ibu' },
   { key: 'guardian', label: 'Penjaga' },
   { key: 'location', label: 'Lokasi' },
-  { key: 'school', label: 'Sekolah' },
   { key: 'sponsorLabel', label: 'Penaja' },
   { key: 'sponsorTel', label: 'Telefon penaja' },
   { key: 'sponsorEmail', label: 'Emel penaja' },

@@ -8,7 +8,7 @@ import ToastStack from './ui/ToastStack.jsx';
 import { WorkspaceSkeleton } from './ui/Skeleton.jsx';
 import { motionTokens } from './ui/motionTokens';
 import { paginate } from './masterlistStats';
-import { LayoutDashboard, HeartHandshake, Users, Bell, Search, Plus, ChevronDown, ChevronUp, Menu, X, LogOut, CalendarDays, ArrowUpRight, GraduationCap, Pencil, Check, Clock3, ShieldCheck, HandHeart, CircleHelp, Settings, Camera, Trash2, Send, Mail, MessageCircle, FileSignature, UserCog, History, UserRound, WalletCards, Share2, Copy, ExternalLink, BarChart3, ChartColumn, Upload, LogIn } from 'lucide-react';
+import { LayoutDashboard, HeartHandshake, Users, Bell, Search, Plus, ChevronDown, ChevronUp, Menu, X, LogOut, CalendarDays, ArrowUpRight, GraduationCap, Pencil, Check, Clock3, ShieldCheck, HandHeart, CircleHelp, Settings, Camera, Trash2, Send, Mail, MessageCircle, FileSignature, UserCog, History, UserRound, WalletCards, Share2, Copy, ExternalLink, BarChart3, ChartColumn, MapPin, Upload, LogIn } from 'lucide-react';
 import { getSponsorshipStatus, sortOrphans, TODAY } from './domain';
 import { addMonths, getReminders, reminderMessage } from './reminders';
 import { loadWorkspace, mapOrphan, mapHistory, ledgerLabel } from './db';
@@ -104,7 +104,7 @@ function OrphanForm({ orphan, sponsors, onSave, onClose, focusSponsor = false })
     sponsorId: form.sponsorId || null,
     photo: form.name.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase(),
     color: form.color || (form.gender === 'Perempuan' ? '#fce7f3' : '#dbeafe'),
-    school: form.school || form.location,
+    school: form.school || '',
     guardian: form.guardian || form.motherName || form.fatherName,
     endDate: form.endDate || autoEndDate(form.endOfContract, form.contractYear),
   }); }} className="space-y-4">
@@ -181,7 +181,7 @@ function OrphanForm({ orphan, sponsors, onSave, onClose, focusSponsor = false })
 function SponsorAssignForm({ orphan, sponsors, onSave, onClose }) {
   const [form, setForm] = useState({ ...orphan, sponsorId: orphan.sponsorId || '', startDate: orphan.startDate || TODAY, durationMonths: orphan.durationMonths || 6 });
   return <form onSubmit={e => { e.preventDefault(); onSave({ ...orphan, sponsorId: form.sponsorId || null, startDate: form.startDate, durationMonths: Number(form.durationMonths), endDate: form.sponsorId ? addMonths(form.startDate, Number(form.durationMonths)) : '' }); }} className="space-y-5">
-    <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-4"><Avatar orphan={orphan} /><div><p className="text-sm font-semibold">{orphan.name}</p><p className="mt-1 text-xs text-slate-400">{orphan.id} · {orphan.school}</p></div></div>
+    <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-4"><Avatar orphan={orphan} /><div><p className="text-sm font-semibold">{orphan.name}</p><p className="mt-1 text-xs text-slate-400">{orphan.id}{orphan.location ? ` · ${orphan.location}` : ''}</p></div></div>
     <label className="block text-xs font-semibold text-slate-600">Pilih penaja<select autoFocus aria-label="Pilih penaja" className="input mt-1.5" value={form.sponsorId} onChange={e => setForm({ ...form, sponsorId: e.target.value })}><option value="">Belum ditaja</option>{sponsors.map(s => <option key={s.id} value={s.id}>{s.name} — {s.type} (RM {s.monthly}/bulan)</option>)}</select></label>
     <p className="rounded-lg bg-teal-50 p-3 text-xs leading-relaxed text-teal-700">Satu penaja boleh menaja lebih daripada seorang anak. Pilih “Belum ditaja” untuk mengeluarkan penaja sedia ada.</p>
     <div><p className="text-xs font-semibold text-slate-600">Tempoh komitmen tajaan</p><div className="mt-2 grid grid-cols-2 gap-3">{[6, 12].map(months => <button type="button" key={months} onClick={() => setForm({ ...form, durationMonths: months })} className={`rounded-xl border p-4 text-left transition ${Number(form.durationMonths) === months ? 'border-teal-500 bg-teal-50 ring-2 ring-teal-100' : 'border-slate-200 bg-white hover:bg-slate-50'}`}><span className={`text-xl font-bold ${Number(form.durationMonths) === months ? 'text-teal-700' : 'text-slate-700'}`}>{months} bulan</span><span className="mt-1 block text-[11px] text-slate-400">Bayaran setiap bulan</span></button>)}</div><p className="mt-2 text-[11px] text-slate-400">Tamat pada {formatDate(addMonths(form.startDate, Number(form.durationMonths)))}. Tiada bayaran lump sum diperlukan.</p></div>
@@ -314,7 +314,7 @@ function csvToOrphans(text, sponsors) {
       ledger,
       photo: (name || id).slice(0, 2).toUpperCase(),
       color: gender === 'Perempuan' ? '#fce7f3' : '#dbeafe',
-      school: csvKey(get('location')), guardian: get('motherName') || get('fatherName'),
+      school: '', guardian: get('motherName') || get('fatherName'),
       update: 'Profil diimport daripada CSV OrphanAid.',
       monthlyAmount: monthlyAmount || 300,
     });
@@ -381,7 +381,7 @@ function Orphans({ orphans, sponsors, role, onAdd, onEdit, onAssign, onImport, s
   const scoped = useMemo(() => orphans.filter(o => role === 'admin' || o.sponsorId === sponsorId), [orphans, role, sponsorId]);
   const ngoOptions = useMemo(() => [...new Set([...NGO_CHOICES, ...scoped.map(o => o.ngo).filter(Boolean)])].sort(), [scoped]);
   const modeOptions = useMemo(() => [...new Set([...MODE_CHOICES, ...scoped.map(o => o.modeOfPayment).filter(Boolean)])].sort(), [scoped]);
-  const visible = useMemo(() => sortOrphans(scoped.filter(o => (filter === 'all' || getSponsorshipStatus(o) === filter) && (ngoFilter === 'all' || o.ngo === ngoFilter) && (statusFilter === 'all' || o.status === statusFilter) && (modeFilter === 'all' || o.modeOfPayment === modeFilter) && `${o.name} ${o.id} ${o.scCode} ${o.school} ${o.location} ${o.ngo} ${o.sponsorName} ${sponsorNames.get(o.sponsorId) || ''}`.toLowerCase().includes(search.toLowerCase())), sortKey, sortDir), [scoped, sponsorNames, filter, ngoFilter, statusFilter, modeFilter, search, sortKey, sortDir]);
+  const visible = useMemo(() => sortOrphans(scoped.filter(o => (filter === 'all' || getSponsorshipStatus(o) === filter) && (ngoFilter === 'all' || o.ngo === ngoFilter) && (statusFilter === 'all' || o.status === statusFilter) && (modeFilter === 'all' || o.modeOfPayment === modeFilter) && `${o.name} ${o.id} ${o.scCode} ${o.location} ${o.ngo} ${o.sponsorName} ${sponsorNames.get(o.sponsorId) || ''}`.toLowerCase().includes(search.toLowerCase())), sortKey, sortDir), [scoped, sponsorNames, filter, ngoFilter, statusFilter, modeFilter, search, sortKey, sortDir]);
   const statusCounts = useMemo(() => scoped.reduce((acc, o) => { const k = getSponsorshipStatus(o); acc[k] = (acc[k] || 0) + 1; return acc; }, {}), [scoped]);
   const filterKey = JSON.stringify([filter, search, ngoFilter, statusFilter, modeFilter, sortKey, sortDir]);
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
@@ -438,12 +438,12 @@ function ReminderPreview({ reminder, onClose, onSent }) {
 
 function UpdateForm({ orphan, onSave, onClose }) {
   const [update, setUpdate] = useState(orphan.update);
-  return <form onSubmit={e => { e.preventDefault(); onSave({ ...orphan, update }); }} className="space-y-4"><div className="flex items-center gap-3 rounded-xl bg-slate-50 p-4"><Avatar orphan={orphan} /><div><p className="text-sm font-semibold">{orphan.name}</p><p className="mt-1 text-xs text-slate-400">{orphan.id} · {orphan.school}</p></div></div><label className="block text-xs font-semibold text-slate-600">Perkembangan terkini<textarea autoFocus aria-label="Perkembangan terkini" required maxLength={1000} rows="6" className="input mt-2 leading-relaxed" value={update} onChange={e => setUpdate(e.target.value)} placeholder="Contoh: kehadiran, pencapaian akademik atau aktiviti terkini..." /></label><p className="text-[11px] text-slate-400">Perubahan akan dipaparkan pada halaman Laporan Perkembangan.</p><div className="flex justify-end gap-2"><button type="button" className="btn btn-light" onClick={onClose}>Batal</button><button className="btn btn-primary"><Check size={16} />Simpan Perkembangan</button></div></form>;
+  return <form onSubmit={e => { e.preventDefault(); onSave({ ...orphan, update }); }} className="space-y-4"><div className="flex items-center gap-3 rounded-xl bg-slate-50 p-4"><Avatar orphan={orphan} /><div><p className="text-sm font-semibold">{orphan.name}</p><p className="mt-1 text-xs text-slate-400">{orphan.id}{orphan.location ? ` · ${orphan.location}` : ''}</p></div></div><label className="block text-xs font-semibold text-slate-600">Perkembangan terkini<textarea autoFocus aria-label="Perkembangan terkini" required maxLength={1000} rows="6" className="input mt-2 leading-relaxed" value={update} onChange={e => setUpdate(e.target.value)} placeholder="Contoh: kehadiran, pencapaian akademik atau aktiviti terkini..." /></label><p className="text-[11px] text-slate-400">Perubahan akan dipaparkan pada halaman Laporan Perkembangan.</p><div className="flex justify-end gap-2"><button type="button" className="btn btn-light" onClick={onClose}>Batal</button><button className="btn btn-primary"><Check size={16} />Simpan Perkembangan</button></div></form>;
 }
 
 function Updates({ orphans, role, onEdit, sponsorId = 1 }) {
   const visible = role === 'admin' ? orphans : orphans.filter(o => o.sponsorId === sponsorId);
-  return <div className="fade-in space-y-5"><div><p className="eyebrow mb-2 text-teal-600">Perkembangan mereka</p><h1 className="text-2xl font-bold sm:text-[28px]">Laporan Perkembangan</h1><p className="mt-1.5 text-sm text-slate-500">Ikuti pencapaian dan aktiviti terkini anak tajaan.</p></div><div className="max-w-3xl space-y-4">{visible.map(o => <div key={o.id} className="card flex gap-4 p-5"><Avatar orphan={o} size="h-11 w-11" /><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-bold">{o.name}</h2><span className="text-[11px] text-slate-400">10 Nov 2026</span></div><p className="mt-2 text-sm leading-relaxed text-slate-600">{o.update}</p><p className="mt-3 flex items-center gap-1.5 text-[11px] text-slate-400"><GraduationCap size={14} />{o.school}</p></div><button onClick={() => onEdit(o)} aria-label={`Edit perkembangan ${o.name}`} title="Edit perkembangan" className="ml-auto h-fit shrink-0 rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-700"><Pencil size={16} /></button></div>)}</div></div>;
+  return <div className="fade-in space-y-5"><div><p className="eyebrow mb-2 text-teal-600">Perkembangan mereka</p><h1 className="text-2xl font-bold sm:text-[28px]">Laporan Perkembangan</h1><p className="mt-1.5 text-sm text-slate-500">Ikuti pencapaian dan aktiviti terkini anak tajaan.</p></div><div className="max-w-3xl space-y-4">{visible.map(o => <div key={o.id} className="card flex gap-4 p-5"><Avatar orphan={o} size="h-11 w-11" /><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-bold">{o.name}</h2><span className="text-[11px] text-slate-400">10 Nov 2026</span></div><p className="mt-2 text-sm leading-relaxed text-slate-600">{o.update}</p><p className="mt-3 flex items-center gap-1.5 text-[11px] text-slate-400"><MapPin size={14} />{o.location || 'Lokasi tidak dinyatakan'}</p></div><button onClick={() => onEdit(o)} aria-label={`Edit perkembangan ${o.name}`} title="Edit perkembangan" className="ml-auto h-fit shrink-0 rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-700"><Pencil size={16} /></button></div>)}</div></div>;
 }
 
 /* ---------- LAPORAN TAHUNAN ---------- */
