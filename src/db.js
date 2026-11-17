@@ -30,41 +30,49 @@ const statusFromDb = value => {
 };
 
 export function mapSponsor(row) {
-  return { id: row.id, name: row.name, email: row.email || '', phone: row.phone || '', address: row.address || '', type: 'Individu', monthly: 300 };
+  return { id: row.id, name: row.name, email: row.email || '', phone: row.phone || '', address: row.address || '', type: 'Individu', monthly: Number(row.monthly_amount) || 300 };
 }
 
+const ym = (year, month) => `${year}-${String(month).padStart(2, '0')}`;
+
+/** ledgerRows: payments of this child as { year, month (1-12), amount, status }. */
 export function mapOrphan(row, sponsorsById, ledgerRows = []) {
   const sponsor = row.sponsor_id ? sponsorsById.get(row.sponsor_id) : null;
-  const gender = row.gender === 'FEMALE' ? 'Perempuan' : 'Lelaki';
+  const gender = /^(F|P)/i.test(row.gender || '') ? 'Perempuan' : 'Lelaki';
   const ledger = {};
-  let lastPaid = '';
   const amounts = [];
-  ledgerRows.forEach(({ month, amount }) => {
-    const [y, m] = month.split('-').map(Number);
-    const label = LEDGER_MONTHS[(y - 2025) * 12 + (m - 1)];
+  let lastPaid = '';
+  [...ledgerRows].sort((a, b) => a.year - b.year || a.month - b.month).forEach(({ year, month, amount, status }) => {
+    const label = LEDGER_MONTHS[(year - 2025) * 12 + (month - 1)];
     const value = Number(amount);
-    if (!label || !(value > 0)) return;
+    if (!label || !(value > 0) || status === 'cancelled') return;
     ledger[label] = value;
     amounts.push(value);
-    if (month.slice(0, 7) <= TODAY.slice(0, 7) && month.slice(0, 7) > lastPaid.slice(0, 7)) lastPaid = month.slice(0, 7) + '-01';
+    const key = ym(year, month);
+    if (key <= TODAY.slice(0, 7) && key > lastPaid.slice(0, 7)) lastPaid = `${key}-01`;
   });
-  const endDate = row.contract_end_month && row.contract_end_year
-    ? `${row.contract_end_year}-${String(row.contract_end_month).padStart(2, '0')}-28` : '';
+  const endDate = row.sponsorship_end ? String(row.sponsorship_end).slice(0, 10) : '';
   const durationMonths = row.payment_mode === '6 MONTHS' ? 6 : 12;
-  const startDate = endDate && sponsor ? `${addMonths(endDate, -durationMonths).slice(0, 8)}01` : '';
-  const initials = (row.name || row.code_no).slice(0, 2).toUpperCase();
+  const startDate = row.sponsorship_start ? String(row.sponsorship_start).slice(0, 10)
+    : endDate && sponsor ? `${addMonths(endDate, -durationMonths).slice(0, 8)}01` : '';
+  const source = String(row.source_status || '').toUpperCase();
+  const status = source.includes('TABUNG') ? 'tabung_yatim' : row.status === 'active' ? 'active' : 'inactive';
+  const code = row.external_id || row.id;
+  const initials = String(row.name || code).slice(0, 2).toUpperCase();
+  const endMonth = endDate ? Number(endDate.slice(5, 7)) : 0;
   return {
-    id: row.code_no, dbId: row.id, name: row.name, arabicName: row.arabic_name || '', photoId: row.photo_ref || row.code_no,
-    status: statusFromDb(row.status), ngo: row.ngo || '', scCode: row.sc_code || '', gender,
-    yearOfBirth: row.year_of_birth || '', age: row.year_of_birth ? Number(TODAY.slice(0, 4)) - row.year_of_birth : '',
+    id: code, dbId: row.id, name: row.name, arabicName: row.arabic_name || '', photoId: row.photo_id || code,
+    status, ngo: row.ngo || '', scCode: row.sc_code || '', gender,
+    yearOfBirth: row.year_of_birth || '', age: row.year_of_birth ? Number(TODAY.slice(0, 4)) - row.year_of_birth : row.age || '',
     fatherName: row.father_name || '', motherName: row.mother_name || '', location: row.location || '',
     ...(sponsor ? { sponsorId: sponsor.id } : {}),
     sponsorName: sponsor?.name || '', sponsorTel: sponsor?.phone || '', sponsorEmail: sponsor?.email || '', sponsorAddress: sponsor?.address || '',
-    typeOfPayment: row.payment_type || '', modeOfPayment: row.payment_mode || '', toSend: row.to_send || '',
-    notes: row.notes || '', endOfContract: row.contract_end_month ? MONTH_NAMES[row.contract_end_month - 1] : '', contractYear: row.contract_end_year || '',
+    typeOfPayment: row.payment_type || '', modeOfPayment: row.payment_mode || '', toSend: row.documents_to_send || '',
+    notes: row.import_notes || '', endOfContract: endMonth ? MONTH_NAMES[endMonth - 1] : '', contractYear: endDate ? Number(endDate.slice(0, 4)) : '',
     endDate, startDate, durationMonths, lastPaymentDate: lastPaid, ledger,
+    image: row.photo_url || null,
     photo: initials, color: gender === 'Perempuan' ? '#fce7f3' : '#dbeafe', school: row.location || '', guardian: row.mother_name || row.father_name || '',
-    update: '', monthlyAmount: amounts.length ? Math.min(...amounts) : 300,
+    update: '', monthlyAmount: Number(row.monthly_amount) || (amounts.length ? Math.min(...amounts) : 300),
   };
 }
 
@@ -84,21 +92,22 @@ export async function loadWorkspace(session) {
   const user = await resolveIdentity(session);
   if (!user) return { user: null };
   const [sponsorRows, orphanRows, paymentRows, staffRows] = await Promise.all([
-    fetchAll('sponsors', 'id, name, phone, email, address', 'name'),
-    fetchAll('orphans', '*', 'code_no'),
-    fetchAll('monthly_payments', 'orphan_id, month, amount', 'month'),
-    user.staffRole === 'admin' ? fetchAll('staff_profiles', 'user_id, full_name, role, active', 'full_name') : Promise.resolve([]),
+    fetchAll('sponsors', 'id, name, phone, email, address, monthly_amount', 'id'),
+    fetchAll('orphans', '*', 'id'),
+    fetchAll('payments', 'id, orphan_id, sponsor_id, amount, month, year, payment_date, payment_method, reference_number, status', 'id'),
+    user.staffRole === 'admin' ? fetchAll('staff_profiles', 'user_id, full_name, role, active', 'user_id') : Promise.resolve([]),
   ]);
-  const sponsors = sponsorRows.map(mapSponsor);
+  const sponsors = sponsorRows.map(mapSponsor).sort((a, b) => a.name.localeCompare(b.name, 'ms'));
   const sponsorsById = new Map(sponsors.map(s => [s.id, s]));
   const ledgerByOrphan = new Map();
   paymentRows.forEach(p => { (ledgerByOrphan.get(p.orphan_id) || ledgerByOrphan.set(p.orphan_id, []).get(p.orphan_id)).push(p); });
-  const orphans = orphanRows.map(row => mapOrphan(row, sponsorsById, ledgerByOrphan.get(row.id)));
+  const orphans = orphanRows.map(row => mapOrphan(row, sponsorsById, ledgerByOrphan.get(row.id))).sort((a, b) => a.id.localeCompare(b.id, 'ms', { numeric: true }));
   const byDbId = new Map(orphans.map(o => [o.dbId, o]));
-  const payments = paymentRows.filter(p => Number(p.amount) > 0 && byDbId.has(p.orphan_id)).map(p => {
+  const payments = paymentRows.filter(p => Number(p.amount) > 0 && p.status !== 'cancelled' && byDbId.has(p.orphan_id)).map(p => {
     const o = byDbId.get(p.orphan_id);
-    return { id: `DB-${o.id}-${p.month.slice(0, 7)}`, orphanId: o.id, orphanName: o.name, sponsorId: o.sponsorId ?? null, sponsorName: o.sponsorName,
-      month: p.month.slice(0, 7), amount: Number(p.amount), paidAt: p.month, reference: '', method: 'Pindahan Bank', actor: 'Import', createdAt: p.month };
+    const month = ym(p.year, p.month);
+    return { id: p.id, orphanId: o.id, orphanName: o.name, sponsorId: p.sponsor_id ?? o.sponsorId ?? null, sponsorName: o.sponsorName,
+      month, amount: Number(p.amount), paidAt: p.payment_date || `${month}-01`, reference: p.reference_number || '', method: p.payment_method || 'Pindahan Bank', actor: 'Import', createdAt: `${month}-01` };
   });
   const staff = staffRows.length
     ? staffRows.map(s => ({ id: s.user_id, name: s.full_name, email: '', role: STAFF_ROLE_MAP[s.role] || 'viewer', active: s.active }))

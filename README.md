@@ -77,12 +77,6 @@ Design and implementation checklist are in `docs/superpowers/`. No credentials a
 
 ## Database setup (Supabase)
 
-1. In the Supabase SQL Editor, run in order: `0000_archive_legacy_tables.sql` (renames old legacy tables to `*_legacy`, no data deleted), `0001_core_schema.sql` (schema + RLS) and `0002_remove_legacy_staff_policies.sql`. All three are safe to re-run.
-2. Generate the import files locally from the authorised CSV exports (output is git-ignored):
-
-   ```sh
-   python3 scripts/build_import_sql.py MASTERLIST.csv REPORT.csv
-   ```
-
-3. Run `private-data/import/01_sponsors_orphans.sql`, `02_payments.sql`, then `03_report.sql` in the SQL Editor. They are idempotent.
-4. Create staff accounts in Supabase Auth, then add each to `public.staff_profiles` with a role (`admin`, `staff` or `viewer`). Never use the service-role key in the browser.
+See `supabase/README.md`. The live project already holds the imported records; access is controlled by
+Row Level Security through `public.staff_profiles` (roles `admin`, `staff`, `viewer`). Create staff accounts in
+Supabase Auth, then add each to `public.staff_profiles`. Never use the service-role key in the browser.
