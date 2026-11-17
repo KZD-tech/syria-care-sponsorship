@@ -58,7 +58,12 @@ export function mapHistory(row, orphan, sponsorsById) {
 }
 
 /** ledgerRows: payments of this child as { year, month (1-12), amount, status }. */
-export function mapOrphan(row, sponsorsById, ledgerRows = []) {
+export function mapNgo(row) {
+  return { id: row.id, code: row.code, name: row.name, fullName: row.full_name || '', country: row.country || '', contactPerson: row.contact_person || '', phone: row.phone || '', email: row.email || '', notes: row.notes || '', active: row.active !== false };
+}
+
+export function mapOrphan(row, sponsorsById, ledgerRows = [], ngosById = new Map()) {
+  const ngo = row.ngo_id ? ngosById.get(row.ngo_id) : null;
   const sponsor = row.sponsor_id ? sponsorsById.get(row.sponsor_id) : null;
   const gender = /^(F|P)/i.test(row.gender || '') ? 'Perempuan' : 'Lelaki';
   const ledger = {};
@@ -84,7 +89,7 @@ export function mapOrphan(row, sponsorsById, ledgerRows = []) {
   const endMonth = endDate ? Number(endDate.slice(5, 7)) : 0;
   return {
     id: code, dbId: row.id, name: row.name, arabicName: row.arabic_name || '', photoId: row.photo_id || code,
-    status, ngo: row.ngo || '', scCode: row.sc_code || '', gender,
+    status, ngo: ngo?.name || row.ngo || '', ngoId: row.ngo_id || null, ngoCode: ngo?.code || '', scCode: row.sc_code || '', gender,
     yearOfBirth: row.year_of_birth || '', age: row.year_of_birth ? Number(TODAY.slice(0, 4)) - row.year_of_birth : row.age || '',
     fatherName: row.father_name || '', motherName: row.mother_name || '', location: row.location || '',
     ...(sponsor ? { sponsorId: sponsor.id } : {}),
@@ -114,19 +119,22 @@ export async function loadWorkspace(session) {
   const user = await resolveIdentity(session);
   if (!user) return { user: null };
   const staffReader = user.role !== 'sponsor';
-  const [sponsorRows, orphanRows, paymentRows, staffRows, reportRows, historyRows] = await Promise.all([
+  const [sponsorRows, orphanRows, paymentRows, staffRows, reportRows, historyRows, ngoRows] = await Promise.all([
     fetchAll('sponsors', 'id, name, phone, email, address, monthly_amount', 'id'),
     fetchAll('orphans', '*', 'id'),
     fetchAll('payments', 'id, orphan_id, sponsor_id, amount, month, year, payment_date, payment_method, reference_number, status', 'id'),
     user.staffRole === 'admin' ? fetchAll('staff_profiles', 'user_id, full_name, role, active', 'user_id') : Promise.resolve([]),
     staffReader ? fetchAll('development_reports', 'id, orphan_id, content, report_date, created_at', 'id') : Promise.resolve([]),
     staffReader ? fetchAll('sponsorship_history', 'id, orphan_id, sponsor_id, previous_sponsor_id, action, notes, created_at', 'id') : Promise.resolve([]),
+    staffReader ? fetchAll('ngos', '*', 'code') : Promise.resolve([]),
   ]);
+  const ngos = ngoRows.map(mapNgo).sort((a, b) => a.code.localeCompare(b.code, 'ms', { numeric: true }));
+  const ngosById = new Map(ngos.map(n => [n.id, n]));
   const sponsors = sponsorRows.map(mapSponsor).sort((a, b) => a.name.localeCompare(b.name, 'ms'));
   const sponsorsById = new Map(sponsors.map(s => [s.id, s]));
   const ledgerByOrphan = new Map();
   paymentRows.forEach(p => { (ledgerByOrphan.get(p.orphan_id) || ledgerByOrphan.set(p.orphan_id, []).get(p.orphan_id)).push(p); });
-  const orphans = orphanRows.map(row => mapOrphan(row, sponsorsById, ledgerByOrphan.get(row.id))).sort((a, b) => a.id.localeCompare(b.id, 'ms', { numeric: true }));
+  const orphans = orphanRows.map(row => mapOrphan(row, sponsorsById, ledgerByOrphan.get(row.id), ngosById)).sort((a, b) => a.id.localeCompare(b.id, 'ms', { numeric: true }));
   const byDbId = new Map(orphans.map(o => [o.dbId, o]));
   // Latest development report per child, and the child's sponsorship history (oldest first).
   [...reportRows].sort((a, b) => String(a.report_date || a.created_at).localeCompare(String(b.report_date || b.created_at)))
@@ -142,5 +150,5 @@ export async function loadWorkspace(session) {
   const staff = staffRows.length
     ? staffRows.map(s => ({ id: s.user_id, name: s.full_name, email: '', role: STAFF_ROLE_MAP[s.role] || 'viewer', active: s.active }))
     : user.role === 'sponsor' ? [] : [{ id: user.id, name: user.name, email: user.email, role: user.role, active: true }];
-  return { user, orphans, sponsors, payments, staff };
+  return { user, orphans, sponsors, payments, staff, ngos };
 }
