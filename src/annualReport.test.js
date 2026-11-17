@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildAnnualReport, parseLedgerKey } from './annualReport';
-import { initialOrphans } from './data';
+import { initialOrphans } from './data.mock';
 
 describe('laporan tahunan', () => {
   const { rows, cumulativeMonths, cumulativeAmount } = buildAnnualReport(initialOrphans);

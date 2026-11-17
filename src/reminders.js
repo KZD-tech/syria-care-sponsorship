@@ -1,4 +1,4 @@
-import { getSponsorshipStatus, TODAY } from './data';
+import { getSponsorshipStatus, TODAY } from './data.mock';
 
 export function addMonths(date, months) {
   const [year, month, day] = date.split('-').map(Number);

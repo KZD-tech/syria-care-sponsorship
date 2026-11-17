@@ -1,4 +1,4 @@
-import { TODAY } from './data';
+import { TODAY } from './data.mock';
 
 export function monthKey(date) {
   return /^\d{4}-\d{2}/.test(date || '') ? date.slice(0, 7) : '';

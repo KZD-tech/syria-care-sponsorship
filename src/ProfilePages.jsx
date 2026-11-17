@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowUpRight, Check, FileSignature, FileDown, GraduationCap,
 import { SponsorshipHistory } from './History.jsx';
 import { PaymentForm } from './Payments.jsx';
 import { getMonthPayment, getOrphanLedger, getMonthlyAmount, monthLabel, paymentSummary } from './payments';
-import { TODAY } from './data';
+import { TODAY } from './data.mock';
 import { downloadProfilePDF } from './profilePdf';
 
 const formatDate = d => d ? new Date(`${d}T00:00:00`).toLocaleDateString('ms-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Belum ditetapkan';

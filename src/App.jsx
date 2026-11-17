@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { LayoutDashboard, HeartHandshake, Users, Bell, Search, Plus, ChevronDown, ChevronUp, Menu, X, LogOut, CalendarDays, ArrowUpRight, GraduationCap, Pencil, Check, Clock3, ShieldCheck, HandHeart, CircleHelp, Settings, Camera, Trash2, Send, Mail, MessageCircle, FileSignature, UserCog, History, UserRound, WalletCards, Share2, Copy, ExternalLink, BarChart3, Upload, LogIn } from 'lucide-react';
-import { initialOrphans, initialSponsors, initialStaff, getSponsorshipStatus, sortOrphans, TODAY, addMonths, getReminders, reminderMessage, initialPayments } from './data';
+import { initialOrphans, initialSponsors, initialStaff, getSponsorshipStatus, sortOrphans, TODAY, addMonths, getReminders, reminderMessage, initialPayments } from './data.mock';
 import { readPhoto } from './photo';
 import { StaffCenter, StaffForm } from './Staff.jsx';
 import { OrphanProfilePage, SponsorProfilePage } from './ProfilePages.jsx';

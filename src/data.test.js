@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSponsorshipStatus, sortOrphans } from './data';
+import { getSponsorshipStatus, sortOrphans } from './data.mock';
 
 describe('status tajaan', () => {
   it('mengenal pasti tajaan aktif, hampir tamat dan tidak aktif', () => {
