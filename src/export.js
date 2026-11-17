@@ -36,7 +36,9 @@ function cellValue(row, column) {
 
 /** Escape satu sel CSV: balut dalam "..." jika ada koma, petikan atau baris baharu. */
 export function escapeCsv(value) {
-  const text = value === null || value === undefined ? '' : String(value);
+  let text = value === null || value === undefined ? '' : String(value);
+  // Neutralise spreadsheet formulas (CSV injection): =, @, tab/CR, or +/- that is not a plain number/phone.
+  if (/^[=@\t\r]/.test(text) || (/^[+-]/.test(text) && !/^[+-]?[\d\s().-]+$/.test(text))) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import SignaturePad from 'signature_pad';
 import { PenLine, Type, RotateCcw, Check, ShieldCheck, Mail, Send, Download, FileSignature, X, ArrowLeft, ArrowRight } from 'lucide-react';
 import { getConsentStatus, consentEmail, validateSignature } from './consent';
-import { downloadConsentPdf } from './consentPdf';
+import { downloadConsentPdf } from './lazyPdf.js';
 
 const money = n => `RM ${Number(n).toLocaleString('ms-MY')}`;
 const date = d => new Date(`${d}T00:00:00`).toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' });

@@ -4,7 +4,7 @@ import { createPayment, getMonthPayment, getOrphanLedger, getMonthlyAmount, mont
 import { TODAY } from './domain';
 import ExportMenu from './ExportMenu.jsx';
 import { exportToCSV, exportToExcel, exportFilename, exportErrorText, PAYMENT_COLUMNS } from './export.js';
-import { downloadReceipt, sendReceiptEmail } from './receipt.js';
+import { downloadReceipt, sendReceiptEmail } from './lazyPdf.js';
 
 const money = value => `RM ${Number(value).toLocaleString('ms-MY')}`;
 const PAYMENT_STATUS_LABEL = { paid: 'Sudah Bayar', due: 'Belum Bayar', overdue: 'Tertunggak', upcoming: 'Akan Datang' };
