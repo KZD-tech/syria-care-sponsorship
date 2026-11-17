@@ -41,6 +41,7 @@ create table if not exists public.sponsors (
   updated_at   timestamptz not null default now(),
   constraint sponsors_name_key_unique unique (name_key)
 );
+drop trigger if exists sponsors_updated on public.sponsors;
 create trigger sponsors_updated before update on public.sponsors
   for each row execute function public.set_updated_at();
 
@@ -72,6 +73,7 @@ create table if not exists public.orphans (
 );
 create index if not exists orphans_sponsor_idx on public.orphans (sponsor_id);
 create index if not exists orphans_status_idx  on public.orphans (status);
+drop trigger if exists orphans_updated on public.orphans;
 create trigger orphans_updated before update on public.orphans
   for each row execute function public.set_updated_at();
 
@@ -124,6 +126,19 @@ revoke all on public.staff_profiles, public.sponsors, public.orphans, public.mon
 grant select, insert, update, delete on public.staff_profiles, public.sponsors, public.orphans,
   public.monthly_payments, public.yearly_orphan_totals, public.monthly_sponsorship_counts to authenticated;
 grant select, insert on public.audit_events to authenticated;
+
+-- Re-runnable: remove any existing policies on these tables, then recreate them below.
+do $$
+declare p record;
+begin
+  for p in select schemaname, tablename, policyname from pg_policies
+           where schemaname = 'public'
+             and tablename in ('staff_profiles', 'sponsors', 'orphans', 'monthly_payments',
+                               'yearly_orphan_totals', 'monthly_sponsorship_counts', 'audit_events')
+  loop
+    execute format('drop policy if exists %I on %I.%I', p.policyname, p.schemaname, p.tablename);
+  end loop;
+end $$;
 
 -- staff_profiles: own row readable; admins manage.
 create policy staff_self_read on public.staff_profiles for select to authenticated
