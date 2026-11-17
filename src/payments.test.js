@@ -68,3 +68,23 @@ describe('grid bulanan penaja', () => {
     expect(grid[0].months.every(c => c === null)).toBe(true);
   });
 });
+
+import { receiptSource } from './payments';
+
+describe('resit bulan prabayar', () => {
+  const list = [
+    { id: 'a', orphanId: 'A', sponsorId: 's1', month: '2026-01', amount: 1800 },
+    { id: 'b', orphanId: 'A', sponsorId: 's1', month: '2026-02', amount: 0, prepaid: true },
+    { id: 'c', orphanId: 'A', sponsorId: 's1', month: '2026-07', amount: 1800 },
+    { id: 'd', orphanId: 'A', sponsorId: 's1', month: '2026-08', amount: 0, prepaid: true },
+    { id: 'e', orphanId: 'A', sponsorId: 's2', month: '2026-08', amount: 0, prepaid: true },
+  ];
+  it('bulan prabayar menunjuk kepada bayaran asal blok yang betul', () => {
+    expect(receiptSource(list, list[1]).id).toBe('a');
+    expect(receiptSource(list, list[3]).id).toBe('c');
+    expect(receiptSource(list, list[0]).id).toBe('a');
+  });
+  it('tiada sumber jika penaja berbeza atau tiada bayaran terdahulu', () => {
+    expect(receiptSource(list, list[4])).toBeNull();
+  });
+});

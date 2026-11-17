@@ -92,3 +92,13 @@ export function ledgerGrid(cells, sponsorId, year, extraChildIds = []) {
   });
   return [...rows].map(([orphanId, months]) => ({ orphanId, months }));
 }
+
+/**
+ * The payment whose money covered `payment`: itself when money was received that month, otherwise the latest earlier
+ * payment for the same child and sponsor with money received (the start of the prepaid block). null if none is known.
+ */
+export function receiptSource(payments, payment) {
+  if (Number(payment.amount) > 0) return payment;
+  return payments.filter(p => p.orphanId === payment.orphanId && p.sponsorId === payment.sponsorId && Number(p.amount) > 0 && p.month <= payment.month)
+    .reduce((best, p) => (!best || p.month > best.month ? p : best), null);
+}
