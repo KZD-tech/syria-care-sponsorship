@@ -74,3 +74,15 @@ Tests that depend on the excluded `src/data.js` require the authorised local dat
 - Resend: consent email delivery
 
 Design and implementation checklist are in `docs/superpowers/`. No credentials are required or included for the frontend prototype.
+
+## Database setup (Supabase)
+
+1. In the Supabase SQL Editor, run `supabase/migrations/0001_core_schema.sql` (schema, RLS, no data).
+2. Generate the import files locally from the authorised CSV exports (output is git-ignored):
+
+   ```sh
+   python3 scripts/build_import_sql.py MASTERLIST.csv REPORT.csv
+   ```
+
+3. Run `private-data/import/01_sponsors_orphans.sql`, `02_payments.sql`, then `03_report.sql` in the SQL Editor. They are idempotent.
+4. Create staff accounts in Supabase Auth, then add each to `public.staff_profiles` with a role (`admin`, `staff` or `viewer`). Never use the service-role key in the browser.
