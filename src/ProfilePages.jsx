@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowUpRight, Check, FileSignature, FileDown, GraduationCap, HeartHandshake, Mail, Pencil, Phone, WalletCards, History } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, FileSignature, FileDown, GraduationCap, HeartHandshake, Mail, Pencil, Phone, WalletCards, MapPin, History } from 'lucide-react';
 import { SponsorshipHistory } from './History.jsx';
 import { PaymentForm } from './Payments.jsx';
 import { getMonthPayment, getOrphanLedger, getMonthlyAmount, monthLabel, paymentSummary } from './payments';
-import { TODAY } from './domain';
+import { TODAY, getSponsorshipStatus } from './domain';
 import { downloadProfilePDF, previewProfilePDF } from './lazyPdf.js';
 import SponsorPayments from './SponsorPayments.jsx';
 import SponsorLedgerGrid from './SponsorLedgerGrid.jsx';
@@ -19,8 +19,10 @@ export function OrphanProfilePage({ orphan, sponsors, role, onBack, onEdit, onAs
   const [update, setUpdate] = useState(orphan.update || '');
   const [saved, setSaved] = useState(false);
   const submit = e => { e.preventDefault(); onSaveUpdate({ ...orphan, update }); setSaved(true); setTimeout(() => setSaved(false), 3000); };
-  const status = !orphan.endDate || orphan.endDate < '2026-11-15' ? 'Tidak aktif' : orphan.endDate <= '2026-12-15' ? 'Hampir tamat' : 'Aktif';
-  const statusClass = status === 'Aktif' ? 'status-active' : status === 'Hampir tamat' ? 'status-expiring' : 'status-inactive';
+  const sponsorship = getSponsorshipStatus(orphan);
+  const status = { active: 'Aktif', expiring: 'Hampir tamat', inactive: 'Tidak aktif' }[sponsorship];
+  const statusClass = `status-${sponsorship}`;
+  const daysLeft = orphan.endDate ? Math.ceil((new Date(`${orphan.endDate}T00:00:00`) - new Date(`${TODAY}T00:00:00`)) / 86400000) : null;
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState('');
   // Opens the profile PDF in a new tab. The tab is opened inside the click (so pop-up blockers allow it)
@@ -42,7 +44,34 @@ export function OrphanProfilePage({ orphan, sponsors, role, onBack, onEdit, onAs
     setPdfBusy(false);
   };
   return <div className="fade-in space-y-5"><button onClick={onBack} className="flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-teal-700"><ArrowLeft size={16} />Kembali ke {role === 'admin' ? 'senarai anak yatim' : 'anak tajaan saya'}</button>
-    <div className="card overflow-hidden"><div className="h-24 bg-gradient-to-r from-[#135d6f] to-[#287c8d] sm:h-32" /><div className="px-5 pb-5 sm:px-7"><div className="-mt-12 flex flex-wrap items-end gap-4 sm:-mt-14">{orphan.photo?.startsWith('data:image/') ? <img src={orphan.photo} alt={`Gambar ${orphan.name}`} className="h-24 w-24 rounded-2xl border-4 border-white object-cover shadow-md sm:h-28 sm:w-28" /> : <div className="grid h-24 w-24 place-items-center rounded-2xl border-4 border-white bg-teal-100 text-2xl font-bold text-teal-700 shadow-md sm:h-28 sm:w-28">{orphan.photo || orphan.name.split(' ').map(n => n[0]).join('').slice(0, 2)}</div>}<div className="min-w-0 flex-1 pb-1"><div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold text-slate-800">{orphan.name}</h1><span className={`status ${statusClass}`}>{status}</span></div><p className="mt-1 text-xs text-slate-400">{orphan.id} · {orphan.age} tahun · {orphan.gender}</p></div><div className="flex gap-2 pb-1">{role === 'admin' && <button onClick={() => onEdit(orphan)} className="btn btn-light text-xs"><Pencil size={15} />Edit Profil</button>}{role === 'admin' && <button onClick={() => onAssign(orphan)} className="btn btn-primary text-xs"><HeartHandshake size={15} />Assign Penaja</button>}<button onClick={handleProfilePDF} disabled={pdfBusy} className="btn btn-light text-xs"><FileDown size={15} />{pdfBusy ? 'Menjana...' : 'Profil PDF'}</button></div></div>{pdfError && <p role="alert" className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-700">{pdfError}</p>}</div></div>
+    <section className="card p-5 sm:p-6">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+        <div className="flex min-w-0 flex-1 gap-4">
+          {orphan.image || orphan.photo?.startsWith('data:image/')
+            ? <img src={orphan.image || orphan.photo} alt={`Gambar ${orphan.name}`} className="h-20 w-20 shrink-0 rounded-2xl object-cover ring-1 ring-slate-200 sm:h-24 sm:w-24" />
+            : <div className={`grid h-20 w-20 shrink-0 place-items-center rounded-2xl text-2xl font-bold ring-1 sm:h-24 sm:w-24 ${orphan.gender === 'Perempuan' ? 'bg-orange-50 text-orange-700 ring-orange-100' : 'bg-teal-50 text-teal-700 ring-teal-100'}`}>{orphan.name.split(' ').map(n => n[0]).join('').slice(0, 2)}</div>}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2"><h1 className="text-xl font-bold leading-tight text-slate-900 sm:text-2xl">{orphan.name}</h1><span className={`status ${statusClass}`}>{status}</span>{orphan.status === 'tabung_yatim' && <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700">Tabung Yatim</span>}</div>
+            {orphan.arabicName && <p dir="rtl" lang="ar" className="mt-1 text-right text-base text-slate-500 sm:text-left" style={{ unicodeBidi: 'plaintext' }}>{orphan.arabicName}</p>}
+            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+              <span className="rounded-md bg-slate-900 px-2 py-1 font-mono font-semibold text-white">{orphan.id}</span>
+              {orphan.scCode && <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-slate-600">{orphan.scCode}</span>}
+              {orphan.ngo && <span className="rounded-md bg-slate-100 px-2 py-1 font-semibold text-slate-600">{orphan.ngo}</span>}
+              <span className="rounded-md bg-slate-100 px-2 py-1 text-slate-600">{orphan.age ? `${orphan.age} tahun` : 'Umur —'} · {orphan.gender}</span>
+              {orphan.location && <span className="flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-slate-600"><MapPin size={12} />{orphan.location}</span>}
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 lg:justify-end">{role === 'admin' && <button onClick={() => onEdit(orphan)} className="btn btn-light text-xs"><Pencil size={15} />Edit Profil</button>}{role === 'admin' && <button onClick={() => onAssign(orphan)} className="btn btn-light text-xs"><HeartHandshake size={15} />Assign Penaja</button>}<button onClick={handleProfilePDF} disabled={pdfBusy} className="btn btn-primary text-xs"><FileDown size={15} />{pdfBusy ? 'Menjana...' : 'Profil PDF'}</button></div>
+      </div>
+      {pdfError && <p role="alert" className="mt-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-700">{pdfError}</p>}
+      <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-100 bg-slate-100 text-xs lg:grid-cols-4">
+        <div className="bg-white p-4"><dt className="text-[11px] text-slate-400">Penaja</dt><dd className="mt-1 font-semibold text-slate-800">{sponsor ? (role === 'admin' && onSponsor ? <button type="button" onClick={() => onSponsor(sponsor)} className="text-left underline decoration-slate-300 underline-offset-4 hover:text-teal-700 hover:decoration-teal-500">{sponsor.name}</button> : sponsor.name) : <span className="text-amber-600">Belum ditaja</span>}</dd>{sponsor?.phone && <dd className="mt-0.5 text-[11px] text-slate-400">{sponsor.phone}</dd>}</div>
+        <div className="bg-white p-4"><dt className="text-[11px] text-slate-400">Tempoh tajaan</dt><dd className="mt-1 font-semibold text-slate-800">{orphan.endDate ? `${formatDate(orphan.startDate)} – ${formatDate(orphan.endDate)}` : 'Belum ditetapkan'}</dd>{daysLeft !== null && <dd className={`mt-0.5 text-[11px] ${sponsorship === 'expiring' ? 'font-semibold text-amber-600' : sponsorship === 'inactive' ? 'text-rose-600' : 'text-slate-400'}`}>{daysLeft >= 0 ? `${daysLeft} hari lagi` : `Tamat ${-daysLeft} hari lalu`}</dd>}</div>
+        <div className="bg-white p-4"><dt className="text-[11px] text-slate-400">Bayaran bulanan</dt><dd className="mt-1 font-semibold text-slate-800">RM {Number(orphan.monthlyAmount || 0).toLocaleString('ms-MY')}</dd><dd className="mt-0.5 text-[11px] text-slate-400">{orphan.modeOfPayment || '—'}{orphan.typeOfPayment ? ` · ${orphan.typeOfPayment}` : ''}</dd></div>
+        <div className="bg-white p-4"><dt className="text-[11px] text-slate-400">Bayaran terakhir</dt><dd className="mt-1 font-semibold text-slate-800">{orphan.lastPaymentDate ? monthLabel(orphan.lastPaymentDate.slice(0, 7)) : '—'}</dd><dd className="mt-0.5 text-[11px] text-slate-400">{orphan.toSend ? `Hantar: ${orphan.toSend}` : ''}</dd></div>
+      </dl>
+    </section>
     <div className="grid gap-5 lg:grid-cols-3"><div className="space-y-5"><section className="card p-5"><h2 className="eyebrow text-slate-500">Maklumat Asas</h2><dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3.5 text-xs">
         <Field label="Code No">{orphan.id}</Field><Field label="SC Code">{orphan.scCode}</Field>
         <Field label="Nama penuh" wide>{orphan.name}</Field>
@@ -56,7 +85,7 @@ export function OrphanProfilePage({ orphan, sponsors, role, onBack, onEdit, onAs
         <Field label="NGO" wide>{orphan.ngo && <>{orphan.ngo}{orphan.ngoCode && orphan.ngoCode !== orphan.ngo && <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">{orphan.ngoCode}</span>}</>}</Field>
         {orphan.school && <Field label="Sekolah" wide>{orphan.school}</Field>}
       </dl>
-      <div className="mt-4 flex gap-3 border-t border-slate-100 pt-4 text-xs"><HeartHandshake size={17} className="shrink-0 text-teal-600" /><div><p className="text-slate-400">Penaja</p>{sponsor && role === 'admin' && onSponsor ? <button type="button" onClick={() => onSponsor(sponsor)} className="mt-1 text-left font-semibold text-slate-700 underline decoration-slate-300 underline-offset-4 hover:text-teal-700 hover:decoration-teal-500">{sponsor.name}</button> : <p className="mt-1 font-semibold text-slate-700">{sponsor?.name || 'Belum ditaja'}</p>}{sponsor?.email && <p className="mt-1 text-[11px] text-slate-400">{sponsor.email}</p>}</div></div>
+
       {orphan.notes && <div className="mt-4 rounded-xl bg-slate-50 p-4 text-xs"><p className="font-semibold text-slate-600">Catatan</p><p className="mt-2 leading-relaxed text-slate-500">{orphan.notes}</p></div>}</section>
       <section className="card p-5"><div className="flex items-center gap-2"><WalletCards size={18} className="text-teal-600" /><h2 className="text-sm font-bold">Tempoh & Dokumen</h2></div><div className="mt-4 rounded-xl bg-teal-50 p-4 text-xs"><p className="font-semibold text-teal-700">Pakej {orphan.durationMonths} bulan · Bayaran bulanan</p><p className="mt-2 text-teal-700">{formatDate(orphan.startDate)} — {formatDate(orphan.endDate)}</p></div>{orphan.sponsorId ? <button onClick={() => onConsent(orphan)} className="btn btn-primary mt-4 w-full text-xs"><FileSignature size={16} />{role === 'admin' ? 'Urus Surat Persetujuan' : orphan.consent?.signedAt ? 'Lihat Surat Ditandatangani' : 'Sign Digital Online'}</button> : <p className="mt-4 text-xs text-slate-400">Surat persetujuan tersedia selepas penaja dipadankan.</p>}</section></div>
       <div className="space-y-5 lg:col-span-2"><section className="card p-5 sm:p-6"><div className="flex items-center justify-between"><div><h2 className="text-base font-bold">Perkembangan Anak</h2><p className="mt-1 text-xs text-slate-400">Kemas kini perkembangan terus di halaman ini.</p></div><GraduationCap size={20} className="text-teal-600" /></div><form onSubmit={submit} className="mt-4"><label className="text-xs font-semibold text-slate-600">Perkembangan terkini<textarea aria-label="Perkembangan anak" required maxLength={1000} rows="5" className="input mt-2 leading-relaxed" value={update} onChange={e => setUpdate(e.target.value)} placeholder="Contoh: kehadiran sekolah, pencapaian akademik atau aktiviti terkini..." /></label><div className="mt-3 flex items-center justify-between gap-3"><p className="text-[11px] text-slate-400">Perubahan akan dipaparkan pada Laporan Perkembangan.</p><button className="btn btn-primary text-xs"><Check size={15} />Simpan Perkembangan</button></div>{saved && <p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700">Perkembangan berjaya disimpan.</p>}</form></section><section className="card p-5 sm:p-6"><SponsorshipHistory orphan={orphan} sponsors={sponsors} compact onSponsor={role === 'admin' ? onSponsor : undefined} /></section></div></div>
