@@ -12,14 +12,19 @@ const MONTH_NAMES = ['JANUARI', 'FEBRUARI', 'MAC', 'APRIL', 'MEI', 'JUN', 'JULAI
 const STAFF_ROLE_MAP = { admin: 'super_admin', staff: 'admin', viewer: 'viewer' };
 const PAGE = 1000;
 
+// First page also returns the total row count; remaining pages are fetched in parallel.
 async function fetchAll(table, columns, order) {
-  const rows = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from(table).select(columns).order(order).range(from, from + PAGE - 1);
-    if (error) throw new Error(`${table}: ${error.message}`);
-    rows.push(...data);
-    if (data.length < PAGE) return rows;
-  }
+  const page = (from, options) => supabase.from(table).select(columns, options).order(order).range(from, from + PAGE - 1);
+  const first = await page(0, { count: 'exact' });
+  if (first.error) throw new Error(`${table}: ${first.error.message}`);
+  const pages = Math.ceil((first.count ?? first.data.length) / PAGE);
+  const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => page((i + 1) * PAGE)));
+  const rows = [...first.data];
+  rest.forEach(result => {
+    if (result.error) throw new Error(`${table}: ${result.error.message}`);
+    rows.push(...result.data);
+  });
+  return rows;
 }
 
 const statusFromDb = value => {
