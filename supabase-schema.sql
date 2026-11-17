@@ -1,10 +1,31 @@
 -- Syria Care Sponsorship System Database Schema
+-- FIXED: Correct table creation order (sponsors before orphans)
 
 -- Enable Row Level Security on all tables
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
 -- ============================================
--- TABLE: orphans (Anak Yatim)
+-- TABLE: sponsors (Penaja) - CREATE FIRST
+-- ============================================
+CREATE TABLE IF NOT EXISTS sponsors (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) UNIQUE,
+  name TEXT NOT NULL,
+  email TEXT UNIQUE NOT NULL,
+  phone TEXT,
+  ic_number TEXT,
+  address TEXT,
+  occupation TEXT,
+  monthly_amount DECIMAL(10,2),
+  payment_method TEXT CHECK (payment_method IN ('bank_transfer', 'credit_card', 'duitnow', 'other')),
+  status TEXT DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'suspended')),
+  joined_date DATE DEFAULT CURRENT_DATE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================
+-- TABLE: orphans (Anak Yatim) - AFTER sponsors
 -- ============================================
 CREATE TABLE IF NOT EXISTS orphans (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -24,26 +45,6 @@ CREATE TABLE IF NOT EXISTS orphans (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   created_by UUID REFERENCES auth.users(id)
-);
-
--- ============================================
--- TABLE: sponsors (Penaja)
--- ============================================
-CREATE TABLE IF NOT EXISTS sponsors (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  user_id UUID REFERENCES auth.users(id) UNIQUE,
-  name TEXT NOT NULL,
-  email TEXT UNIQUE NOT NULL,
-  phone TEXT,
-  ic_number TEXT,
-  address TEXT,
-  occupation TEXT,
-  monthly_amount DECIMAL(10,2),
-  payment_method TEXT CHECK (payment_method IN ('bank_transfer', 'credit_card', 'duitnow', 'other')),
-  status TEXT DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'suspended')),
-  joined_date DATE DEFAULT CURRENT_DATE,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- ============================================
