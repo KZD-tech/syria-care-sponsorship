@@ -77,7 +77,7 @@ Design and implementation checklist are in `docs/superpowers/`. No credentials a
 
 ## Database setup (Supabase)
 
-1. In the Supabase SQL Editor, run `supabase/migrations/0001_core_schema.sql` (schema, RLS, no data).
+1. In the Supabase SQL Editor, run in order: `0000_archive_legacy_tables.sql` (renames old legacy tables to `*_legacy`, no data deleted), `0001_core_schema.sql` (schema + RLS) and `0002_remove_legacy_staff_policies.sql`. All three are safe to re-run.
 2. Generate the import files locally from the authorised CSV exports (output is git-ignored):
 
    ```sh
