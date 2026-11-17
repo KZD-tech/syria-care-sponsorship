@@ -1,58 +1,12 @@
 # Syria Care Sponsorship Management
 
-React/Vite prototype for managing child sponsorships, sponsors, payments, staff, development reports and digital consent documents.
-
-## Quick Start
-
-### 1. Supabase Setup
-1. Go to https://supabase.com/dashboard
-2. Create new project: `syria-care-sponsorship`
-3. Copy Project URL and anon key
-4. Run `supabase-schema.sql` in SQL Editor
-
-### 2. Local Development
-```sh
-npm install
-cp .env.example .env
-# Edit .env with your Supabase credentials
-npm run dev
-```
-
-### 3. Deploy to Vercel
-```sh
-vercel login
-./deploy.sh
-```
-
-## Project Structure
-
-```
-├── src/
-│   ├── supabaseClient.js    # Supabase configuration
-│   ├── auth.js              # Authentication functions
-│   ├── db.js                # Database operations
-│   └── ...
-├── supabase-schema.sql      # Database schema + RLS
-├── vercel.json              # Vercel config
-├── .env.example             # Environment template
-├── deploy.sh                # Deployment script
-└── SETUP_GUIDE.md           # Detailed setup guide
-```
-
-## Status
-
-This repository contains the frontend prototype and domain tests. It is not yet a production system.
-
-- Application changes are held in memory and reset on refresh.
-- Real imported child/sponsor records are intentionally excluded from Git.
-- Supabase authentication, persistent data and private media are being integrated.
-- Resend email delivery is not active yet; current email screens are drafts.
-- PDF templates require organisation/legal review before operational use.
+React/Vite application for managing child sponsorships, sponsors, monthly payments, staff, development reports and consent documents. Data lives in Supabase (Auth, Postgres with Row Level Security, private Storage); the frontend is hosted on Vercel.
 
 ## Local development
 
 ```sh
 npm install
+cp .env.example .env.local   # fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
 npm run dev
 ```
 
@@ -64,19 +18,25 @@ npm run lint
 npm run build
 ```
 
-Tests that depend on the excluded `src/data.js` require the authorised local data fixture. The hosted implementation will use protected Supabase records instead.
+Tests use synthetic fixtures only; real records are never committed.
 
-## Planned hosted architecture
+## Deployment (Vercel)
 
-- GitHub: private source control
-- Vercel: frontend hosting and server-side mail endpoint
-- Supabase: Auth, Postgres, RLS and private Storage
-- Resend: consent email delivery
+Vercel builds `main` automatically (`vercel.json`). Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Vercel project for Production and Preview, then redeploy. The anon key is public by design; Row Level Security protects the data. **Never** put the service-role key in a `VITE_` variable or in this repository.
 
-Design and implementation checklist are in `docs/superpowers/`. No credentials are required or included for the frontend prototype.
+## Database (Supabase)
 
-## Database setup (Supabase)
+See `supabase/README.md` for the live schema and migration history. Access is role-based through `public.staff_profiles` (`admin`, `staff`, `viewer`):
 
-See `supabase/README.md`. The live project already holds the imported records; access is controlled by
-Row Level Security through `public.staff_profiles` (roles `admin`, `staff`, `viewer`). Create staff accounts in
-Supabase Auth, then add each to `public.staff_profiles`. Never use the service-role key in the browser.
+1. Create the user in Supabase Auth.
+2. Add a row to `public.staff_profiles` with the user's UUID and role.
+
+Sponsors can only read their own records once `sponsors.user_id` is linked to their Auth account.
+
+## Status
+
+- Edits made in the app are not yet written back to Supabase (they reset on refresh).
+- Resend email delivery is not active yet; email screens are drafts.
+- PDF templates require organisation/legal review before operational use.
+
+Design notes and the implementation checklist are in `docs/superpowers/`.
