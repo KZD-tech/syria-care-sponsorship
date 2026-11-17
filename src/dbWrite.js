@@ -17,9 +17,12 @@ export function friendlyError(error) {
   if (code === '23505') {
     if (/external_id/.test(detail)) return new Error('Kod anak yatim ini sudah digunakan.');
     if (/sponsor_id_orphan_id_month_year|legacy_reference/.test(detail)) return new Error('Bayaran untuk bulan ini sudah direkodkan.');
+    if (/ngos_code/.test(detail)) return new Error('Kod NGO ini sudah digunakan.');
+    if (/ngos_name/.test(detail)) return new Error('Nama NGO ini sudah digunakan.');
     if (/email/.test(detail)) return new Error('Emel ini sudah digunakan oleh penaja lain.');
     return new Error('Rekod yang sama sudah wujud.');
   }
+  if (code === '23503') return new Error('NGO ini masih dipautkan kepada anak yatim dan tidak boleh dipadam.');
   if (code === '42501' || code === 'PGRST116') return new Error('Anda tiada kebenaran untuk membuat perubahan ini.');
   if (code === '23514' || code === '22P02' || code === '22007') return new Error('Sebahagian maklumat tidak sah. Semak semula borang.');
   return new Error(error?.message || 'Ralat tidak diketahui.');
@@ -40,7 +43,7 @@ export function orphanToRow(o) {
   const [status, sourceStatus] = STATUS_TO_DB[o.status] || STATUS_TO_DB.active;
   return {
     external_id: text(o.id), name: text(o.name), arabic_name: text(o.arabicName), photo_id: text(o.photoId),
-    ngo: text(o.ngo)?.toUpperCase() ?? null, sc_code: text(o.scCode), gender: o.gender === 'Perempuan' ? 'Perempuan' : 'Lelaki',
+    ngo_id: o.ngoId || null, ngo: text(o.ngo)?.toUpperCase() ?? null, sc_code: text(o.scCode), gender: o.gender === 'Perempuan' ? 'Perempuan' : 'Lelaki',
     year_of_birth: numberOrNull(o.yearOfBirth), father_name: text(o.fatherName), mother_name: text(o.motherName), location: text(o.location),
     sponsor_id: o.sponsorId || null, payment_type: text(o.typeOfPayment), payment_mode: text(o.modeOfPayment), documents_to_send: text(o.toSend),
     import_notes: text(o.notes), sponsorship_start: dateOrNull(o.startDate), sponsorship_end: dateOrNull(o.endDate),
@@ -121,4 +124,23 @@ export async function updateStaffRecord(member) {
     .eq('user_id', member.id).select('user_id').single());
   audit('staff.update', 'staff_profiles', saved.user_id, { role: ROLE_TO_DB[member.role], active: !!member.active });
   return saved;
+}
+
+export function ngoToRow(n) {
+  return { code: text(n.code)?.toUpperCase() ?? null, name: text(n.name)?.toUpperCase() ?? null, full_name: text(n.fullName), country: text(n.country),
+    contact_person: text(n.contactPerson), phone: text(n.phone), email: text(n.email)?.toLowerCase() ?? null, notes: text(n.notes), active: n.active !== false };
+}
+
+export async function saveNgoRecord(ngo) {
+  const row = ngoToRow(ngo);
+  const saved = await run(ngo.id
+    ? supabase.from('ngos').update(row).eq('id', ngo.id).select('*').single()
+    : supabase.from('ngos').insert(row).select('*').single());
+  audit(ngo.id ? 'ngo.update' : 'ngo.create', 'ngos', saved.id, { code: saved.code });
+  return saved;
+}
+
+export async function deleteNgoRecord(ngo) {
+  await run(supabase.from('ngos').delete().eq('id', ngo.id));
+  audit('ngo.delete', 'ngos', ngo.id, { code: ngo.code });
 }

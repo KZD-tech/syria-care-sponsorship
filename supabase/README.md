@@ -11,6 +11,9 @@ Migration history:
 - `0003_rls_live_schema.sql` replaces the remaining legacy policies, revokes anonymous access and is safe to re-run.
 - `0004_security_performance.sql` pins function search paths, removes duplicate triggers/indexes, splits write policies
   per action, makes `audit_events` append-only and replaces the broken Storage policies. Safe to re-run.
+- `0005_ngos.sql` adds `public.ngos` (unique `code` and `name`) and `orphans.ngo_id`. The legacy `orphans.ngo` text is kept in
+  sync by trigger (sponsors read it), renaming an NGO updates its children, and an NGO with children cannot be deleted.
+  Codes were seeded provisionally from the NGO names; admins edit them on the Rakan NGO page.
 
 `public.staff_role()` is intentionally callable by signed-in users: it only returns the caller's own role and is
 used by every policy.
