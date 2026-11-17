@@ -48,9 +48,11 @@ export function buildAnnualReport(orphans = []) {
       else if (month < lastMonth) currentYear += 1;
       lastMonth = month;
       const amount = Number(value) || 0;
+      // Ledger cells may be prepaid balances; money is counted from `received` when the loader provides it.
+      const money = orphan.received ? Number(orphan.received[key] || 0) : amount;
       const row = bucket(currentYear);
       seen[currentYear][month - 1] = true;
-      cumulativeAmount += amount;
+      cumulativeAmount += money;
       if (amount > 0) { row[month - 1] += 1; sponsored[currentYear].add(orphan.id); cumulativeMonths += 1; }
     });
   });

@@ -103,7 +103,7 @@ export function paidChildrenPerMonth(payments, orphanIds, untilMonth) {
   const allowed = new Set(orphanIds);
   const months = new Map();
   payments.forEach(p => {
-    if (!allowed.has(p.orphanId) || !(Number(p.amount) > 0) || !p.month || p.month > untilMonth) return;
+    if (!allowed.has(p.orphanId) || !(Number(p.balance ?? p.amount) > 0) || !p.month || p.month > untilMonth) return;
     (months.get(p.month) || months.set(p.month, new Set()).get(p.month)).add(p.orphanId);
   });
   return [...months].map(([month, ids]) => ({ month, total: ids.size })).sort((a, b) => a.month.localeCompare(b.month));

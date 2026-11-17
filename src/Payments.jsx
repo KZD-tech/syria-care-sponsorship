@@ -59,6 +59,7 @@ export default function Payments({ orphans, sponsors, payments, onAdd, actor, on
   const toggleAll = () => setCheckedIds(allChecked ? [] : rowIds);
   const changeMonth = value => { setMonth(value); setCheckedIds([]); };
   const handleReceipt = async (payment, orphan, sponsor) => {
+    if (payment.prepaid) { onNotify?.('Bulan ini dilindungi prabayar; tiada wang diterima, jadi tiada resit untuk bulan ini.'); return; }
     setReceiptBusy(payment.id);
     try {
       const filename = await downloadReceipt(payment, orphan, sponsor, { payments });
@@ -70,6 +71,7 @@ export default function Payments({ orphans, sponsors, payments, onAdd, actor, on
     }
   };
   const handleEmail = async (payment, orphan, sponsor) => {
+    if (payment.prepaid) { onNotify?.('Bulan ini dilindungi prabayar; tiada resit untuk dihantar.'); return; }
     setEmailBusy(payment.id);
     try {
       await sendReceiptEmail(payment, orphan, sponsor, { payments, notify: onNotify });

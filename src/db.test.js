@@ -40,3 +40,30 @@ describe('pemetaan pangkalan data', () => {
     expect(mapOrphan({ ...row, status: 'inactive', source_status: 'AC/NO' }, sponsorsById).status).toBe('inactive');
   });
 });
+
+import { interpretLedger } from './db';
+
+describe('tafsiran ledger masterlist (baki prabayar)', () => {
+  const row = (month, amount, extra = {}) => ({ year: 2025, month, amount, status: amount === 0 ? 'cancelled' : 'paid', payment_date: null, legacy_reference: `ORPHANAID-2027:T:${month}`, ...extra });
+  const money = rows => interpretLedger(rows, 300).map(r => r.received);
+
+  it('bulanan biasa: setiap 300 ialah bayaran', () => {
+    expect(money([row(1, 300), row(2, 300), row(3, 300)])).toEqual([300, 300, 300]);
+  });
+  it('bayar 2 bulan sekaligus: 600 kemudian baki 300', () => {
+    expect(money([row(1, 300), row(2, 600), row(3, 300)])).toEqual([300, 600, 0]);
+  });
+  it('prabayar 6 bulan: hanya bulan pertama ialah wang diterima, kemudian blok baharu', () => {
+    expect(money([1800, 1500, 1200, 900, 600, 300, 1800, 1500].map((v, i) => row(i + 1, v)))).toEqual([1800, 0, 0, 0, 0, 0, 1800, 0]);
+  });
+  it('0 ialah bulan belum dibayar dan memutuskan rantaian baki', () => {
+    const r = interpretLedger([row(1, 0), row(2, 0), row(3, 300), row(4, 300)], 300);
+    expect(r.map(x => [x.balance, x.received])).toEqual([[0, 0], [0, 0], [300, 300], [300, 300]]);
+  });
+  it('tambah nilai semasa baki masih ada: hanya beza dikira', () => {
+    expect(money([row(1, 600), row(2, 1800), row(3, 1500)])).toEqual([600, 1500, 0]);
+  });
+  it('bayaran direkod dalam app sentiasa wang sebenar', () => {
+    expect(money([row(1, 1800), row(2, 300, { payment_date: '2025-02-05', legacy_reference: 'APP:x' })])).toEqual([1800, 300]);
+  });
+});
