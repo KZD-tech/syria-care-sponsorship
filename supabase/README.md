@@ -14,6 +14,8 @@ Migration history:
 - `0005_ngos.sql` adds `public.ngos` (unique `code` and `name`) and `orphans.ngo_id`. The legacy `orphans.ngo` text is kept in
   sync by trigger (sponsors read it), renaming an NGO updates its children, and an NGO with children cannot be deleted.
   Codes were seeded provisionally from the NGO names; admins edit them on the Rakan NGO page.
+- `0006_payment_ledger_rpc.sql` adds `public.payment_ledger()`: the app's payment load, grouped per child and sponsor in a compact
+  JSON (~220 kB instead of ~2.9 MB of rows). It is SECURITY INVOKER, so Row Level Security still decides what each caller sees.
 
 `public.staff_role()` is intentionally callable by signed-in users: it only returns the caller's own role and is
 used by every policy.

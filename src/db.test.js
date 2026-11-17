@@ -67,3 +67,18 @@ describe('tafsiran ledger masterlist (baki prabayar)', () => {
     expect(money([row(1, 1800), row(2, 300, { payment_date: '2025-02-05', legacy_reference: 'APP:x' })])).toEqual([1800, 300]);
   });
 });
+
+import { expandLedger } from './db';
+
+describe('format padat payment_ledger()', () => {
+  it('mengembangkan sel import, sel belum bayar dan bayaran app', () => {
+    const rows = expandLedger([['o1', 's1', 'MANUAL', [[24300, 1800, 1], [24301, 0, 0], [24302, 300, 1, 'ONPAY'], [24303, 300, 2, 'p-uuid', '2025-04-05', 'Pindahan Bank', 'REF9']]]]);
+    expect(rows).toEqual([
+      { id: 'o1:s1:24300', orphan_id: 'o1', sponsor_id: 's1', year: 2025, month: 1, amount: 1800, status: 'paid', payment_date: null, payment_method: 'MANUAL', reference_number: null, legacy_reference: 'ORPHANAID' },
+      { id: 'o1:s1:24301', orphan_id: 'o1', sponsor_id: 's1', year: 2025, month: 2, amount: 0, status: 'cancelled', payment_date: null, payment_method: 'MANUAL', reference_number: null, legacy_reference: 'ORPHANAID' },
+      { id: 'o1:s1:24302', orphan_id: 'o1', sponsor_id: 's1', year: 2025, month: 3, amount: 300, status: 'paid', payment_date: null, payment_method: 'ONPAY', reference_number: null, legacy_reference: 'ORPHANAID' },
+      { id: 'p-uuid', orphan_id: 'o1', sponsor_id: 's1', year: 2025, month: 4, amount: 300, status: 'paid', payment_date: '2025-04-05', payment_method: 'Pindahan Bank', reference_number: 'REF9', legacy_reference: 'APP' },
+    ]);
+    expect(expandLedger(null)).toEqual([]);
+  });
+});
