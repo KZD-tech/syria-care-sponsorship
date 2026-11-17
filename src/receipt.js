@@ -228,7 +228,14 @@ export async function generateReceiptPDF(payment, orphan, sponsor, options = {})
   const payer = sponsor || { name: payment.sponsorName };
   const amount = Number(payment.amount || 0);
   const method = payment.method || 'Pindahan Bank';
-  const actor = payment.actor || 'Pentadbir Syria Care';
+  // Masterlist imports have no real receipt date or recorder; never print invented ones on an official receipt.
+  const imported = payment.dateKnown === false;
+  const actor = imported || !payment.actor || payment.actor === 'Import' ? 'Pentadbir Syria Care' : payment.actor;
+  // A prepaid lump sum (e.g. RM1,800 at RM300/month) covers several months starting at its own month.
+  const rate = Number(orphan?.monthlyAmount) || 0;
+  const monthsCovered = rate > 0 && amount > rate ? Math.round(amount / rate) : 1;
+  const lastMonth = (() => { const [y, m] = String(payment.month).split('-').map(Number); const d = new Date(y, m - 1 + monthsCovered - 1, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })();
+  const today = new Date().toISOString().slice(0, 10);
 
   doc.setProperties({
     title: `Resit ${no} — ${orphan.name}`,
@@ -276,8 +283,8 @@ export async function generateReceiptPDF(payment, orphan, sponsor, options = {})
   doc.setFont(FONT, 'normal');
   doc.setFontSize(8.6);
   doc.setTextColor(...SLATE);
-  doc.text(`Tarikh Resit: ${shortDate(payment.paidAt)}`, RIGHT, 37, { align: 'right' });
-  doc.text(`Bulan Ansuran: ${monthName(payment.month)}`, RIGHT, 42, { align: 'right' });
+  doc.text(`Tarikh Resit: ${shortDate(imported ? today : payment.paidAt)}`, RIGHT, 37, { align: 'right' });
+  doc.text(monthsCovered > 1 ? `Bulan Ansuran: ${monthName(payment.month)} – ${monthName(lastMonth)}` : `Bulan Ansuran: ${monthName(payment.month)}`, RIGHT, 42, { align: 'right' });
 
   doc.setDrawColor(...TEAL);
   doc.setLineWidth(0.5);
@@ -376,7 +383,7 @@ export async function generateReceiptPDF(payment, orphan, sponsor, options = {})
   doc.text(monthName(payment.month), cols.month, rowY + 6.6);
   doc.setFontSize(7.6);
   doc.setTextColor(...MUTED);
-  doc.text(`Diterima ${shortDate(payment.paidAt)}`, cols.month, rowY + 12.4);
+  doc.text(imported ? 'Tarikh terima tidak direkod' : `Diterima ${shortDate(payment.paidAt)}`, cols.month, rowY + 12.4);
 
   doc.setFontSize(8.8);
   doc.setTextColor(...INK);
@@ -389,7 +396,7 @@ export async function generateReceiptPDF(payment, orphan, sponsor, options = {})
   doc.setFont(FONT, 'normal');
   doc.setFontSize(7.4);
   doc.setTextColor(...MUTED);
-  doc.text('1 ansuran', cols.amount, rowY + 12.4, { align: 'right' });
+  doc.text(monthsCovered > 1 ? `${monthsCovered} bulan (prabayar)` : '1 ansuran', cols.amount, rowY + 12.4, { align: 'right' });
 
   /* --- Jumlah dalam perkataan + kotak jumlah --- */
   const wordsY = rowY + rowH + 12;
@@ -422,10 +429,10 @@ export async function generateReceiptPDF(payment, orphan, sponsor, options = {})
   doc.line(M, metaY, RIGHT, metaY);
 
   const metaRows = [
-    ['ID rekod', payment.id],
+    ['ID rekod', imported ? 'Masterlist OrphanAid' : payment.id],
     ['Kaedah bayaran', method],
-    ['Direkodkan oleh', actor],
-    ['Tarikh rekod', payment.createdAt ? stamp(new Date(payment.createdAt)) : stamp()],
+    ['Direkodkan oleh', imported ? 'Import masterlist' : actor],
+    ['Tarikh rekod', imported ? 'Tidak direkod (data import)' : payment.createdAt ? stamp(new Date(payment.createdAt)) : stamp()],
   ];
   metaRows.forEach(([label, value], index) => {
     const y = metaY + 6 + index * 5.4;
@@ -533,6 +540,12 @@ export function receiptFilename(payment, orphan) {
 /* ------------------------------------------------------------------ *
  * Muat turun
  * ------------------------------------------------------------------ */
+/** Receipt as a blob URL, for viewing in a browser tab. */
+export async function receiptBlobUrl(payment, orphan, sponsor, options = {}) {
+  const doc = await generateReceiptPDF(payment, orphan, sponsor, options);
+  return URL.createObjectURL(doc.output('blob'));
+}
+
 export async function downloadReceipt(payment, orphan, sponsor, options = {}) {
   const doc = await generateReceiptPDF(payment, orphan, sponsor, options);
   const filename = options.filename || receiptFilename(payment, orphan);

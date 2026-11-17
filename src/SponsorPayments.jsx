@@ -4,9 +4,10 @@ import ExportMenu from './ExportMenu.jsx';
 import Pagination from './ui/Pagination.jsx';
 import SegmentedControl from './ui/SegmentedControl.jsx';
 import EmptyState from './ui/EmptyState.jsx';
-import { monthLabel, sponsorPaymentHistory } from './payments';
+import { monthLabel, receiptSource, sponsorPaymentHistory } from './payments';
 import { paginate } from './masterlistStats';
-import { downloadReceipt } from './lazyPdf.js';
+import { downloadReceipt, receiptBlobUrl } from './lazyPdf.js';
+import { openPdfInNewTab } from './openPdf.js';
 import { exportToCSV, exportToExcel, exportFilename, exportErrorText } from './export.js';
 
 const rm = n => `RM ${Number(n).toLocaleString('ms-MY')}`;
@@ -32,10 +33,15 @@ export default function SponsorPayments({ sponsor, orphans, payments, onNotify }
   const key = `${year}|${orphanId}`;
   const view = paginate(h.rows, page.key === key ? page.n : 1, 12);
 
+  // Prepaid months open the receipt of the payment that covered them (the start of the prepaid block).
   const receipt = async payment => {
-    const orphan = orphans.find(o => o.id === payment.orphanId) || { id: payment.orphanId, name: payment.orphanName };
+    const source = receiptSource(payments, payment);
+    if (!source) { onNotify?.('Tiada bayaran asal direkod untuk bulan ini.'); return; }
+    const orphan = orphans.find(o => o.id === source.orphanId) || { id: source.orphanId, name: source.orphanName };
     setBusy(payment.id);
-    try { const file = await downloadReceipt(payment, orphan, sponsor, { payments }); onNotify?.(`Resit ${file} dijana.`); } catch { onNotify?.('Resit gagal dijana.'); }
+    try {
+      await openPdfInNewTab({ title: 'Menjana resit...', makeUrl: () => receiptBlobUrl(source, orphan, sponsor, { payments }), download: () => downloadReceipt(source, orphan, sponsor, { payments }) });
+    } catch { onNotify?.('Resit gagal dijana. Sila cuba lagi.'); }
     setBusy(null);
   };
   const filename = ext => exportFilename(`bayaran-${String(sponsor.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`, ext);
@@ -68,7 +74,7 @@ export default function SponsorPayments({ sponsor, orphans, payments, onNotify }
         <td className="px-4 py-3 text-xs text-slate-500">{p.dateKnown === false ? <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500" title="Dari masterlist: tarikh terima sebenar tidak direkod">Diimport</span> : formatDate(p.paidAt)}</td>
         <td className="px-4 py-3 text-xs text-slate-500">{p.method || '—'}</td>
         <td className="px-4 py-3 text-xs text-slate-500">{p.reference || '—'}</td>
-        <td className="px-4 py-3 text-right">{p.prepaid ? <span className="text-[10px] text-slate-300">—</span> : <button onClick={() => receipt(p)} disabled={busy === p.id} aria-label={`Resit ${monthLabel(p.month)} ${p.orphanName}`} title="Muat turun resit" className="rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-700 disabled:opacity-40"><FileDown size={15} /></button>}</td>
+        <td className="px-4 py-3 text-right">{<button onClick={() => receipt(p)} disabled={busy === p.id} aria-label={`Resit ${monthLabel(p.month)} ${p.orphanName}`} title={p.prepaid ? 'Buka resit bayaran asal yang melindungi bulan ini' : 'Buka resit'} className="rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-700 disabled:opacity-40"><FileDown size={15} /></button>}{p.prepaid && <span className="sr-only"> (resit bayaran asal)</span>}</td>
       </tr>)}</tbody></table></div>
       : <EmptyState icon={<Receipt size={22} strokeWidth={1.6} />} title="Tiada bayaran direkod" description={h.count ? 'Tiada bayaran untuk penapis ini.' : 'Bayaran yang direkod untuk penaja ini akan dipaparkan di sini.'} />}
     {h.rows.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3"><p className="text-[11px] text-slate-400">Menunjukkan {view.from}–{view.to} daripada {h.rows.length} bayaran</p><Pagination page={view.page} pageCount={view.pages} onPageChange={n => setPage({ key, n })} label="Halaman sejarah pembayaran" /></div>}

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Banknote, CalendarDays, Check, ChevronDown, FileText, Mail, Plus, Receipt, Search, WalletCards } from 'lucide-react';
-import { createPayment, getMonthPayment, getOrphanLedger, getMonthlyAmount, monthLabel, paymentSummary } from './payments';
+import { createPayment, getMonthPayment, getOrphanLedger, getMonthlyAmount, monthLabel, paymentSummary, receiptSource } from './payments';
 import { TODAY } from './domain';
 import ExportMenu from './ExportMenu.jsx';
 import { exportToCSV, exportToExcel, exportFilename, exportErrorText, PAYMENT_COLUMNS } from './export.js';
-import { downloadReceipt, sendReceiptEmail } from './lazyPdf.js';
+import { downloadReceipt, receiptBlobUrl, sendReceiptEmail } from './lazyPdf.js';
+import { openPdfInNewTab } from './openPdf.js';
 
 const money = value => `RM ${Number(value).toLocaleString('ms-MY')}`;
 const PAYMENT_STATUS_LABEL = { paid: 'Sudah Bayar', due: 'Belum Bayar', overdue: 'Tertunggak', upcoming: 'Akan Datang' };
@@ -58,12 +59,13 @@ export default function Payments({ orphans, sponsors, payments, onAdd, actor, on
   const toggleRow = id => setCheckedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
   const toggleAll = () => setCheckedIds(allChecked ? [] : rowIds);
   const changeMonth = value => { setMonth(value); setCheckedIds([]); };
+  // Opens the receipt in a new tab; prepaid months use the payment that covered them.
   const handleReceipt = async (payment, orphan, sponsor) => {
-    if (payment.prepaid) { onNotify?.('Bulan ini dilindungi prabayar; tiada wang diterima, jadi tiada resit untuk bulan ini.'); return; }
+    const source = receiptSource(payments, payment);
+    if (!source) { onNotify?.('Tiada bayaran asal direkod untuk bulan ini.'); return; }
     setReceiptBusy(payment.id);
     try {
-      const filename = await downloadReceipt(payment, orphan, sponsor, { payments });
-      onNotify?.(`Resit ${filename} dimuat turun.`);
+      await openPdfInNewTab({ title: 'Menjana resit...', makeUrl: () => receiptBlobUrl(source, orphan, sponsor, { payments }), download: () => downloadReceipt(source, orphan, sponsor, { payments }) });
     } catch {
       onNotify?.('Resit tidak dapat dijana. Sila cuba lagi.');
     } finally {
@@ -71,10 +73,11 @@ export default function Payments({ orphans, sponsors, payments, onAdd, actor, on
     }
   };
   const handleEmail = async (payment, orphan, sponsor) => {
-    if (payment.prepaid) { onNotify?.('Bulan ini dilindungi prabayar; tiada resit untuk dihantar.'); return; }
+    const source = receiptSource(payments, payment);
+    if (!source) { onNotify?.('Tiada bayaran asal direkod untuk bulan ini.'); return; }
     setEmailBusy(payment.id);
     try {
-      await sendReceiptEmail(payment, orphan, sponsor, { payments, notify: onNotify });
+      await sendReceiptEmail(source, orphan, sponsor, { payments, notify: onNotify });
     } catch {
       onNotify?.('Resit tidak dapat dijana. Sila cuba lagi.');
     } finally {
