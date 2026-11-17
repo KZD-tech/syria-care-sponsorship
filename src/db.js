@@ -119,7 +119,7 @@ export async function loadWorkspace(session) {
   const user = await resolveIdentity(session);
   if (!user) return { user: null };
   const staffReader = user.role !== 'sponsor';
-  const [sponsorRows, orphanRows, paymentRows, staffRows, reportRows, historyRows, ngoRows] = await Promise.all([
+  const [sponsorRows, orphanRows, paymentRows, staffRows, reportRows, historyRows, ngoRows, countRows] = await Promise.all([
     fetchAll('sponsors', 'id, name, phone, email, address, monthly_amount', 'id'),
     fetchAll('orphans', '*', 'id'),
     fetchAll('payments', 'id, orphan_id, sponsor_id, amount, month, year, payment_date, payment_method, reference_number, status', 'id'),
@@ -127,7 +127,9 @@ export async function loadWorkspace(session) {
     staffReader ? fetchAll('development_reports', 'id, orphan_id, content, report_date, created_at', 'id') : Promise.resolve([]),
     staffReader ? fetchAll('sponsorship_history', 'id, orphan_id, sponsor_id, previous_sponsor_id, action, notes, created_at', 'id') : Promise.resolve([]),
     staffReader ? fetchAll('ngos', '*', 'code') : Promise.resolve([]),
+    staffReader ? fetchAll('monthly_sponsorship_counts', 'year, month, total', 'year') : Promise.resolve([]),
   ]);
+  const monthlyCounts = countRows.map(r => ({ month: ym(r.year, r.month), total: Number(r.total) })).sort((a, b) => a.month.localeCompare(b.month));
   const ngos = ngoRows.map(mapNgo).sort((a, b) => a.code.localeCompare(b.code, 'ms', { numeric: true }));
   const ngosById = new Map(ngos.map(n => [n.id, n]));
   const sponsors = sponsorRows.map(mapSponsor).sort((a, b) => a.name.localeCompare(b.name, 'ms'));
@@ -150,5 +152,5 @@ export async function loadWorkspace(session) {
   const staff = staffRows.length
     ? staffRows.map(s => ({ id: s.user_id, name: s.full_name, email: '', role: STAFF_ROLE_MAP[s.role] || 'viewer', active: s.active }))
     : user.role === 'sponsor' ? [] : [{ id: user.id, name: user.name, email: user.email, role: user.role, active: true }];
-  return { user, orphans, sponsors, payments, staff, ngos };
+  return { user, orphans, sponsors, payments, staff, ngos, monthlyCounts };
 }

@@ -49,3 +49,36 @@ describe('halaman', () => {
     expect(paginate([], 1)).toMatchObject({ from: 0, to: 0, pages: 1 });
   });
 });
+
+import { ageHistogram, allocateCells, paidChildrenPerMonth, statusByNgo } from './masterlistStats';
+
+describe('carta tambahan', () => {
+  it('mengira status bagi setiap NGO', () => {
+    expect(statusByNgo(rows)).toEqual([
+      { label: 'ULFAH', counts: { active: 2, tabung_yatim: 0, inactive: 0 }, total: 2 },
+      { label: 'EMAAR', counts: { active: 0, tabung_yatim: 1, inactive: 0 }, total: 1 },
+      { label: 'N/A', counts: { active: 0, tabung_yatim: 0, inactive: 1 }, total: 1 },
+    ]);
+  });
+
+  it('membahagi 100 petak waffle dengan jumlah tepat', () => {
+    expect(allocateCells([{ count: 225 }, { count: 234 }, { count: 0 }])).toEqual([49, 51, 0]);
+    expect(allocateCells([{ count: 1 }, { count: 1 }, { count: 1 }]).reduce((a, b) => a + b, 0)).toBe(100);
+    expect(allocateCells([{ count: 0 }])).toEqual([0]);
+  });
+
+  it('histogram umur termasuk umur tanpa anak dan mengira yang tiada tahun lahir', () => {
+    const { bins, unknown } = ageHistogram([{ yearOfBirth: 2016 }, { yearOfBirth: 2014 }, { yearOfBirth: 2016 }, { yearOfBirth: '' }], 2026);
+    expect(bins).toEqual([{ age: 10, count: 2 }, { age: 11, count: 0 }, { age: 12, count: 1 }]);
+    expect(unknown).toBe(1);
+  });
+
+  it('mengira anak berbayar setiap bulan tanpa bulan akan datang atau anak di luar penapis', () => {
+    const payments = [
+      { orphanId: 'A1', month: '2026-01', amount: 300 }, { orphanId: 'A1', month: '2026-01', amount: 300 },
+      { orphanId: 'A2', month: '2026-01', amount: 300 }, { orphanId: 'A3', month: '2026-01', amount: 300 },
+      { orphanId: 'A1', month: '2026-02', amount: 0 }, { orphanId: 'A1', month: '2027-01', amount: 300 },
+    ];
+    expect(paidChildrenPerMonth(payments, ['A1', 'A2'], '2026-11')).toEqual([{ month: '2026-01', total: 2 }]);
+  });
+});

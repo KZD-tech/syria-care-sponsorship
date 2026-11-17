@@ -59,3 +59,52 @@ export function paginate(rows, page, size = 25) {
   const start = (current - 1) * size;
   return { rows: rows.slice(start, start + size), page: current, pages, from: rows.length ? start + 1 : 0, to: Math.min(start + size, rows.length) };
 }
+
+export const STATUS_KEYS = ['active', 'tabung_yatim', 'inactive'];
+
+/** Per NGO: counts by record status, largest NGO first. */
+export function statusByNgo(rows) {
+  const map = new Map();
+  rows.forEach(o => {
+    const label = text(o.ngo) || NO_NGO;
+    const entry = map.get(label) || { label, counts: { active: 0, tabung_yatim: 0, inactive: 0 }, total: 0 };
+    const key = STATUS_KEYS.includes(o.status) ? o.status : 'inactive';
+    entry.counts[key] += 1;
+    entry.total += 1;
+    map.set(label, entry);
+  });
+  return [...map.values()].sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, 'ms'));
+}
+
+/** Whole cells per category by largest remainder, so the counts always add up to `cells` (approach from Arc's waffle chart). */
+export function allocateCells(items, cells = 100) {
+  const total = items.reduce((sum, item) => sum + Math.max(0, item.count), 0);
+  if (total <= 0) return items.map(() => 0);
+  const exact = items.map(item => (Math.max(0, item.count) / total) * cells);
+  const counts = exact.map(Math.floor);
+  let left = cells - counts.reduce((sum, n) => sum + n, 0);
+  exact.map((value, index) => ({ index, rest: value - Math.floor(value) })).sort((a, b) => b.rest - a.rest)
+    .forEach(({ index }) => { if (left > 0) { counts[index] += 1; left -= 1; } });
+  return counts;
+}
+
+/** Children per age (from year of birth), every age between the youngest and oldest included. */
+export function ageHistogram(rows, year = new Date().getFullYear()) {
+  const ages = rows.map(o => Number(o.yearOfBirth)).filter(y => y > 1990 && y <= year).map(y => year - y);
+  if (!ages.length) return { bins: [], unknown: rows.length };
+  const min = Math.min(...ages), max = Math.max(...ages);
+  const bins = Array.from({ length: max - min + 1 }, (_, i) => ({ age: min + i, count: 0 }));
+  ages.forEach(age => { bins[age - min].count += 1; });
+  return { bins, unknown: rows.length - ages.length };
+}
+
+/** Distinct children with a recorded payment per month, up to and including `untilMonth` ('YYYY-MM'). */
+export function paidChildrenPerMonth(payments, orphanIds, untilMonth) {
+  const allowed = new Set(orphanIds);
+  const months = new Map();
+  payments.forEach(p => {
+    if (!allowed.has(p.orphanId) || !(Number(p.amount) > 0) || !p.month || p.month > untilMonth) return;
+    (months.get(p.month) || months.set(p.month, new Set()).get(p.month)).add(p.orphanId);
+  });
+  return [...months].map(([month, ids]) => ({ month, total: ids.size })).sort((a, b) => a.month.localeCompare(b.month));
+}
