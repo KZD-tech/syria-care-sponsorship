@@ -93,25 +93,90 @@ export function formatPeriod(orphan) {
 function upper(v) { return String(v ?? '').trim().toUpperCase(); }
 
 /** Tulis teks bercampur (biasa/tebal) dengan pembungkusan perkataan. Pulangkan y seterusnya. */
+/**
+ * Width of `text` as jsPDF actually draws it. getTextWidth() subtracts kerning (e.g. "AO", "YA") but text() draws
+ * without it, so bold names measured short and swallowed the following space ("FRIENDSini").
+ */
+export function textWidth(doc, text) {
+  const metrics = doc.getFont()?.metadata?.Unicode?.widths;
+  if (!metrics) return doc.getTextWidth(text);
+  const units = [...String(text)].reduce((sum, ch) => sum + (metrics[ch.charCodeAt(0)] ?? metrics[0] ?? 0), 0);
+  return (units / (metrics.fof || 1)) * doc.getFontSize() / doc.internal.scaleFactor;
+}
+
 function drawRich(doc, segments, x, y, maxW, lineH) {
-  const words = [];
+  // Break into lines first, then draw each line as runs of same-weight text, so spaces are part of the
+  // drawn strings (drawing word by word could swallow a space, e.g. "YatimSyria").
+  const tokens = [];
   segments.forEach(seg => {
     const text = typeof seg === 'string' ? seg : seg.t;
     const bold = typeof seg === 'object' && !!seg.b;
-    text.split(/(\s+)/).filter(Boolean).forEach(tok => words.push({ tok, bold }));
+    text.split(/(\s+)/).filter(Boolean).forEach(tok => tokens.push({ tok: /^\s+$/.test(tok) ? ' ' : tok, bold }));
   });
-  let cx = x;
-  const widthOf = w => { doc.setFont('helvetica', w.bold ? 'bold' : 'normal'); return doc.getTextWidth(w.tok); };
-  words.forEach(w => {
-    const isSpace = /^\s+$/.test(w.tok);
-    const ww = widthOf(w);
-    if (!isSpace && cx + ww > x + maxW && cx > x) { cx = x; y += lineH; }
-    if (isSpace && cx === x) return;
-    doc.setFont('helvetica', w.bold ? 'bold' : 'normal');
-    doc.text(w.tok, cx, y);
-    cx += ww;
+  const width = t => { doc.setFont('helvetica', t.bold ? 'bold' : 'normal'); return textWidth(doc, t.tok); };
+  const lines = [[]];
+  let used = 0;
+  tokens.forEach(t => {
+    const line = lines[lines.length - 1];
+    if (t.tok === ' ') { if (line.length) { line.push(t); used += width(t); } return; }
+    const w = width(t);
+    if (used + w > maxW && line.length) {
+      while (line.length && line[line.length - 1].tok === ' ') line.pop();
+      lines.push([t]);
+      used = w;
+    } else { line.push(t); used += w; }
   });
-  return y + lineH;
+  lines.forEach(line => {
+    const runs = [];
+    line.forEach(t => { const last = runs[runs.length - 1]; if (last && last.bold === t.bold) last.tok += t.tok; else runs.push({ ...t }); });
+    let cx = x;
+    runs.forEach(r => {
+      doc.setFont('helvetica', r.bold ? 'bold' : 'normal');
+      // jsPDF drops leading spaces when drawing, so advance past them explicitly.
+      const lead = r.tok.length - r.tok.trimStart().length;
+      cx += lead * textWidth(doc, ' ');
+      doc.text(r.tok.trimStart(), cx, y);
+      cx += textWidth(doc, r.tok.trimStart());
+    });
+    y += lineH;
+  });
+  return y;
+}
+
+/** Keep at most `max` lines; if text was cut, end the last kept line with an ellipsis that still fits `width`. */
+function clampLines(doc, lines, max, width) {
+  if (lines.length <= max) return lines;
+  const kept = lines.slice(0, max);
+  let last = `${kept[max - 1]}…`;
+  while (doc.getTextWidth(last) > width && last.length > 2) last = `${last.slice(0, -2).trimEnd()}…`;
+  kept[max - 1] = last;
+  return kept;
+}
+
+/**
+ * Fit a label/value list into a column: each value first shrinks (down to a readable minimum), then wraps onto a
+ * second line; rows below move down, and the row pitch tightens if the block would pass `bottom`.
+ */
+export function layoutInfoRows(doc, rows, { top, bottom, valueX, columnEnd, pitch, groupGap, size = 10.5, minSize = 9.5 }) {
+  const colon = ': ';
+  const fitted = rows.map(row => {
+    const value = String(row.value ?? '-');
+    let s = size;
+    doc.setFont('helvetica', 'normal');
+    for (; s > minSize; s -= 0.5) { doc.setFontSize(s); if (doc.getTextWidth(colon + value) <= columnEnd - valueX) break; }
+    doc.setFontSize(s);
+    const indent = doc.getTextWidth(colon);
+    const lines = doc.getTextWidth(colon + value) <= columnEnd - valueX ? [value] : clampLines(doc, doc.splitTextToSize(value, columnEnd - valueX - indent), 3, columnEnd - valueX - indent);
+    return { ...row, size: s, lines, indent, extra: (lines.length - 1) * s * 1.18 };
+  });
+  const gaps = fitted.filter(r => r.groupStart).length * groupGap;
+  const needed = fitted.reduce((sum, r) => sum + pitch + r.extra, 0) - pitch + gaps;
+  const step = needed > bottom - top ? Math.max(pitch * 0.72, pitch - (needed - (bottom - top)) / Math.max(1, fitted.length - 1)) : pitch;
+  let y = top;
+  return fitted.map((r, i) => {
+    if (i > 0) y += step + fitted[i - 1].extra + (r.groupStart ? groupGap : 0);
+    return { ...r, y };
+  });
 }
 
 function dots(doc, x, y, cols, rows, gap, r) {
@@ -187,10 +252,17 @@ export async function generateProfilePDF(orphan, sponsor = {}) {
   doc.setTextColor(...WHITE);
   doc.setFont('helvetica', 'bold');
   const name = upper(orphan.name) || 'ANAK YATIM';
+  // Shrink to fit one line; long names wrap onto two lines (growing upward) instead of running under the photo.
+  const nameBox = px(395);
   let size = 27;
   doc.setFontSize(size);
-  while (doc.getTextWidth(name) > px(395) && size > 14) { size -= 1; doc.setFontSize(size); }
-  doc.text(name, px(78), px(160));
+  while (doc.getTextWidth(name) > nameBox && size > 20) { size -= 1; doc.setFontSize(size); }
+  let nameLines = [name];
+  if (doc.getTextWidth(name) > nameBox) {
+    for (size = 20; size >= 14; size -= 1) { doc.setFontSize(size); nameLines = doc.splitTextToSize(name, nameBox); if (nameLines.length <= 2) break; }
+    nameLines = nameLines.slice(0, 2);
+  }
+  nameLines.forEach((line, i) => doc.text(line, px(78), px(160) - (nameLines.length - 1 - i) * size * 1.12));
 
   if (orphan.arabicName) {
     const ar = String(orphan.arabicName).trim();
@@ -240,21 +312,25 @@ export async function generateProfilePDF(orphan, sponsor = {}) {
   doc.text('YATIM', px(52), px(479));
 
   const rows = [
-    [512, 'KOD', upper(orphan.scCode || orphan.id)],
-    [538, 'JANTINA', upper(orphan.gender) === 'PEREMPUAN' ? 'PEREMPUAN' : 'LELAKI'],
-    [565, 'TAHUN LAHIR', orphan.yearOfBirth ? String(orphan.yearOfBirth) : '-'],
-    [591, 'TEMPAT TINGGAL', upper(orphan.location) || '-'],
-    [617, 'UMUR', orphan.age ? `${orphan.age} TAHUN` : '-'],
-    [664, 'NAMA AYAH', upper(orphan.fatherName) || '-'],
-    [690, 'STATUS', upper(orphan.fatherStatus) || 'MENINGGAL DUNIA'],
-    [716, 'NAMA IBU', upper(orphan.motherName) || '-'],
-    [742, 'STATUS', upper(orphan.motherStatus) || 'HIDUP'],
+    { label: 'KOD', value: upper(orphan.scCode || orphan.id) || '-' },
+    { label: 'JANTINA', value: upper(orphan.gender) === 'PEREMPUAN' ? 'PEREMPUAN' : 'LELAKI' },
+    { label: 'TAHUN LAHIR', value: orphan.yearOfBirth ? String(orphan.yearOfBirth) : '-' },
+    { label: 'TEMPAT TINGGAL', value: upper(orphan.location) || '-' },
+    { label: 'UMUR', value: orphan.age ? `${orphan.age} TAHUN` : '-' },
+    { label: 'NAMA AYAH', value: upper(orphan.fatherName) || '-', groupStart: true },
+    { label: 'STATUS', value: upper(orphan.fatherStatus) || 'MENINGGAL DUNIA' },
+    { label: 'NAMA IBU', value: upper(orphan.motherName) || '-' },
+    { label: 'STATUS', value: upper(orphan.motherStatus) || 'HIDUP' },
   ];
-  doc.setFontSize(10.5);
-  rows.forEach(([y, label, value]) => {
+  // Values stay inside the left column (it ends before the divider at x=407) and above the sponsor block.
+  const placed = layoutInfoRows(doc, rows, { top: px(518), bottom: px(772), valueX: px(190), columnEnd: px(396), pitch: px(26), groupGap: px(21) });
+  placed.forEach(r => {
     doc.setFont('helvetica', 'normal');
-    doc.text(label, px(52), px(y + 6));
-    doc.text(`: ${value}`, px(190), px(y + 6));
+    doc.setFontSize(10.5);
+    doc.text(r.label, px(52), r.y);
+    doc.setFontSize(r.size);
+    doc.text(': ', px(190), r.y);
+    r.lines.forEach((line, i) => doc.text(line, px(190) + r.indent, r.y + i * r.size * 1.18));
   });
 
   // gelombang hiasan kiri
@@ -273,8 +349,11 @@ export async function generateProfilePDF(orphan, sponsor = {}) {
 
   doc.setFontSize(17);
   const sponsorName = upper(sponsor.name || sponsor.sponsorName || orphan.sponsorName) || '-';
-  const nameLines = doc.splitTextToSize(sponsorName, px(310));
-  doc.text(nameLines, px(61), px(873));
+  let sponsorSize = 17;
+  let sponsorLines = [];
+  for (; sponsorSize >= 11; sponsorSize -= 1) { doc.setFontSize(sponsorSize); sponsorLines = doc.splitTextToSize(sponsorName, px(320)); if (sponsorLines.length <= 2) break; }
+  sponsorLines = clampLines(doc, sponsorLines, 2, px(320));
+  doc.text(sponsorLines, px(61), px(873), { lineHeightFactor: 1.15 });
 
   const phone = sponsor.phone || sponsor.tel || sponsor.sponsorTel || orphan.sponsorTel || '';
   const email = sponsor.email || sponsor.sponsorEmail || orphan.sponsorEmail || '';
@@ -287,7 +366,7 @@ export async function generateProfilePDF(orphan, sponsor = {}) {
     doc.setTextColor(...INK);
     doc.text(text || '-', px(107), px(cy + 5));
   };
-  const lowerY = nameLines.length > 1 ? 14 : 0;
+  const lowerY = sponsorLines.length > 1 ? Math.round((sponsorSize * 1.15) / S) : 0;
   contact(941 + lowerY, phoneIcon, phone);
   contact(994 + lowerY, mailIcon, email);
 
