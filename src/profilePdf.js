@@ -67,10 +67,15 @@ async function loadIcon(inner) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
   const img = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
   if (!img) return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  canvas.getContext('2d').drawImage(img, 0, 0, 128, 128);
-  return canvas.toDataURL('image/png');
+  // Some browsers (notably Safari) refuse to export a canvas that drew an SVG; the PDF then simply has no icon.
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    canvas.getContext('2d').drawImage(img, 0, 0, 128, 128);
+    return canvas.toDataURL('image/png');
+  } catch {
+    return null;
+  }
 }
 
 /** "2026-12-10" -> "DISEMBER 2026" */
@@ -213,7 +218,7 @@ export async function generateProfilePDF(orphan, sponsor = {}) {
   doc.setFillColor(...WHITE);
   doc.rect(phX - 1.2, phY - 1.2, phW + 2.4, phH + 2.4, 'F');
   if (photo) {
-    try { doc.addImage(coverCrop(photo, phW / phH), 'JPEG', phX, phY, phW, phH); } catch { /* ruang kosong */ }
+    try { doc.addImage(coverCrop(photo, phW / phH), 'JPEG', phX, phY, phW, phH); } catch { /* photo unavailable: leave the frame empty */ }
   } else {
     doc.setFillColor(214, 222, 224);
     doc.rect(phX, phY, phW, phH, 'F');
@@ -276,7 +281,7 @@ export async function generateProfilePDF(orphan, sponsor = {}) {
   const contact = (cy, icon, text) => {
     doc.setFillColor(...TEAL);
     doc.circle(px(71), px(cy), px(18), 'F');
-    if (icon) doc.addImage(icon, 'PNG', px(71) - px(8.5), px(cy) - px(8.5), px(17), px(17));
+    if (icon) try { doc.addImage(icon, 'PNG', px(71) - px(8.5), px(cy) - px(8.5), px(17), px(17)); } catch { /* draw without the icon */ }
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(11);
     doc.setTextColor(...INK);
@@ -351,7 +356,7 @@ export async function generateProfilePDF(orphan, sponsor = {}) {
   const ref = [upper(orphan.scCode || orphan.id), upper(sponsor.code || sponsor.id)].filter(Boolean).join('/');
   doc.text(`RUJUKAN: ${ref}`, px(787), px(1134), { align: 'right' });
 
-  doc.setProperties({ title: `Profil Anak Yatim ${year}`, author: 'Syria Care' });
+  doc.setProperties({ title: `Profil ${orphan.name || 'Anak Yatim'} (${orphan.scCode || orphan.id || ''})`.replace(' ()', ''), subject: `Profil Anak Yatim ${year}`, author: 'Syria Care' });
   return doc;
 }
 
