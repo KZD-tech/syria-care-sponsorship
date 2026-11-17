@@ -3,3 +3,4 @@ export const downloadReceipt = async (...args) => (await import('./receipt.js'))
 export const sendReceiptEmail = async (...args) => (await import('./receipt.js')).sendReceiptEmail(...args);
 export const downloadProfilePDF = async (...args) => (await import('./profilePdf.js')).downloadProfilePDF(...args);
 export const downloadConsentPdf = async (...args) => (await import('./consentPdf.js')).downloadConsentPdf(...args);
+export const previewProfilePDF = async (...args) => (await import('./profilePdf.js')).previewProfilePDF(...args);
