@@ -1,6 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutDashboard, HeartHandshake, Users, Bell, Search, Plus, ChevronDown, ChevronUp, Menu, X, LogOut, CalendarDays, ArrowUpRight, GraduationCap, Pencil, Check, Clock3, ShieldCheck, HandHeart, CircleHelp, Settings, Camera, Trash2, Send, Mail, MessageCircle, FileSignature, UserCog, History, UserRound, WalletCards, Share2, Copy, ExternalLink, BarChart3, Upload, LogIn } from 'lucide-react';
-import { initialOrphans, initialSponsors, initialStaff, getSponsorshipStatus, sortOrphans, TODAY, addMonths, getReminders, reminderMessage, initialPayments } from './data.mock';
+import { getSponsorshipStatus, sortOrphans, TODAY } from './domain';
+import { addMonths, getReminders, reminderMessage } from './reminders';
+import { loadWorkspace } from './db';
+import { supabaseConfigured } from './supabase';
 import { readPhoto } from './photo';
 import { StaffCenter, StaffForm } from './Staff.jsx';
 import { OrphanProfilePage, SponsorProfilePage } from './ProfilePages.jsx';
@@ -13,7 +16,7 @@ import { exportToCSV, exportToExcel, exportFilename, exportErrorText, ORPHAN_COL
 import { buildAnnualReport, REPORT_MONTHS, REPORT_MONTH_SHORT } from './annualReport.js';
 import { createPayment, getMonthPayment } from './payments';
 import { getSponsorAccess } from './access';
-import { getSession, logout } from './auth';
+import { getSession, logout, onAuthChange } from './auth';
 import LoginPage from './LoginPage';
 const statusLabel = { active: 'Aktif', expiring: 'Hampir tamat', inactive: 'Tidak aktif' };
 const formatDate = date => date ? new Date(`${date}T00:00:00`).toLocaleDateString('ms-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Belum ditetapkan';
@@ -489,43 +492,54 @@ function SponsorShare({ sponsor }) {
 }
 
 export default function App() {
-  const [session, setSession] = useState(getSession());
-  const access = useMemo(() => getSponsorAccess(), []);
-  const activeSponsorId = session?.sponsorId || access.sponsorId || 1;
-  const linkedSponsor = initialSponsors.find(s => s.id === activeSponsorId);
-  const [role, setRole] = useState(session?.role === 'sponsor' ? 'sponsor' : 'admin');
-  const [page, setPage] = useState(session?.role === 'sponsor' ? 'myProfile' : 'dashboard');
+  const [session, setSession] = useState(undefined); // undefined = still checking
+  const [workspace, setWorkspace] = useState(null);
+  const [problem, setProblem] = useState('');
+
+  useEffect(() => {
+    if (!supabaseConfigured) { setSession(null); return undefined; }
+    getSession().then(setSession);
+    return onAuthChange(setSession);
+  }, []);
+
+  useEffect(() => {
+    setWorkspace(null); setProblem('');
+    if (!session) return undefined;
+    let cancelled = false;
+    loadWorkspace(session)
+      .then(data => { if (cancelled) return; if (data.user) setWorkspace(data); else setProblem('Akaun anda belum diberi akses. Hubungi admin Syria Care.'); })
+      .catch(error => { if (!cancelled) setProblem(`Data tidak dapat dimuatkan: ${error.message}`); });
+    return () => { cancelled = true; };
+  }, [session]);
+
+  const screen = (title, text, action) => <main className="mx-auto max-w-lg p-8"><div className="card p-6"><h1 className="text-lg font-bold">{title}</h1><p className="mt-2 text-sm text-slate-500">{text}</p>{action}</div></main>;
+  if (!supabaseConfigured) return screen('Sambungan belum ditetapkan', 'Tetapkan VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY, kemudian bina semula aplikasi.');
+  if (session === undefined) return screen('Memuatkan...', 'Menyemak sesi log masuk.');
+  if (!session) return <LoginPage />;
+  if (problem) return screen('Tidak dapat meneruskan', problem, <button onClick={() => logout()} className="btn btn-primary mt-4">Log keluar</button>);
+  if (!workspace) return screen('Memuatkan data...', 'Mengambil rekod anak yatim, penaja dan bayaran.');
+  return <Workspace data={workspace} onLogout={() => logout()} />;
+}
+
+function Workspace({ data, onLogout }) {
+  const session = data.user;
+  const access = { sponsorId: null, invalid: false };
+  const activeSponsorId = session.sponsorId || null;
+  const linkedSponsor = data.sponsors.find(s => s.id === activeSponsorId);
+  const [role, setRole] = useState(session.role === 'sponsor' ? 'sponsor' : 'admin');
+  const [page, setPage] = useState(session.role === 'sponsor' ? 'myProfile' : 'dashboard');
   const [sidebar, setSidebar] = useState(false);
-  const [orphans, setOrphans] = useState(initialOrphans.map(o => ({ ...o, monthlyAmount: o.monthlyAmount || 300 })));
-  const [sponsors, setSponsors] = useState(initialSponsors);
-  const [staff, setStaff] = useState(initialStaff);
-  const [currentUser, setCurrentUser] = useState(session || initialStaff[0]);
+  const [orphans, setOrphans] = useState(data.orphans);
+  const [sponsors, setSponsors] = useState(data.sponsors);
+  const [staff, setStaff] = useState(data.staff);
+  const [currentUser, setCurrentUser] = useState(session);
   const [modal, setModal] = useState(null);
   const [selected, setSelected] = useState(null);
   const [selectedSponsor, setSelectedSponsor] = useState(null);
   const [toast, setToast] = useState(access.invalid ? 'Pautan akses penaja tidak sah.' : '');
-  const [payments, setPayments] = useState(initialPayments);
+  const [payments, setPayments] = useState(data.payments);
 
-  const handleLogin = (user) => {
-    setSession(user);
-    setCurrentUser(user);
-    setRole(user.role === 'sponsor' ? 'sponsor' : 'admin');
-    setPage(user.role === 'sponsor' ? 'myProfile' : 'dashboard');
-  };
-
-  const handleLogout = () => {
-    logout();
-    setSession(null);
-    setCurrentUser(null);
-    setPage('dashboard');
-    notify('Anda telah log keluar.');
-  };
-
-  // Show login page if not authenticated
-  // Temporarily disabled for testing — uncomment for production
-  // if (!session) {
-  //   return <LoginPage onLogin={handleLogin} sponsors={sponsors} />;
-  // }
+  const handleLogout = () => { onLogout(); };
   const notify = text => { setToast(text); setTimeout(() => setToast(''), 3000); };
   const saveOrphan = form => { if (form.id) setOrphans(orphans.map(o => o.id === form.id ? form : o)); else setOrphans([...orphans, { ...form, id: `AY-${String(orphans.length + 1).padStart(3, '0')}` }]); setModal(null); notify('Profil anak yatim berjaya disimpan.'); };
   const importOrphans = (records, mode = 'merge') => {

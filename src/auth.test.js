@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { getCurrentUser, login } from './auth';
+import { getSession, login } from './auth';
 
-describe('keselamatan auth prototaip', () => {
-  it('tidak menyimpan kata laluan lalai atau mencipta sesi daripada login tempatan', () => {
-    expect(login('demo@example.test', 'not-a-real-password')).toEqual({
-      success: false,
-      error: 'Login prototaip dimatikan. Gunakan Supabase Auth.',
-    });
-    expect(getCurrentUser()).toBeNull();
+describe('auth tanpa konfigurasi Supabase', () => {
+  it('menolak login dan tidak mencipta sesi apabila Supabase belum ditetapkan', async () => {
+    const result = await login('demo@example.test', 'not-a-real-password');
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/Supabase/);
+    expect(await getSession()).toBeNull();
   });
 });

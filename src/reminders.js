@@ -1,10 +1,6 @@
-import { getSponsorshipStatus, TODAY } from './data.mock';
+import { getSponsorshipStatus, TODAY, addMonths } from './domain';
 
-export function addMonths(date, months) {
-  const [year, month, day] = date.split('-').map(Number);
-  const end = new Date(year, month - 1 + months, day);
-  return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
-}
+export { addMonths };
 
 export function getPaymentStatus(orphan, today = TODAY) {
   if (!orphan.sponsorId || getSponsorshipStatus(orphan, today) === 'inactive') return 'none';

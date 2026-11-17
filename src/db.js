@@ -1,438 +1,107 @@
-import { supabase, TABLES } from './supabaseClient';
+// Loads the workspace from Supabase and maps rows to the shapes the UI already uses.
+// Row Level Security decides what each signed-in user can read.
+import { supabase } from './supabase';
+import { TODAY, addMonths } from './domain';
 
-// ============================================
-// ORPHANS OPERATIONS
-// ============================================
+export const LEDGER_MONTHS = [
+  'JAN (2025)', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JULAI', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+  'Jan-26', 'Feb-26', 'Mac-26', 'Apr-26', 'Mei-26', 'Jun-26', 'Julai-26', 'Ogos-26', 'Sep-26', 'Okt-26', 'Nov-26', 'Dis-26',
+  'Jan-27', 'Feb-27', 'Mac-27', 'Apr-27', 'Mei-27', 'Jun-27', 'Julai-27', 'Ogos-27', 'Sep-27', 'Okt-27', 'Nov-27', 'Dis-27',
+];
+const MONTH_NAMES = ['JANUARI', 'FEBRUARI', 'MAC', 'APRIL', 'MEI', 'JUN', 'JULAI', 'OGOS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DISEMBER'];
+const STAFF_ROLE_MAP = { admin: 'super_admin', staff: 'admin', viewer: 'viewer' };
+const PAGE = 1000;
 
-export async function getOrphans(filters = {}) {
-  try {
-    let query = supabase.from(TABLES.ORPHANS).select(`
-      *,
-      sponsor:sponsors(id, name, email)
-    `);
-
-    if (filters.status) {
-      query = query.eq('status', filters.status);
-    }
-    if (filters.sponsor_id) {
-      query = query.eq('sponsor_id', filters.sponsor_id);
-    }
-    if (filters.search) {
-      query = query.or(`name.ilike.%${filters.search}%,location.ilike.%${filters.search}%`);
-    }
-
-    const { data, error } = await query.order('created_at', { ascending: false });
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
+async function fetchAll(table, columns, order) {
+  const rows = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from(table).select(columns).order(order).range(from, from + PAGE - 1);
+    if (error) throw new Error(`${table}: ${error.message}`);
+    rows.push(...data);
+    if (data.length < PAGE) return rows;
   }
 }
 
-export async function getOrphanById(id) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.ORPHANS)
-      .select(`
-        *,
-        sponsor:sponsors(id, name, email, phone),
-        reports:development_reports(*),
-        consents:consents(*)
-      `)
-      .eq('id', id)
-      .single();
+const statusFromDb = value => {
+  const key = String(value ?? '').toUpperCase();
+  if (!key) return 'active';
+  if (key.includes('TABUNG')) return 'tabung_yatim';
+  return key.includes('ACTIVE') ? 'active' : 'inactive';
+};
 
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
+export function mapSponsor(row) {
+  return { id: row.id, name: row.name, email: row.email || '', phone: row.phone || '', address: row.address || '', type: 'Individu', monthly: 300 };
 }
 
-export async function createOrphan(orphanData) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.ORPHANS)
-      .insert([orphanData])
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
+export function mapOrphan(row, sponsorsById, ledgerRows = []) {
+  const sponsor = row.sponsor_id ? sponsorsById.get(row.sponsor_id) : null;
+  const gender = row.gender === 'FEMALE' ? 'Perempuan' : 'Lelaki';
+  const ledger = {};
+  let lastPaid = '';
+  const amounts = [];
+  ledgerRows.forEach(({ month, amount }) => {
+    const [y, m] = month.split('-').map(Number);
+    const label = LEDGER_MONTHS[(y - 2025) * 12 + (m - 1)];
+    const value = Number(amount);
+    if (!label || !(value > 0)) return;
+    ledger[label] = value;
+    amounts.push(value);
+    if (month.slice(0, 7) <= TODAY.slice(0, 7) && month.slice(0, 7) > lastPaid.slice(0, 7)) lastPaid = month.slice(0, 7) + '-01';
+  });
+  const endDate = row.contract_end_month && row.contract_end_year
+    ? `${row.contract_end_year}-${String(row.contract_end_month).padStart(2, '0')}-28` : '';
+  const durationMonths = row.payment_mode === '6 MONTHS' ? 6 : 12;
+  const startDate = endDate && sponsor ? `${addMonths(endDate, -durationMonths).slice(0, 8)}01` : '';
+  const initials = (row.name || row.code_no).slice(0, 2).toUpperCase();
+  return {
+    id: row.code_no, dbId: row.id, name: row.name, arabicName: row.arabic_name || '', photoId: row.photo_ref || row.code_no,
+    status: statusFromDb(row.status), ngo: row.ngo || '', scCode: row.sc_code || '', gender,
+    yearOfBirth: row.year_of_birth || '', age: row.year_of_birth ? Number(TODAY.slice(0, 4)) - row.year_of_birth : '',
+    fatherName: row.father_name || '', motherName: row.mother_name || '', location: row.location || '',
+    ...(sponsor ? { sponsorId: sponsor.id } : {}),
+    sponsorName: sponsor?.name || '', sponsorTel: sponsor?.phone || '', sponsorEmail: sponsor?.email || '', sponsorAddress: sponsor?.address || '',
+    typeOfPayment: row.payment_type || '', modeOfPayment: row.payment_mode || '', toSend: row.to_send || '',
+    notes: row.notes || '', endOfContract: row.contract_end_month ? MONTH_NAMES[row.contract_end_month - 1] : '', contractYear: row.contract_end_year || '',
+    endDate, startDate, durationMonths, lastPaymentDate: lastPaid, ledger,
+    photo: initials, color: gender === 'Perempuan' ? '#fce7f3' : '#dbeafe', school: row.location || '', guardian: row.mother_name || row.father_name || '',
+    update: '', monthlyAmount: amounts.length ? Math.min(...amounts) : 300,
+  };
 }
 
-export async function updateOrphan(id, updates) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.ORPHANS)
-      .update(updates)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
+/** Resolve who the signed-in user is: active staff, a linked sponsor, or neither. */
+async function resolveIdentity(session) {
+  const uid = session.user.id;
+  const { data: staff, error } = await supabase.from('staff_profiles').select('user_id, full_name, role, active').eq('user_id', uid).maybeSingle();
+  if (error) throw new Error(`staff_profiles: ${error.message}`);
+  if (staff?.active) return { id: uid, name: staff.full_name, email: session.user.email, role: STAFF_ROLE_MAP[staff.role] || 'viewer', staffRole: staff.role };
+  const { data: sponsor, error: sErr } = await supabase.from('sponsors').select('id, name').eq('user_id', uid).maybeSingle();
+  if (sErr) throw new Error(`sponsors: ${sErr.message}`);
+  if (sponsor) return { id: uid, name: sponsor.name, email: session.user.email, role: 'sponsor', sponsorId: sponsor.id };
+  return null;
 }
 
-export async function deleteOrphan(id) {
-  try {
-    const { error } = await supabase
-      .from(TABLES.ORPHANS)
-      .delete()
-      .eq('id', id);
-
-    if (error) throw error;
-    return { success: true };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-// ============================================
-// SPONSORS OPERATIONS
-// ============================================
-
-export async function getSponsors(filters = {}) {
-  try {
-    let query = supabase.from(TABLES.SPONSORS).select(`
-      *,
-      sponsored_orphans:orphans(id, name, age, status)
-    `);
-
-    if (filters.status) {
-      query = query.eq('status', filters.status);
-    }
-    if (filters.search) {
-      query = query.or(`name.ilike.%${filters.search}%,email.ilike.%${filters.search}%`);
-    }
-
-    const { data, error } = await query.order('created_at', { ascending: false });
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function getSponsorById(id) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.SPONSORS)
-      .select(`
-        *,
-        sponsored_orphans:orphans(*),
-        payments:payments(*)
-      `)
-      .eq('id', id)
-      .single();
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function createSponsor(sponsorData) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.SPONSORS)
-      .insert([sponsorData])
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function updateSponsor(id, updates) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.SPONSORS)
-      .update(updates)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-// ============================================
-// PAYMENTS OPERATIONS
-// ============================================
-
-export async function getPayments(filters = {}) {
-  try {
-    let query = supabase.from(TABLES.PAYMENTS).select(`
-      *,
-      sponsor:sponsors(id, name, email),
-      orphan:orphans(id, name)
-    `);
-
-    if (filters.sponsor_id) {
-      query = query.eq('sponsor_id', filters.sponsor_id);
-    }
-    if (filters.orphan_id) {
-      query = query.eq('orphan_id', filters.orphan_id);
-    }
-    if (filters.status) {
-      query = query.eq('status', filters.status);
-    }
-    if (filters.month && filters.year) {
-      query = query.eq('month', filters.month).eq('year', filters.year);
-    }
-
-    const { data, error } = await query.order('year', { ascending: false }).order('month', { ascending: false });
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function createPayment(paymentData) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.PAYMENTS)
-      .insert([paymentData])
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function updatePayment(id, updates) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.PAYMENTS)
-      .update(updates)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function getPaymentSummary(year, month) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.PAYMENTS)
-      .select('status, amount')
-      .eq('year', year)
-      .eq('month', month);
-
-    if (error) throw error;
-
-    const summary = {
-      total: data.length,
-      paid: data.filter(p => p.status === 'paid').length,
-      pending: data.filter(p => p.status === 'pending').length,
-      overdue: data.filter(p => p.status === 'overdue').length,
-      totalAmount: data.reduce((sum, p) => sum + parseFloat(p.amount), 0),
-      paidAmount: data.filter(p => p.status === 'paid').reduce((sum, p) => sum + parseFloat(p.amount), 0),
-    };
-
-    return { success: true, data: summary };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-// ============================================
-// DEVELOPMENT REPORTS OPERATIONS
-// ============================================
-
-export async function getReports(orphanId) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.UPDATES)
-      .select('*')
-      .eq('orphan_id', orphanId)
-      .order('report_date', { ascending: false });
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function createReport(reportData) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.UPDATES)
-      .insert([reportData])
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-// ============================================
-// CONSENTS OPERATIONS
-// ============================================
-
-export async function getConsents(filters = {}) {
-  try {
-    let query = supabase.from(TABLES.CONSENTS).select(`
-      *,
-      orphan:orphans(id, name),
-      sponsor:sponsors(id, name, email)
-    `);
-
-    if (filters.orphan_id) {
-      query = query.eq('orphan_id', filters.orphan_id);
-    }
-    if (filters.sponsor_id) {
-      query = query.eq('sponsor_id', filters.sponsor_id);
-    }
-    if (filters.status) {
-      query = query.eq('status', filters.status);
-    }
-
-    const { data, error } = await query.order('created_at', { ascending: false });
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function createConsent(consentData) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.CONSENTS)
-      .insert([consentData])
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function updateConsent(id, updates) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.CONSENTS)
-      .update(updates)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-// ============================================
-// STAFF OPERATIONS
-// ============================================
-
-export async function getStaff() {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.STAFF)
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function updateStaff(id, updates) {
-  try {
-    const { data, error } = await supabase
-      .from(TABLES.STAFF)
-      .update(updates)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-// ============================================
-// FILE UPLOAD OPERATIONS
-// ============================================
-
-export async function uploadFile(bucket, path, file) {
-  try {
-    const { data, error } = await supabase.storage
-      .from(bucket)
-      .upload(path, file, {
-        cacheControl: '3600',
-        upsert: false,
-      });
-
-    if (error) throw error;
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function getFileUrl(bucket, path) {
-  try {
-    const { data } = supabase.storage
-      .from(bucket)
-      .getPublicUrl(path);
-
-    return { success: true, url: data.publicUrl };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function deleteFile(bucket, path) {
-  try {
-    const { error } = await supabase.storage
-      .from(bucket)
-      .remove([path]);
-
-    if (error) throw error;
-    return { success: true };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
+export async function loadWorkspace(session) {
+  const user = await resolveIdentity(session);
+  if (!user) return { user: null };
+  const [sponsorRows, orphanRows, paymentRows, staffRows] = await Promise.all([
+    fetchAll('sponsors', 'id, name, phone, email, address', 'name'),
+    fetchAll('orphans', '*', 'code_no'),
+    fetchAll('monthly_payments', 'orphan_id, month, amount', 'month'),
+    user.staffRole === 'admin' ? fetchAll('staff_profiles', 'user_id, full_name, role, active', 'full_name') : Promise.resolve([]),
+  ]);
+  const sponsors = sponsorRows.map(mapSponsor);
+  const sponsorsById = new Map(sponsors.map(s => [s.id, s]));
+  const ledgerByOrphan = new Map();
+  paymentRows.forEach(p => { (ledgerByOrphan.get(p.orphan_id) || ledgerByOrphan.set(p.orphan_id, []).get(p.orphan_id)).push(p); });
+  const orphans = orphanRows.map(row => mapOrphan(row, sponsorsById, ledgerByOrphan.get(row.id)));
+  const byDbId = new Map(orphans.map(o => [o.dbId, o]));
+  const payments = paymentRows.filter(p => Number(p.amount) > 0 && byDbId.has(p.orphan_id)).map(p => {
+    const o = byDbId.get(p.orphan_id);
+    return { id: `DB-${o.id}-${p.month.slice(0, 7)}`, orphanId: o.id, orphanName: o.name, sponsorId: o.sponsorId ?? null, sponsorName: o.sponsorName,
+      month: p.month.slice(0, 7), amount: Number(p.amount), paidAt: p.month, reference: '', method: 'Pindahan Bank', actor: 'Import', createdAt: p.month };
+  });
+  const staff = staffRows.length
+    ? staffRows.map(s => ({ id: s.user_id, name: s.full_name, email: '', role: STAFF_ROLE_MAP[s.role] || 'viewer', active: s.active }))
+    : user.role === 'sponsor' ? [] : [{ id: user.id, name: user.name, email: user.email, role: user.role, active: true }];
+  return { user, orphans, sponsors, payments, staff };
 }

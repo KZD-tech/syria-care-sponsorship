@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { LogIn, Mail, Lock, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { login } from './auth';
 
-export const DEMO_AUTH_MESSAGE = 'Login prototaip dimatikan. Gunakan Supabase Auth.';
-
 export default function LoginPage({ sponsors = [] }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,8 +13,8 @@ export default function LoginPage({ sponsors = [] }) {
     e.preventDefault();
     setError('');
     setLoading(true);
-    const result = login();
-    setError(result.error);
+    const result = await login(email, password);
+    if (!result.success) setError(result.error);
     setLoading(false);
   };
 
@@ -103,18 +101,10 @@ export default function LoginPage({ sponsors = [] }) {
           </form>
 
           <div className="mt-6 pt-6 border-t border-slate-100">
-            <p className="text-xs text-slate-400 text-center">
-              Untuk penaja: Emel = emel didaftarkan, Kata laluan = no. telefon (tanpa simbol)
-            </p>
-            <p className="text-xs text-slate-400 text-center mt-2">
-              Hubungi admin jika terlupa kata laluan.
-            </p>
+            <p className="text-xs text-slate-400 text-center">Hubungi admin Syria Care jika terlupa kata laluan atau belum mempunyai akaun.</p>
           </div>
         </div>
 
-        <div className="mt-4 rounded-xl bg-white/10 p-4 text-center">
-          <p className="text-xs text-teal-100">Prototaip sahaja. Gunakan akaun ujian tempatan, bukan akaun sebenar.</p>
-        </div>
       </div>
     </div>
   );
