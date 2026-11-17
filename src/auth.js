@@ -1,35 +1,33 @@
-// Prototype login is deliberately disabled in the published source.
-// Production authentication must use Supabase Auth and server-enforced RLS.
-const LOGIN_DISABLED_ERROR = 'Login prototaip dimatikan. Gunakan Supabase Auth.';
+// Supabase Auth wrapper. Sessions are managed by supabase-js; no passwords are stored in this repo.
+import { supabase, supabaseConfigured } from './supabase';
 
-export function login() {
-  return { success: false, error: LOGIN_DISABLED_ERROR };
+const NOT_CONFIGURED = 'Sambungan Supabase belum ditetapkan (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).';
+
+export async function login(email, password) {
+  if (!supabaseConfigured) return { success: false, error: NOT_CONFIGURED };
+  const { error } = await supabase.auth.signInWithPassword({ email: String(email).trim(), password });
+  if (error) return { success: false, error: 'Emel atau kata laluan tidak betul.' };
+  return { success: true };
 }
 
-export function logout() {
-  // Kept as an interface for the existing frontend prototype.
+export async function logout() {
+  if (supabase) await supabase.auth.signOut();
 }
 
-export function getSession() {
-  return null;
+export async function getSession() {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session;
 }
 
-export function isAuthenticated() {
-  return false;
+export function onAuthChange(callback) {
+  if (!supabase) return () => {};
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => callback(session));
+  return () => data.subscription.unsubscribe();
 }
 
-export function getCurrentUser() {
-  return null;
-}
-
-export function hasRole() {
-  return false;
-}
-
-export function changePassword() {
-  return { success: false, error: LOGIN_DISABLED_ERROR };
-}
-
-export function resetPassword() {
-  return { success: false, error: LOGIN_DISABLED_ERROR };
+export async function resetPassword(email) {
+  if (!supabaseConfigured) return { success: false, error: NOT_CONFIGURED };
+  const { error } = await supabase.auth.resetPasswordForEmail(String(email).trim());
+  return error ? { success: false, error: 'Tidak dapat menghantar pautan set semula.' } : { success: true };
 }

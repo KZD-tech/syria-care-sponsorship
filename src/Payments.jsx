@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Banknote, CalendarDays, Check, ChevronDown, FileText, Mail, Plus, Receipt, Search, WalletCards } from 'lucide-react';
 import { createPayment, getMonthPayment, getOrphanLedger, getMonthlyAmount, monthLabel, paymentSummary } from './payments';
-import { TODAY } from './data';
+import { TODAY } from './domain';
 import ExportMenu from './ExportMenu.jsx';
 import { exportToCSV, exportToExcel, exportFilename, exportErrorText, PAYMENT_COLUMNS } from './export.js';
 import { downloadReceipt, sendReceiptEmail } from './receipt.js';
