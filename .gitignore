@@ -1,0 +1,48 @@
+# Dependencies and production output
+node_modules/
+dist/
+dist-ssr/
+
+# Local secrets and service configuration
+.env
+.env.*
+!.env.example
+.vercel/
+.supabase/
+*.local
+
+# Actual imported child/sponsor records and local migration data
+# Kept on this machine only; migrate directly to private Supabase storage.
+src/data.js
+src/data.js.backup*
+migrate_csv.py
+private-data/
+migration-output/
+
+# Generated documents, exports and downloads
+exports/
+downloads/
+*.pdf
+*.xlsx
+*.csv
+
+# Logs and backups
+logs/
+*.log
+*.backup*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Editor and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
