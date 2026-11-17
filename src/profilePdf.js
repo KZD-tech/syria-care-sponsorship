@@ -1,259 +1,360 @@
 /**
- * Profile PDF Generator for Syria Care Orphan Sponsorship System
- * Auto-generates orphan profile + sponsorship agreement PDF from system data.
- * Based on Syria Care's actual PDF template (D240670-U046 format).
+ * Profil Anak Yatim + Persetujuan Penaja (A4, 1 halaman).
+ * Susun atur mengikut templat rasmi Syria Care (format D240670-U046).
+ * Koordinat templat asal ialah 827 x 1169 px; S menukarkannya kepada pt.
  */
 import { jsPDF } from 'jspdf';
+import paperUrl from './assets/profile/paper.jpg?url';
+import shadowUrl from './assets/profile/photo-shadow.png?url';
+import syriaLogoUrl from './assets/profile/syriacare-logo.png?url';
+import orphanAidLogoUrl from './assets/profile/orphanaid-logo.png?url';
+import amiriUrl from './assets/fonts/Amiri-Regular.ttf?url';
 
-// ─── Helpers ───────────────────────────────────────────
+const PAGE_W = 595.28;
+const S = PAGE_W / 827;
+const px = v => v * S;
 
-function loadImageAsync(src) {
+const TEAL = [18, 92, 109];
+const INK = [20, 28, 36];
+const WHITE = [255, 255, 255];
+const WAVE = [18, 92, 109];
+
+const MONTHS = ['JANUARI', 'FEBRUARI', 'MAC', 'APRIL', 'MEI', 'JUN', 'JULAI', 'OGOS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DISEMBER'];
+
+// ─── Pembantu ──────────────────────────────────────────
+
+function loadImage(src) {
   return new Promise(resolve => {
     if (!src) return resolve(null);
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = src;
   });
 }
 
-function getInitials(name) {
-  return name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
+async function loadFontBase64(url) {
+  try {
+    const buf = await (await fetch(url)).arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  } catch {
+    return null;
+  }
 }
 
-// ─── Main Generator ────────────────────────────────────
+/** Potong foto ke nisbah kotak (seperti object-fit: cover) dan pulangkan data URL JPEG. */
+function coverCrop(img, ratio) {
+  const srcRatio = img.width / img.height;
+  let sw = img.width, sh = img.height, sx = 0, sy = 0;
+  if (srcRatio > ratio) { sw = img.height * ratio; sx = (img.width - sw) / 2; }
+  else { sh = img.width / ratio; sy = (img.height - sh) * 0.25; }
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 900 / sw);
+  canvas.width = Math.round(sw * scale);
+  canvas.height = Math.round(sh * scale);
+  canvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.9);
+}
+
+const ICON_PHONE = '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>';
+const ICON_MAIL = '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>';
+
+async function loadIcon(inner) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+  const img = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+  if (!img) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  canvas.getContext('2d').drawImage(img, 0, 0, 128, 128);
+  return canvas.toDataURL('image/png');
+}
+
+/** "2026-12-10" -> "DISEMBER 2026" */
+function monthYear(date) {
+  const m = /^(\d{4})-(\d{2})/.exec(date || '');
+  return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : '';
+}
+
+export function formatPeriod(orphan) {
+  const start = monthYear(orphan.startDate);
+  const end = monthYear(orphan.endDate);
+  return start && end ? `${start} - ${end}` : 'BELUM DITETAPKAN';
+}
+
+function upper(v) { return String(v ?? '').trim().toUpperCase(); }
+
+/** Tulis teks bercampur (biasa/tebal) dengan pembungkusan perkataan. Pulangkan y seterusnya. */
+function drawRich(doc, segments, x, y, maxW, lineH) {
+  const words = [];
+  segments.forEach(seg => {
+    const text = typeof seg === 'string' ? seg : seg.t;
+    const bold = typeof seg === 'object' && !!seg.b;
+    text.split(/(\s+)/).filter(Boolean).forEach(tok => words.push({ tok, bold }));
+  });
+  let cx = x;
+  const widthOf = w => { doc.setFont('helvetica', w.bold ? 'bold' : 'normal'); return doc.getTextWidth(w.tok); };
+  words.forEach(w => {
+    const isSpace = /^\s+$/.test(w.tok);
+    const ww = widthOf(w);
+    if (!isSpace && cx + ww > x + maxW && cx > x) { cx = x; y += lineH; }
+    if (isSpace && cx === x) return;
+    doc.setFont('helvetica', w.bold ? 'bold' : 'normal');
+    doc.text(w.tok, cx, y);
+    cx += ww;
+  });
+  return y + lineH;
+}
+
+function dots(doc, x, y, cols, rows, gap, r) {
+  doc.setFillColor(...TEAL);
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) doc.circle(x + i * gap, y + j * gap, r, 'F');
+}
+
+function wave(doc, x, y, w, amp, count) {
+  // satu garis gelombang sinus ringkas
+  const steps = 24;
+  const pts = [];
+  for (let i = 0; i <= steps; i++) pts.push([x + (w * i) / steps, y + Math.sin((i / steps) * Math.PI * 2 * count) * amp]);
+  doc.setDrawColor(...WAVE);
+  doc.setLineWidth(0.9);
+  for (let i = 1; i < pts.length; i++) doc.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+}
+
+// ─── Penjana utama ─────────────────────────────────────
 
 /**
- * Generate orphan profile + agreement PDF.
- * @param {Object} orphan - orphan record from data.js
- * @param {Object} sponsor - sponsor record
+ * @param {Object} orphan  rekod anak yatim
+ * @param {Object} sponsor rekod penaja
  * @returns {Promise<jsPDF>}
  */
 export async function generateProfilePDF(orphan, sponsor = {}) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
-  const W = doc.internal.pageSize.getWidth();   // 595.28
-  const H = doc.internal.pageSize.getHeight();  // 841.89
-  const TEAL = [19, 93, 111];
-  const LIGHT = [244, 248, 249];
-  const SLATE = [100, 116, 139];
-  const BORDER = [226, 232, 240];
+  const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
 
-  // ─── TOP BANNER ────────────────────────────────────
+  const [paper, shadow, syriaLogo, orphanAidLogo, photo, phoneIcon, mailIcon, amiri] = await Promise.all([
+    loadImage(paperUrl), loadImage(shadowUrl), loadImage(syriaLogoUrl), loadImage(orphanAidLogoUrl),
+    loadImage(orphan.image), loadIcon(ICON_PHONE), loadIcon(ICON_MAIL), loadFontBase64(amiriUrl),
+  ]);
+
+  let arabicReady = false;
+  if (amiri) {
+    try {
+      doc.addFileToVFS('Amiri-Regular.ttf', amiri);
+      doc.addFont('Amiri-Regular.ttf', 'Amiri', 'normal');
+      arabicReady = true;
+    } catch { /* guna fon asal */ }
+  }
+
+  // ── Latar kertas ──
+  if (paper) doc.addImage(paper, 'JPEG', 0, 0, W, H);
+  else { doc.setFillColor(238, 238, 233); doc.rect(0, 0, W, H, 'F'); }
+
+  // ── Panel teal atas ──
   doc.setFillColor(...TEAL);
-  doc.rect(0, 0, W, 90, 'F');
-  
-  doc.setFontSize(28);
-  doc.setTextColor(255, 255, 255);
+  doc.roundedRect(px(30), -px(60), px(742), px(412) + px(60), px(46), px(46), 'F');
+
+  // bulatan hiasan
+  doc.setDrawColor(190, 200, 205);
+  doc.setLineWidth(1.1);
+  [40, 70, 100, 130].forEach(r => doc.circle(px(283), px(0), px(r), 'S'));
+  doc.setFillColor(238, 238, 233);
+  doc.rect(0, 0, px(30), px(500), 'F');
+  if (paper) doc.addImage(paper, 'JPEG', 0, 0, px(30), H, undefined, 'FAST');
+  dots(doc, px(15), px(243), 4, 6, px(14), 0.9);
+
+  // logo
+  if (orphanAidLogo) doc.addImage(orphanAidLogo, 'PNG', px(445), px(29), px(132), px(132) * (orphanAidLogo.height / orphanAidLogo.width));
+  if (syriaLogo) doc.addImage(syriaLogo, 'PNG', px(595), px(17), px(140), px(140) * (syriaLogo.height / syriaLogo.width));
+
+  // tajuk menegak
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(15);
+  doc.setTextColor(...TEAL);
+  const year = (orphan.startDate || '').slice(0, 4) || String(new Date().getFullYear());
+  doc.text(`PROFIL ANAK YATIM ${year}`, px(806), px(35), { angle: -90, charSpace: 1 });
+
+  // nama
+  doc.setTextColor(...WHITE);
   doc.setFont('helvetica', 'bold');
-  doc.text(orphan.name || 'ANAK YATIM', 40, 50);
-  
-  // Arabic name (if available)
+  const name = upper(orphan.name) || 'ANAK YATIM';
+  let size = 27;
+  doc.setFontSize(size);
+  while (doc.getTextWidth(name) > px(395) && size > 14) { size -= 1; doc.setFontSize(size); }
+  doc.text(name, px(78), px(160));
+
   if (orphan.arabicName) {
-    doc.setFontSize(14);
-    doc.setFont('helvetica', 'normal');
-    doc.text(orphan.arabicName, 40, 72);
-  }
-
-  // Profile label (right side of banner)
-  doc.setFontSize(11);
-  doc.setFont('helvetica', 'bold');
-  doc.text('PROFIL ANAK YATIM 2026', W - 60, 30, { align: 'right' });
-  
-  // Period
-  const period = orphan.endOfContract 
-    ? `${orphan.endOfContract} ${orphan.contractYear || ''} - ...` 
-    : '';
-  if (period) {
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`TEMPOH TAJAAN`, W - 60, 50, { align: 'right' });
-    doc.text(period.trim(), W - 60, 62, { align: 'right' });
-  }
-
-  // ─── PHOTO (right side, below banner) ──────────────
-  const photoX = W - 180;
-  const photoY = 110;
-  const photoW = 140;
-  const photoH = 160;
-
-  doc.setFillColor(...LIGHT);
-  doc.roundedRect(photoX, photoY, photoW, photoH, 8, 8, 'F');
-  doc.setDrawColor(...BORDER);
-  doc.setLineWidth(1);
-  doc.roundedRect(photoX, photoY, photoW, photoH, 8, 8, 'S');
-
-  // Try to load photo image
-  let photoLoaded = false;
-  if (orphan.image) {
-    const img = await loadImageAsync(orphan.image);
-    if (img) {
-      try {
-        doc.addImage(img, 'JPEG', photoX + 5, photoY + 5, photoW - 10, photoH - 10);
-        photoLoaded = true;
-      } catch (e) {
-        // fall through to placeholder
-      }
+    const ar = String(orphan.arabicName).trim();
+    if (arabicReady) {
+      doc.setFont('Amiri', 'normal');
+      doc.setFontSize(23);
+      const w = doc.getTextWidth(ar);
+      doc.text(ar, px(94) + w, px(262), { align: 'right', lang: 'ar' });
+      doc.setFont('helvetica', 'normal');
+      doc.text('(', px(80), px(262));
+      doc.text(')', px(94) + w + 2, px(262));
     }
   }
 
-  if (!photoLoaded) {
-    // Placeholder with initials
-    doc.setFontSize(36);
-    doc.setTextColor(...SLATE);
-    doc.setFont('helvetica', 'bold');
-    doc.text(getInitials(orphan.name || 'AY'), photoX + photoW / 2, photoY + photoH / 2 + 12, { align: 'center' });
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Photo', photoX + photoW / 2, photoY + photoH / 2 + 30, { align: 'center' });
-  }
-
-  // Photo reference code below photo
-  if (orphan.photoId) {
-    doc.setFontSize(8);
-    doc.setTextColor(...SLATE);
-    doc.text(`Ref: ${orphan.photoId}`, photoX + photoW / 2, photoY + photoH + 15, { align: 'center' });
-  }
-
-  // ─── LEFT: MAKLUMAT ANAK YATIM ─────────────────────
-  let y = 120;
-  doc.setFillColor(...TEAL);
-  doc.roundedRect(40, y, 340, 24, 4, 4, 'F');
-  doc.setFontSize(12);
-  doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.text('MAKLUMAT ANAK YATIM', 52, y + 16);
-  y += 40;
+  doc.setFontSize(16);
+  doc.text('TEMPOH TAJAAN', px(89), px(336));
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(15);
+  doc.text(formatPeriod(orphan), px(89), px(362));
 
-  const infoRows = [
-    ['KOD', orphan.scCode || orphan.id],
-    ['JANTINA', orphan.gender === 'Perempuan' ? 'PEREMPUAN' : 'LELAKI'],
-    ['TAHUN LAHIR', orphan.yearOfBirth ? String(orphan.yearOfBirth) : ''],
-    ['TEMPAT TINGGAL', orphan.location || ''],
-    ['UMUR', orphan.age ? `${orphan.age} TAHUN` : ''],
-    ['NAMA AYAH', orphan.fatherName || ''],
-    ['STATUS', 'MENINGGAL DUNIA'],
-    ['NAMA IBU', orphan.motherName || ''],
-    ['STATUS IBU', 'HIDUP'],
-  ];
-
-  doc.setFontSize(10);
-  infoRows.forEach(([label, value]) => {
-    doc.setTextColor(...SLATE);
+  // foto
+  const phX = px(488), phY = px(113), phW = px(210), phH = px(243);
+  if (shadow) doc.addImage(shadow, 'PNG', phX - px(4), phY - px(2), phW + px(14), phH + px(16));
+  doc.setFillColor(...WHITE);
+  doc.rect(phX - 1.2, phY - 1.2, phW + 2.4, phH + 2.4, 'F');
+  if (photo) {
+    try { doc.addImage(coverCrop(photo, phW / phH), 'JPEG', phX, phY, phW, phH); } catch { /* ruang kosong */ }
+  } else {
+    doc.setFillColor(214, 222, 224);
+    doc.rect(phX, phY, phW, phH, 'F');
+    doc.setTextColor(...TEAL);
     doc.setFont('helvetica', 'bold');
-    doc.text(label, 50, y);
-    doc.text(':', 150, y);
-    doc.setTextColor(30, 41, 59);
+    doc.setFontSize(34);
+    const initials = upper(orphan.name).split(/\s+/).map(n => n[0]).slice(0, 2).join('') || 'AY';
+    doc.text(initials, phX + phW / 2, phY + phH / 2 + 10, { align: 'center' });
+    doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');
-    doc.text(value || '-', 160, y);
-    y += 20;
+    doc.text('GAMBAR BELUM DIMUAT NAIK', phX + phW / 2, phY + phH / 2 + 28, { align: 'center' });
+  }
+
+  // ── Lajur kiri: maklumat anak yatim ──
+  doc.setTextColor(...INK);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.text('MAKLUMAT ANAK', px(52), px(452));
+  doc.text('YATIM', px(52), px(479));
+
+  const rows = [
+    [512, 'KOD', upper(orphan.scCode || orphan.id)],
+    [538, 'JANTINA', upper(orphan.gender) === 'PEREMPUAN' ? 'PEREMPUAN' : 'LELAKI'],
+    [565, 'TAHUN LAHIR', orphan.yearOfBirth ? String(orphan.yearOfBirth) : '-'],
+    [591, 'TEMPAT TINGGAL', upper(orphan.location) || '-'],
+    [617, 'UMUR', orphan.age ? `${orphan.age} TAHUN` : '-'],
+    [664, 'NAMA AYAH', upper(orphan.fatherName) || '-'],
+    [690, 'STATUS', upper(orphan.fatherStatus) || 'MENINGGAL DUNIA'],
+    [716, 'NAMA IBU', upper(orphan.motherName) || '-'],
+    [742, 'STATUS', upper(orphan.motherStatus) || 'HIDUP'],
+  ];
+  doc.setFontSize(10.5);
+  rows.forEach(([y, label, value]) => {
+    doc.setFont('helvetica', 'normal');
+    doc.text(label, px(52), px(y + 6));
+    doc.text(`: ${value}`, px(190), px(y + 6));
   });
 
-  // ─── RIGHT: PERSETUJUAN PENAJA ─────────────────────
-  y = 120;
-  doc.setFillColor(...TEAL);
-  doc.roundedRect(400, y, 155, 24, 4, 4, 'F');
-  doc.setFontSize(12);
-  doc.setTextColor(255, 255, 255);
+  // gelombang hiasan kiri
+  [790, 807, 824].forEach(y => wave(doc, px(0), px(y), px(40), px(5), 2));
+
+  // maklumat penaja
   doc.setFont('helvetica', 'bold');
-  doc.text('PERSETUJUAN PENAJA', 412, y + 16);
-  y += 40;
+  doc.setFontSize(11.5);
+  doc.text('MAKLUMAT PENAJA:', px(56), px(806));
+  doc.setDrawColor(...TEAL);
+  doc.setLineWidth(1.4);
+  doc.line(px(56), px(812), px(190), px(812));
+  doc.setDrawColor(...INK);
+  doc.setLineWidth(0.5);
+  doc.line(px(190), px(812), px(226), px(812));
 
-  // Agreement text (compact for right column)
-  doc.setFontSize(8);
-  doc.setTextColor(30, 41, 59);
-  doc.setFont('helvetica', 'normal');
-  
-  const agreeText = `Adalah saya ${sponsor.name || '________________'} bersetuju untuk menaja Anak Yatim Syria seperti yang telah diperuntukkan.`;
-  const agreeLines = doc.splitTextToSize(agreeText, 140);
-  doc.text(agreeLines, 400, y);
-  y += agreeLines.length * 12 + 8;
+  doc.setFontSize(17);
+  const sponsorName = upper(sponsor.name || sponsor.sponsorName || orphan.sponsorName) || '-';
+  const nameLines = doc.splitTextToSize(sponsorName, px(310));
+  doc.text(nameLines, px(61), px(873));
 
-  doc.text('Saya juga bersetuju dengan syarat-syarat berikut:', 400, y);
-  y += 14;
+  const phone = sponsor.phone || sponsor.tel || sponsor.sponsorTel || orphan.sponsorTel || '';
+  const email = sponsor.email || sponsor.sponsorEmail || orphan.sponsorEmail || '';
+  const contact = (cy, icon, text) => {
+    doc.setFillColor(...TEAL);
+    doc.circle(px(71), px(cy), px(18), 'F');
+    if (icon) doc.addImage(icon, 'PNG', px(71) - px(8.5), px(cy) - px(8.5), px(17), px(17));
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(...INK);
+    doc.text(text || '-', px(107), px(cy + 5));
+  };
+  const lowerY = nameLines.length > 1 ? 14 : 0;
+  contact(941 + lowerY, phoneIcon, phone);
+  contact(994 + lowerY, mailIcon, email);
+
+  // garis menegak pemisah
+  doc.setFillColor(...TEAL);
+  doc.rect(px(407), px(455), px(3), px(590), 'F');
+
+  // ── Lajur kanan: persetujuan penaja ──
+  const rx = px(438), rw = px(335);
+  doc.setTextColor(...INK);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.text('PERSETUJUAN PENAJA', rx, px(452));
+  wave(doc, px(762), px(437), px(60), px(6), 2);
+  wave(doc, px(762), px(460), px(60), px(6), 2);
+  wave(doc, px(762), px(483), px(60), px(6), 2);
+
+  doc.setFontSize(8.6);
+  const L = 12;
+  const amount = Number(orphan.monthlyAmount || sponsor.monthly || 0);
+  const rm = amount > 0 ? `RM${amount}` : 'RM____';
+
+  let y = px(478);
+  y = drawRich(doc, ['Adalah saya ', { t: sponsorName, b: true }, ' ini bersetuju untuk menaja Anak Yatim Syria seperti yang telah diperuntukkan.'], rx, y, px(310), L);
+  y += 12;
+  y = drawRich(doc, ['Saya juga bersetuju dengan syarat-syarat berikut:'], rx, y, rw, L);
+  y += 6;
 
   const terms = [
-    '1. Memastikan bayaran bulanan (RM300) dibuat selewat-lewatnya 25hb setiap bulan sehingga selesai tempoh perjanjian.',
-    '2. Mengirim maklumat pembayaran setiap bulan melalui e-mail orphan@syriacare.org.my atau WhatsApp/SMS 011-210 04807.',
-    '3. Sebarang kelewatan pembayaran perlu dimaklumkan terus kepada Koordinator Projek.',
-    '4. Jika berlakunya perkara di luar jangkaan seperti perpindahan, kehilangan atau kematian anak yatim, pihak Syria Care akan memaklumkan dan tajaan disambung kepada anak yatim baru.',
-    '5. Pembatalan kontrak hanya boleh dilakukan dengan notis bertulis DUA (2) bulan sebelum tarikh dan tertakluk kepada persetujuan Syria Care dan penaja.',
+    ['Memastikan bayaran bulanan (', { t: rm, b: true }, ') dibuat pada selewat-lewatnya ', { t: '25hb setiap bulan', b: true }, ' sehingga selesai tempoh perjanjian. (untuk tajaan secara bulanan sahaja)'],
+    ['Mengirim maklumat pembayaran setiap bulan sama ada melalui e-mail ', { t: 'orphan@syriacare.org.my', b: true }, ' atau whatsapp/SMS ', { t: '011 - 210 04807.', b: true }],
+    ['Sebarang kelewatan pembayaran perlu dimaklumkan terus kepada Koordinator Projek.'],
+    ['Jika berlakunya perkara di luar jangkaan seperti perpindahan, kehilangan atau kematian anak yatim yang ditaja, pihak Syria Care akan memaklumkan kepada penaja dan tajaan akan disambung kepada anak yatim yang baru.'],
+    ['Pembatalan kontrak hanya boleh dilakukan dengan notis bertulis DUA (2) bulan sebelum tarikh pembatalan dan tertakluk kepada persetujuan bersama di antara pihak pengurusan Syria Care dan penaja.'],
   ];
-
-  terms.forEach(term => {
-    const lines = doc.splitTextToSize(term, 145);
-    doc.text(lines, 400, y);
-    y += lines.length * 11 + 4;
+  terms.forEach((segs, i) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.5);
+    doc.text(`${i + 1}.`, rx, y);
+    doc.setFontSize(8.6);
+    y = drawRich(doc, segs, rx + 10, y, rw - 10, L);
+    y += 17;
   });
 
-  // ─── TANDATANGAN SECTION ───────────────────────────
-  y = Math.max(y, 560);
-  doc.setDrawColor(...BORDER);
-  doc.setLineWidth(0.5);
-  doc.line(40, y, W - 40, y);
-  y += 20;
-
-  // Signature area
-  doc.setFontSize(10);
-  doc.setTextColor(...SLATE);
-  doc.setFont('helvetica', 'bold');
-  doc.text('TANDATANGAN PENAJA:', 200, y);
-  y += 40;
-
-  doc.setDrawColor(...BORDER);
-  doc.setLineWidth(0.8);
-  doc.line(120, y, 350, y);
-  doc.setFontSize(8);
-  doc.setTextColor(...SLATE);
+  // tandatangan
+  const sy = Math.max(y + 10, px(982));
   doc.setFont('helvetica', 'normal');
-  doc.text('Tandatangan Digital', 160, y + 12);
+  doc.setFontSize(8.6);
+  doc.text('TANDATANGAN:', px(451), sy);
+  doc.text('NAMA PENAJA:', px(451), sy + px(51));
+  doc.text('TARIKH', px(451), sy + px(65));
+  doc.text(':', px(540), sy + px(65));
 
-  y += 30;
-  doc.text('NAMA PENAJA:', 60, y);
-  doc.text(sponsor.name || '________________', 160, y);
-  y += 16;
-  doc.text('TARIKH:', 60, y);
-  doc.text('________________', 160, y);
-
-  // ─── BOTTOM: MAKLUMAT PENAJA ───────────────────────
-  y = 700;
-  doc.setFillColor(...LIGHT);
-  doc.roundedRect(40, y, 250, 80, 6, 6, 'F');
-  doc.setFontSize(9);
-  doc.setTextColor(...TEAL);
+  // ── Panel teal bawah ──
+  doc.setFillColor(...TEAL);
+  doc.roundedRect(0, px(1077), px(800), H - px(1077) + 40, px(40), px(40), 'F');
+  dots(doc, px(792), px(962), 2, 6, px(20), 0.9);
+  doc.setTextColor(...WHITE);
   doc.setFont('helvetica', 'bold');
-  doc.text('MAKLUMAT PENAJA:', 52, y + 16);
-  doc.setTextColor(30, 41, 59);
+  doc.setFontSize(11.5);
+  doc.text('KEGUNAAN PEJABAT', W / 2 - 14, px(1108), { align: 'center' });
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.text(sponsor.name || '-', 52, y + 32);
-  doc.text(sponsor.phone || sponsor.sponsorTel || '-', 52, y + 46);
-  doc.text(sponsor.email || sponsor.sponsorEmail || '-', 52, y + 60);
+  doc.setFontSize(8.6);
+  doc.text('DITERIMA OLEH :', px(40), px(1134));
+  doc.text('TARIKH :', px(40), px(1151));
+  const ref = [upper(orphan.scCode || orphan.id), upper(sponsor.code || sponsor.id)].filter(Boolean).join('/');
+  doc.text(`RUJUKAN: ${ref}`, px(787), px(1134), { align: 'right' });
 
-  // ─── BOTTOM RIGHT: KEGUNAAN PEJABAT ────────────────
-  doc.setFillColor(...LIGHT);
-  doc.roundedRect(310, y, 245, 80, 6, 6, 'F');
-  doc.setFontSize(9);
-  doc.setTextColor(...TEAL);
-  doc.setFont('helvetica', 'bold');
-  doc.text('KEGUNAAN PEJABAT', 322, y + 16);
-  doc.setTextColor(30, 41, 59);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.text('DITERIMA OLEH:', 322, y + 32);
-  doc.text('TARIKH:', 322, y + 46);
-  doc.text(`RUJUKAN: ${orphan.scCode || orphan.id}`, 322, y + 60);
-
-  // ─── FOOTER ────────────────────────────────────────
-  doc.setFontSize(7);
-  doc.setTextColor(...SLATE);
-  doc.text('Syria Care — Sistem Pengurusan Tajaan Anak Yatim', W / 2, H - 15, { align: 'center' });
-
+  doc.setProperties({ title: `Profil Anak Yatim ${year}`, author: 'Syria Care' });
   return doc;
 }
 
-/**
- * Download the profile PDF.
- */
 export async function downloadProfilePDF(orphan, sponsor) {
   const doc = await generateProfilePDF(orphan, sponsor);
   const filename = `${orphan.scCode || orphan.id} - ${orphan.name}.pdf`;
@@ -261,11 +362,7 @@ export async function downloadProfilePDF(orphan, sponsor) {
   return filename;
 }
 
-/**
- * Generate and return PDF as blob URL (for preview in browser).
- */
 export async function previewProfilePDF(orphan, sponsor) {
   const doc = await generateProfilePDF(orphan, sponsor);
-  const blob = doc.output('blob');
-  return URL.createObjectURL(blob);
+  return URL.createObjectURL(doc.output('blob'));
 }
