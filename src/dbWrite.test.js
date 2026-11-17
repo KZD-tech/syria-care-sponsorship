@@ -36,3 +36,21 @@ describe('pemetaan tulisan ke Supabase', () => {
     expect(entry).toMatchObject({ action: 'removed', sponsorId: null, sponsorName: 'Belum ditaja', date: '2026-11-17' });
   });
 });
+
+import { validateReportPhotos } from './dbWrite';
+import { mapReport } from './db';
+
+describe('gambar laporan perkembangan', () => {
+  const f = (name, type = 'image/jpeg', size = 1000) => ({ name, type, size });
+  it('menerima sehingga 4 gambar JPG/PNG/WebP', () => {
+    expect(validateReportPhotos([f('a.jpg'), f('b.png', 'image/png'), f('c.webp', 'image/webp')])).toBe('');
+    expect(validateReportPhotos([f('1'), f('2'), f('3'), f('4'), f('5')])).toMatch(/Maksimum 4/);
+    expect(validateReportPhotos([f('x.heic', 'image/heic')])).toMatch(/JPG, PNG atau WebP/);
+    expect(validateReportPhotos([f('big.jpg', 'image/jpeg', 20 * 1024 * 1024)])).toMatch(/15 MB/);
+  });
+  it('memetakan laporan dengan gambar', () => {
+    expect(mapReport({ id: 'r1', content: 'Baik', photos: ['reports/o/r1/1.jpg', null], report_date: '2026-11-17' }))
+      .toEqual({ id: 'r1', title: 'Laporan perkembangan', content: 'Baik', photos: ['reports/o/r1/1.jpg'], date: '2026-11-17', createdAt: '' });
+    expect(mapReport({ id: 'r2', photos: null, created_at: '2026-01-02T03:04:05Z' }).photos).toEqual([]);
+  });
+});

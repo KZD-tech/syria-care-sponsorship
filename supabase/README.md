@@ -16,6 +16,8 @@ Migration history:
   Codes were seeded provisionally from the NGO names; admins edit them on the Rakan NGO page.
 - `0006_payment_ledger_rpc.sql` adds `public.payment_ledger()`: the app's payment load, grouped per child and sponsor in a compact
   JSON (~220 kB instead of ~2.9 MB of rows). It is SECURITY INVOKER, so Row Level Security still decides what each caller sees.
+- `0007_report_photo_limits.sql` limits the private `report-attachments` bucket to images (JPEG/PNG/WebP) of at most 5 MB.
+  Development report photos are stored at `reports/<orphan_id>/<report_id>/<n>.jpg` and listed in `development_reports.photos`.
 
 `public.staff_role()` is intentionally callable by signed-in users: it only returns the caller's own role and is
 used by every policy.
