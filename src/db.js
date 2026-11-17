@@ -58,6 +58,33 @@ export function mapHistory(row, orphan, sponsorsById) {
 }
 
 /** ledgerRows: payments of this child as { year, month (1-12), amount, status }. */
+/**
+ * Masterlist ledger cells are prepaid balances, not money received: a sponsor who pays RM1,800 for six months shows
+ * 1800, 1500, 1200, 900, 600, 300 in consecutive months, and 0 marks an unpaid month. Money is received only when a cell
+ * rises above the previous month's balance minus the monthly rate. Rows recorded in the app are real payments.
+ * rows: one child's payments for one sponsor. Returns each row with { balance, received }.
+ */
+export function interpretLedger(rows, rate) {
+  let prevIndex = null;
+  let prevBalance = 0;
+  return [...rows].sort((a, b) => a.year - b.year || a.month - b.month).map(row => {
+    const index = row.year * 12 + row.month - 1;
+    const raw = row.status === 'cancelled' ? 0 : Number(row.amount) || 0;
+    const expected = prevIndex !== null && index === prevIndex + 1 ? Math.max(0, prevBalance - rate) : 0;
+    const imported = !row.payment_date && String(row.legacy_reference || '').startsWith('ORPHANAID');
+    const received = imported ? (raw > expected ? raw - expected : 0) : raw;
+    prevIndex = index;
+    prevBalance = raw;
+    return { ...row, balance: raw, received };
+  });
+}
+
+/** Monthly rate for a child: the stored amount, else the smallest positive cell, else RM300. */
+function ledgerRate(orphanRow, rows) {
+  const positives = rows.map(r => Number(r.amount)).filter(v => v > 0);
+  return Number(orphanRow?.monthly_amount) || (positives.length ? Math.min(...positives) : 300);
+}
+
 export function mapNgo(row) {
   return { id: row.id, code: row.code, name: row.name, fullName: row.full_name || '', country: row.country || '', contactPerson: row.contact_person || '', phone: row.phone || '', email: row.email || '', notes: row.notes || '', active: row.active !== false };
 }
@@ -67,13 +94,15 @@ export function mapOrphan(row, sponsorsById, ledgerRows = [], ngosById = new Map
   const sponsor = row.sponsor_id ? sponsorsById.get(row.sponsor_id) : null;
   const gender = /^(F|P)/i.test(row.gender || '') ? 'Perempuan' : 'Lelaki';
   const ledger = {};
+  const received = {};
   const amounts = [];
   let lastPaid = '';
-  [...ledgerRows].sort((a, b) => a.year - b.year || a.month - b.month).forEach(({ year, month, amount, status }) => {
+  [...ledgerRows].sort((a, b) => a.year - b.year || a.month - b.month).forEach(({ year, month, amount, status, received: money }) => {
     const label = LEDGER_MONTHS[(year - 2025) * 12 + (month - 1)];
     const value = Number(amount);
     if (!label || !(value > 0) || status === 'cancelled') return;
     ledger[label] = value;
+    received[label] = money ?? value;
     amounts.push(value);
     const key = ym(year, month);
     if (key <= TODAY.slice(0, 7) && key > lastPaid.slice(0, 7)) lastPaid = `${key}-01`;
@@ -96,7 +125,7 @@ export function mapOrphan(row, sponsorsById, ledgerRows = [], ngosById = new Map
     sponsorName: sponsor?.name || '', sponsorTel: sponsor?.phone || '', sponsorEmail: sponsor?.email || '', sponsorAddress: sponsor?.address || '',
     typeOfPayment: row.payment_type || '', modeOfPayment: row.payment_mode || '', toSend: row.documents_to_send || '',
     notes: row.import_notes || '', endOfContract: endMonth ? MONTH_NAMES[endMonth - 1] : '', contractYear: endDate ? Number(endDate.slice(0, 4)) : '',
-    endDate, startDate, durationMonths, lastPaymentDate: lastPaid, ledger,
+    endDate, startDate, durationMonths, lastPaymentDate: lastPaid, ledger, received,
     image: row.photo_url || null,
     photo: initials, color: gender === 'Perempuan' ? '#fce7f3' : '#dbeafe', school: row.school || '', guardian: row.mother_name || row.father_name || '',
     update: '', monthlyAmount: Number(row.monthly_amount) || (amounts.length ? Math.min(...amounts) : 300),
@@ -119,21 +148,28 @@ export async function loadWorkspace(session) {
   const user = await resolveIdentity(session);
   if (!user) return { user: null };
   const staffReader = user.role !== 'sponsor';
-  const [sponsorRows, orphanRows, paymentRows, staffRows, reportRows, historyRows, ngoRows] = await Promise.all([
+  const [sponsorRows, orphanRows, paymentRows, staffRows, reportRows, historyRows, ngoRows, countRows] = await Promise.all([
     fetchAll('sponsors', 'id, name, phone, email, address, monthly_amount', 'id'),
     fetchAll('orphans', '*', 'id'),
-    fetchAll('payments', 'id, orphan_id, sponsor_id, amount, month, year, payment_date, payment_method, reference_number, status', 'id'),
+    fetchAll('payments', 'id, orphan_id, sponsor_id, amount, month, year, payment_date, payment_method, reference_number, status, legacy_reference', 'id'),
     user.staffRole === 'admin' ? fetchAll('staff_profiles', 'user_id, full_name, role, active', 'user_id') : Promise.resolve([]),
     staffReader ? fetchAll('development_reports', 'id, orphan_id, content, report_date, created_at', 'id') : Promise.resolve([]),
     staffReader ? fetchAll('sponsorship_history', 'id, orphan_id, sponsor_id, previous_sponsor_id, action, notes, created_at', 'id') : Promise.resolve([]),
     staffReader ? fetchAll('ngos', '*', 'code') : Promise.resolve([]),
+    staffReader ? fetchAll('monthly_sponsorship_counts', 'year, month, total', 'year') : Promise.resolve([]),
   ]);
+  const monthlyCounts = countRows.map(r => ({ month: ym(r.year, r.month), total: Number(r.total) })).sort((a, b) => a.month.localeCompare(b.month));
   const ngos = ngoRows.map(mapNgo).sort((a, b) => a.code.localeCompare(b.code, 'ms', { numeric: true }));
   const ngosById = new Map(ngos.map(n => [n.id, n]));
   const sponsors = sponsorRows.map(mapSponsor).sort((a, b) => a.name.localeCompare(b.name, 'ms'));
   const sponsorsById = new Map(sponsors.map(s => [s.id, s]));
+  // Interpret each child's ledger per sponsor (balances vs money received).
+  const orphanRowsById = new Map(orphanRows.map(r => [r.id, r]));
+  const groups = new Map();
+  paymentRows.forEach(p => { const key = `${p.orphan_id}|${p.sponsor_id}`; (groups.get(key) || groups.set(key, []).get(key)).push(p); });
+  const interpreted = [...groups.values()].flatMap(rows => interpretLedger(rows, ledgerRate(orphanRowsById.get(rows[0].orphan_id), rows)));
   const ledgerByOrphan = new Map();
-  paymentRows.forEach(p => { (ledgerByOrphan.get(p.orphan_id) || ledgerByOrphan.set(p.orphan_id, []).get(p.orphan_id)).push(p); });
+  interpreted.forEach(p => { (ledgerByOrphan.get(p.orphan_id) || ledgerByOrphan.set(p.orphan_id, []).get(p.orphan_id)).push(p); });
   const orphans = orphanRows.map(row => mapOrphan(row, sponsorsById, ledgerByOrphan.get(row.id), ngosById)).sort((a, b) => a.id.localeCompare(b.id, 'ms', { numeric: true }));
   const byDbId = new Map(orphans.map(o => [o.dbId, o]));
   // Latest development report per child, and the child's sponsorship history (oldest first).
@@ -141,14 +177,20 @@ export async function loadWorkspace(session) {
     .forEach(r => { const o = byDbId.get(r.orphan_id); if (o && r.content) o.update = r.content; });
   [...historyRows].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
     .forEach(h => { const o = byDbId.get(h.orphan_id); if (o) (o.history ||= []).push(mapHistory(h, o, sponsorsById)); });
-  const payments = paymentRows.filter(p => Number(p.amount) > 0 && p.status !== 'cancelled' && byDbId.has(p.orphan_id)).map(p => {
+  const toPayment = p => {
     const o = byDbId.get(p.orphan_id);
     const month = ym(p.year, p.month);
-    return { id: p.id, orphanId: o.id, orphanName: o.name, sponsorId: p.sponsor_id ?? o.sponsorId ?? null, sponsorName: o.sponsorName,
-      month, amount: Number(p.amount), paidAt: p.payment_date || `${month}-01`, reference: p.reference_number || '', method: p.payment_method || 'Pindahan Bank', actor: 'Import', createdAt: `${month}-01` };
-  });
+    return { id: p.id, orphanId: o.id, orphanName: o.name, sponsorId: p.sponsor_id ?? o.sponsorId ?? null, sponsorName: sponsorsById.get(p.sponsor_id)?.name || o.sponsorName,
+      month, amount: p.received, balance: p.balance, prepaid: p.received === 0 && p.balance > 0, paidAt: p.payment_date || `${month}-01`, dateKnown: !!p.payment_date,
+      reference: p.reference_number || '', method: p.payment_method || 'Pindahan Bank', actor: 'Import', createdAt: `${month}-01` };
+  };
+  // payments: months covered (balance > 0). ledgerCells: every cell incl. unpaid zeros, for the masterlist-style grid.
+  const known = interpreted.filter(p => byDbId.has(p.orphan_id));
+  const payments = known.filter(p => p.balance > 0).map(toPayment);
+  const ledgerCells = known.map(p => ({ orphanId: byDbId.get(p.orphan_id).id, sponsorId: p.sponsor_id, month: ym(p.year, p.month), balance: p.balance, received: p.received }));
+
   const staff = staffRows.length
     ? staffRows.map(s => ({ id: s.user_id, name: s.full_name, email: '', role: STAFF_ROLE_MAP[s.role] || 'viewer', active: s.active }))
     : user.role === 'sponsor' ? [] : [{ id: user.id, name: user.name, email: user.email, role: user.role, active: true }];
-  return { user, orphans, sponsors, payments, staff, ngos };
+  return { user, orphans, sponsors, payments, ledgerCells, staff, ngos, monthlyCounts };
 }

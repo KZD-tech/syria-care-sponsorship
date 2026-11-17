@@ -22,3 +22,49 @@ describe('bayaran bulanan', () => {
     expect(summary).toMatchObject({ expected: 300, collected: 300, outstanding: 0, paidCount: 1, unpaidCount: 0 });
   });
 });
+
+import { sponsorPaymentHistory } from './payments';
+
+describe('sejarah pembayaran penaja', () => {
+  const list = [
+    { id: '1', sponsorId: 's1', orphanId: 'A', orphanName: 'Ali', month: '2025-12', amount: 300, paidAt: '2025-12-05' },
+    { id: '2', sponsorId: 's1', orphanId: 'B', orphanName: 'Badr', month: '2026-01', amount: 600, paidAt: '2026-01-03' },
+    { id: '3', sponsorId: 's1', orphanId: 'A', orphanName: 'Ali', month: '2026-02', amount: 300, paidAt: '2026-02-01' },
+    { id: '4', sponsorId: 's2', orphanId: 'C', orphanName: 'Cik', month: '2026-02', amount: 300, paidAt: '2026-02-01' },
+    { id: '5', sponsorId: 's1', orphanId: 'A', orphanName: 'Ali', month: '2026-03', amount: 0, paidAt: '2026-03-01' },
+  ];
+
+  it('menyenaraikan bayaran penaja sahaja, terbaru dahulu, dengan jumlah', () => {
+    const h = sponsorPaymentHistory(list, 's1', { thisYear: '2026' });
+    expect(h.rows.map(p => p.id)).toEqual(['3', '2', '1']);
+    expect(h).toMatchObject({ total: 1200, allTimeTotal: 1200, thisYearTotal: 900, count: 3 });
+    expect(h.latest.id).toBe('3');
+    expect(h.years).toEqual(['2026', '2025']);
+    expect(h.children).toEqual([{ id: 'A', name: 'Ali' }, { id: 'B', name: 'Badr' }]);
+  });
+
+  it('menapis ikut tahun dan anak tanpa mengubah jumlah keseluruhan', () => {
+    const h = sponsorPaymentHistory(list, 's1', { year: '2026', orphanId: 'A', thisYear: '2026' });
+    expect(h.rows.map(p => p.id)).toEqual(['3']);
+    expect(h.total).toBe(300);
+    expect(h.allTimeTotal).toBe(1200);
+  });
+});
+
+import { ledgerGrid } from './payments';
+
+describe('grid bulanan penaja', () => {
+  it('membina baris ikut anak untuk tahun dipilih, termasuk anak tanpa rekod', () => {
+    const cells = [
+      { orphanId: 'A', sponsorId: 's1', month: '2026-01', balance: 1800, received: 1800 },
+      { orphanId: 'A', sponsorId: 's1', month: '2026-02', balance: 1500, received: 0 },
+      { orphanId: 'A', sponsorId: 's1', month: '2026-03', balance: 0, received: 0 },
+      { orphanId: 'A', sponsorId: 's1', month: '2025-12', balance: 300, received: 300 },
+      { orphanId: 'B', sponsorId: 's2', month: '2026-01', balance: 300, received: 300 },
+    ];
+    const grid = ledgerGrid(cells, 's1', '2026', ['C']);
+    expect(grid.map(r => r.orphanId)).toEqual(['C', 'A']);
+    expect(grid[1].months.slice(0, 4)).toEqual([{ balance: 1800, received: 1800 }, { balance: 1500, received: 0 }, { balance: 0, received: 0 }, null]);
+    expect(grid[0].months.every(c => c === null)).toBe(true);
+  });
+});

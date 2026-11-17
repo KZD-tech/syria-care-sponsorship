@@ -57,3 +57,38 @@ export function paymentSummary(orphans, sponsors, payments = [], month = '2026-1
   const unpaid = active.filter(o => !paidIds.has(o.id));
   return { expected, collected, outstanding: Math.max(expected - collected, 0), paidCount: paidIds.size, unpaidCount: unpaid.length, unpaid };
 }
+
+/** A sponsor's payments, newest month first, with totals. Includes children they no longer sponsor. */
+export function sponsorPaymentHistory(payments, sponsorId, { year = 'all', orphanId = 'all', thisYear = TODAY.slice(0, 4) } = {}) {
+  // Covered months (prepaid ones have amount 0 and a balance); totals add up money actually received.
+  const own = payments.filter(p => p.sponsorId === sponsorId && (Number(p.amount) > 0 || Number(p.balance) > 0));
+  const rows = own.filter(p => (year === 'all' || String(p.month).startsWith(year)) && (orphanId === 'all' || p.orphanId === orphanId))
+    .sort((a, b) => b.month.localeCompare(a.month) || String(b.paidAt).localeCompare(String(a.paidAt)) || String(a.orphanName).localeCompare(String(b.orphanName)));
+  const sum = list => list.reduce((total, p) => total + Number(p.amount), 0);
+  const latest = own.filter(p => Number(p.amount) > 0).reduce((best, p) => (!best || p.month > best.month ? p : best), null);
+  return {
+    rows,
+    total: sum(rows),
+    allTimeTotal: sum(own),
+    thisYearTotal: sum(own.filter(p => String(p.month).startsWith(thisYear))),
+    count: own.length,
+    receivedCount: own.filter(p => Number(p.amount) > 0).length,
+    latest,
+    years: [...new Set(own.map(p => String(p.month).slice(0, 4)))].sort().reverse(),
+    children: [...new Map(own.map(p => [p.orphanId, p.orphanName])).entries()].map(([id, name]) => ({ id, name })).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ms')),
+  };
+}
+
+/**
+ * Masterlist-style grid for one sponsor and year: one row per child, twelve month cells.
+ * Each cell is null (no record), or { balance, received } where balance 0 means unpaid.
+ */
+export function ledgerGrid(cells, sponsorId, year, extraChildIds = []) {
+  const rows = new Map(extraChildIds.map(id => [id, Array(12).fill(null)]));
+  cells.forEach(c => {
+    if (c.sponsorId !== sponsorId || !String(c.month).startsWith(`${year}-`)) return;
+    const row = rows.get(c.orphanId) || rows.set(c.orphanId, Array(12).fill(null)).get(c.orphanId);
+    row[Number(c.month.slice(5, 7)) - 1] = { balance: Number(c.balance), received: Number(c.received) };
+  });
+  return [...rows].map(([orphanId, months]) => ({ orphanId, months }));
+}
