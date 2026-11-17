@@ -1,0 +1,3 @@
+.block { display: block; border-radius: var(--radius-control); background: color-mix(in oklab, var(--border-strong) 45%, var(--surface)); animation: skeleton-pulse 1.8s var(--ease-in-out) calc(var(--index, 0) * 90ms) 11 both; }
+@keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .block { animation: none; } }
