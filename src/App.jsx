@@ -501,12 +501,13 @@ export default function App() {
     return () => { cancelled = true; };
   }, [session]);
 
-  const screen = (title, text, action) => <main className="mx-auto max-w-lg p-8"><div className="card p-6"><h1 className="text-lg font-bold">{title}</h1><p className="mt-2 text-sm text-slate-500">{text}</p>{action}</div></main>;
+  const screen = (title, text, action) => <main className="grid min-h-screen place-items-center bg-[#f4f8f9] p-6"><div className="card w-full max-w-md p-7 text-center"><img src="/syria-care-logo.png" alt="Syria Care" className="mx-auto h-auto w-[150px]" /><h1 className="mt-5 text-lg font-bold">{title}</h1><p className="mt-2 text-sm text-slate-500">{text}</p>{action}</div></main>;
+  const loading = text => <main role="status" aria-live="polite" className="grid min-h-screen place-items-center bg-[#f4f8f9] p-6"><div className="flex flex-col items-center text-center"><img src="/syria-care-logo.png" alt="Syria Care" className="h-auto w-[170px]" /><span className="mt-7 h-8 w-8 animate-spin rounded-full border-[3px] border-teal-100 border-t-[#135d6f]" /><p className="mt-4 text-sm font-medium text-slate-600">{text}</p></div></main>;
   if (!supabaseConfigured) return screen('Sambungan belum ditetapkan', 'Tetapkan VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY, kemudian bina semula aplikasi.');
-  if (session === undefined) return screen('Memuatkan...', 'Menyemak sesi log masuk.');
+  if (session === undefined) return loading('Menyemak sesi log masuk...');
   if (!session) return <LoginPage />;
   if (problem) return screen('Tidak dapat meneruskan', problem, <button onClick={() => logout()} className="btn btn-primary mt-4">Log keluar</button>);
-  if (!workspace) return screen('Memuatkan data...', 'Mengambil rekod anak yatim, penaja dan bayaran.');
+  if (!workspace) return loading('Memuatkan rekod anak yatim, penaja dan bayaran...');
   return <Workspace data={workspace} onLogout={() => logout()} />;
 }
 
