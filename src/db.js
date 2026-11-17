@@ -40,6 +40,23 @@ export function mapSponsor(row) {
 
 const ym = (year, month) => `${year}-${String(month).padStart(2, '0')}`;
 
+/** 'YYYY-MM' -> ledger label used across the UI ('JAN (2025)', 'Feb-26', ...); '' outside 2025-2027. */
+export function ledgerLabel(month) {
+  const [y, m] = String(month).split('-').map(Number);
+  return LEDGER_MONTHS[(y - 2025) * 12 + (m - 1)] || '';
+}
+
+const HISTORY_ACTION = { assigned: 'assigned', transferred: 'assigned', renewed: 'renewed', ended: 'removed' };
+
+/** sponsorship_history row -> entry shape used by the History component. */
+export function mapHistory(row, orphan, sponsorsById) {
+  const sponsor = sponsorsById.get(row.sponsor_id);
+  const removed = row.action === 'ended';
+  return { id: row.id, orphanId: orphan.id, orphanName: orphan.name, sponsorId: removed ? null : row.sponsor_id, sponsorName: removed ? 'Belum ditaja' : sponsor?.name || 'Penaja',
+    startDate: orphan.startDate, endDate: orphan.endDate, durationMonths: orphan.durationMonths, action: HISTORY_ACTION[row.action] || 'assigned', actor: 'Staf Syria Care',
+    date: String(row.created_at || '').slice(0, 10), notes: row.notes || '' };
+}
+
 /** ledgerRows: payments of this child as { year, month (1-12), amount, status }. */
 export function mapOrphan(row, sponsorsById, ledgerRows = []) {
   const sponsor = row.sponsor_id ? sponsorsById.get(row.sponsor_id) : null;
@@ -96,11 +113,14 @@ async function resolveIdentity(session) {
 export async function loadWorkspace(session) {
   const user = await resolveIdentity(session);
   if (!user) return { user: null };
-  const [sponsorRows, orphanRows, paymentRows, staffRows] = await Promise.all([
+  const staffReader = user.role !== 'sponsor';
+  const [sponsorRows, orphanRows, paymentRows, staffRows, reportRows, historyRows] = await Promise.all([
     fetchAll('sponsors', 'id, name, phone, email, address, monthly_amount', 'id'),
     fetchAll('orphans', '*', 'id'),
     fetchAll('payments', 'id, orphan_id, sponsor_id, amount, month, year, payment_date, payment_method, reference_number, status', 'id'),
     user.staffRole === 'admin' ? fetchAll('staff_profiles', 'user_id, full_name, role, active', 'user_id') : Promise.resolve([]),
+    staffReader ? fetchAll('development_reports', 'id, orphan_id, content, report_date, created_at', 'id') : Promise.resolve([]),
+    staffReader ? fetchAll('sponsorship_history', 'id, orphan_id, sponsor_id, previous_sponsor_id, action, notes, created_at', 'id') : Promise.resolve([]),
   ]);
   const sponsors = sponsorRows.map(mapSponsor).sort((a, b) => a.name.localeCompare(b.name, 'ms'));
   const sponsorsById = new Map(sponsors.map(s => [s.id, s]));
@@ -108,6 +128,11 @@ export async function loadWorkspace(session) {
   paymentRows.forEach(p => { (ledgerByOrphan.get(p.orphan_id) || ledgerByOrphan.set(p.orphan_id, []).get(p.orphan_id)).push(p); });
   const orphans = orphanRows.map(row => mapOrphan(row, sponsorsById, ledgerByOrphan.get(row.id))).sort((a, b) => a.id.localeCompare(b.id, 'ms', { numeric: true }));
   const byDbId = new Map(orphans.map(o => [o.dbId, o]));
+  // Latest development report per child, and the child's sponsorship history (oldest first).
+  [...reportRows].sort((a, b) => String(a.report_date || a.created_at).localeCompare(String(b.report_date || b.created_at)))
+    .forEach(r => { const o = byDbId.get(r.orphan_id); if (o && r.content) o.update = r.content; });
+  [...historyRows].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
+    .forEach(h => { const o = byDbId.get(h.orphan_id); if (o) (o.history ||= []).push(mapHistory(h, o, sponsorsById)); });
   const payments = paymentRows.filter(p => Number(p.amount) > 0 && p.status !== 'cancelled' && byDbId.has(p.orphan_id)).map(p => {
     const o = byDbId.get(p.orphan_id);
     const month = ym(p.year, p.month);
