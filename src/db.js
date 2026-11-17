@@ -133,31 +133,54 @@ export function mapOrphan(row, sponsorsById, ledgerRows = [], ngosById = new Map
 }
 
 /** Resolve who the signed-in user is: active staff, a linked sponsor, or neither. */
-async function resolveIdentity(session) {
+const ORPHAN_COLUMNS = 'id, external_id, name, arabic_name, photo_id, photo_url, status, source_status, ngo, ngo_id, sc_code, gender, year_of_birth, age, father_name, mother_name, location, school, sponsor_id, payment_type, payment_mode, documents_to_send, import_notes, sponsorship_start, sponsorship_end, monthly_amount';
+
+/** Expand the compact payment_ledger() payload back into payment rows (see migration 0006). */
+export function expandLedger(groups) {
+  return (groups || []).flatMap(([orphanId, sponsorId, method, cells]) => (cells || []).map(cell => {
+    const [index, amount, kind] = cell;
+    const year = Math.floor(index / 12);
+    const month = (index % 12) + 1;
+    if (kind === 2) {
+      return { id: cell[3], orphan_id: orphanId, sponsor_id: sponsorId, year, month, amount: Number(amount), status: 'paid',
+        payment_date: cell[4], payment_method: cell[5], reference_number: cell[6], legacy_reference: 'APP' };
+    }
+    return { id: `${orphanId}:${sponsorId}:${index}`, orphan_id: orphanId, sponsor_id: sponsorId, year, month, amount: Number(amount),
+      status: kind === 0 ? 'cancelled' : 'paid', payment_date: null, payment_method: cell[3] ?? method, reference_number: null, legacy_reference: 'ORPHANAID' };
+  }));
+}
+
+async function loadLedger() {
+  const { data, error } = await supabase.rpc('payment_ledger');
+  if (error) throw new Error(`payments: ${error.message}`);
+  return expandLedger(data);
+}
+
+/** Who the signed-in user is, from rows RLS already returned: active staff, a linked sponsor, or neither. */
+function identify(session, staffRows, sponsorRows) {
   const uid = session.user.id;
-  const { data: staff, error } = await supabase.from('staff_profiles').select('user_id, full_name, role, active').eq('user_id', uid).maybeSingle();
-  if (error) throw new Error(`staff_profiles: ${error.message}`);
+  const staff = staffRows.find(s => s.user_id === uid);
   if (staff?.active) return { id: uid, name: staff.full_name, email: session.user.email, role: STAFF_ROLE_MAP[staff.role] || 'viewer', staffRole: staff.role };
-  const { data: sponsor, error: sErr } = await supabase.from('sponsors').select('id, name').eq('user_id', uid).maybeSingle();
-  if (sErr) throw new Error(`sponsors: ${sErr.message}`);
+  const sponsor = sponsorRows.find(s => s.user_id === uid);
   if (sponsor) return { id: uid, name: sponsor.name, email: session.user.email, role: 'sponsor', sponsorId: sponsor.id };
   return null;
 }
 
 export async function loadWorkspace(session) {
-  const user = await resolveIdentity(session);
-  if (!user) return { user: null };
-  const staffReader = user.role !== 'sponsor';
-  const [sponsorRows, orphanRows, paymentRows, staffRows, reportRows, historyRows, ngoRows, countRows] = await Promise.all([
-    fetchAll('sponsors', 'id, name, phone, email, address, monthly_amount', 'id'),
-    fetchAll('orphans', '*', 'id'),
-    fetchAll('payments', 'id, orphan_id, sponsor_id, amount, month, year, payment_date, payment_method, reference_number, status, legacy_reference', 'id'),
-    user.staffRole === 'admin' ? fetchAll('staff_profiles', 'user_id, full_name, role, active', 'user_id') : Promise.resolve([]),
-    staffReader ? fetchAll('development_reports', 'id, orphan_id, content, report_date, created_at', 'id') : Promise.resolve([]),
-    staffReader ? fetchAll('sponsorship_history', 'id, orphan_id, sponsor_id, previous_sponsor_id, action, notes, created_at', 'id') : Promise.resolve([]),
-    staffReader ? fetchAll('ngos', '*', 'code') : Promise.resolve([]),
-    staffReader ? fetchAll('monthly_sponsorship_counts', 'year, month, total', 'year') : Promise.resolve([]),
+  // Everything is requested at once; Row Level Security decides what each user receives (staff-only tables come back empty for sponsors).
+  const [sponsorRows, orphanRows, paymentRows, staffAll, reportRows, historyRows, ngoRows, countRows] = await Promise.all([
+    fetchAll('sponsors', 'id, user_id, name, phone, email, address, monthly_amount', 'id'),
+    fetchAll('orphans', ORPHAN_COLUMNS, 'id'),
+    loadLedger(),
+    fetchAll('staff_profiles', 'user_id, full_name, role, active', 'user_id'),
+    fetchAll('development_reports', 'id, orphan_id, content, report_date, created_at', 'id'),
+    fetchAll('sponsorship_history', 'id, orphan_id, sponsor_id, previous_sponsor_id, action, notes, created_at', 'id'),
+    fetchAll('ngos', '*', 'code'),
+    fetchAll('monthly_sponsorship_counts', 'year, month, total', 'year'),
   ]);
+  const user = identify(session, staffAll, sponsorRows);
+  if (!user) return { user: null };
+  const staffRows = user.staffRole === 'admin' ? staffAll : [];
   const monthlyCounts = countRows.map(r => ({ month: ym(r.year, r.month), total: Number(r.total) })).sort((a, b) => a.month.localeCompare(b.month));
   const ngos = ngoRows.map(mapNgo).sort((a, b) => a.code.localeCompare(b.code, 'ms', { numeric: true }));
   const ngosById = new Map(ngos.map(n => [n.id, n]));
