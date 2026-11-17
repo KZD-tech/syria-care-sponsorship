@@ -55,7 +55,7 @@ describe('SponsorList', () => {
     const onHistory = vi.fn();
     render(<SponsorList sponsors={sponsors} orphans={orphans} onAdd={() => {}} onEdit={() => {}} onHistory={onHistory} />);
     expect(screen.getAllByRole('row')).toHaveLength(4); // tajuk + 3 penaja
-    fireEvent.click(screen.getByRole('button', { name: 'Aktif' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Aktif/ }));
     expect(screen.getAllByRole('row')).toHaveLength(2);
     expect(screen.getByText('Menunjukkan 1 daripada 3 penaja')).toBeTruthy();
     fireEvent.click(screen.getByText('Set semula penapis'));

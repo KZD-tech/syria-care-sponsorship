@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, HandHeart, Handshake, Search, UserCheck, Users } from 'lucide-react';
+import { ArrowUpRight, HandHeart, Handshake, Search, UserCheck, Users } from 'lucide-react';
 import ExportMenu from './ExportMenu.jsx';
+import AnimatedCounter from './ui/AnimatedCounter.jsx';
+import Pagination from './ui/Pagination.jsx';
+import EmptyState from './ui/EmptyState.jsx';
 import { exportToCSV, exportToExcel, exportFilename, exportErrorText, ORPHAN_COLUMNS } from './export.js';
 import { getSponsorshipStatus } from './domain';
 import { filterMasterlist, summarize, paginate, NO_NGO, STATUS_NAMES } from './masterlistStats';
@@ -14,7 +17,7 @@ const fmt = n => Number(n).toLocaleString('ms-MY');
 const pct = (n, total) => (total ? Math.round((n / total) * 1000) / 10 : 0);
 
 function StatTile({ label, value, note, icon: Icon, tone }) {
-  return <div className="card p-5"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="eyebrow">{label}</p><p className="mt-2 text-3xl font-bold leading-none text-slate-900">{fmt(value)}</p><p className="mt-2.5 text-[11px] font-semibold" style={{ color: tone.text }}>{note}</p></div><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: tone.bg, color: tone.text }}><Icon size={21} /></span></div></div>;
+  return <div className="card p-5"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="eyebrow">{label}</p><p className="mt-2 text-3xl font-bold leading-none text-slate-900"><AnimatedCounter value={value} /></p><p className="mt-2.5 text-[11px] font-semibold" style={{ color: tone.text }}>{note}</p></div><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: tone.bg, color: tone.text }}><Icon size={21} /></span></div></div>;
 }
 
 function Tip({ tip }) {
@@ -111,9 +114,9 @@ export default function MasterlistDashboard({ orphans, onSelectOrphan, onNotify 
           <td className="px-4 py-3 text-xs text-slate-500">{o.sponsorName || <span className="text-amber-600">Belum ditaja</span>}</td>
           <td className="px-4 py-3">{o.status === 'tabung_yatim' ? <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-700">Tabung Yatim</span> : <span className={`status status-${o.status === 'active' ? 'active' : 'inactive'}`}>{STATUS_NAMES[o.status] || 'Tidak aktif'}</span>}</td>
           <td className="px-4 py-3 text-right"><button aria-label={`Lihat ${o.name}`} onClick={e => { e.stopPropagation(); onSelectOrphan?.(o); }} className="rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-600"><ArrowUpRight size={16} /></button></td></tr>)}</tbody></table></div>
-      {!rows.length && <div className="p-12 text-center"><Users className="mx-auto text-slate-300" /><p className="mt-3 text-sm font-semibold text-slate-600">Tiada rekod ditemui</p><p className="mt-1 text-xs text-slate-400">Cuba tukar carian atau penapis.</p></div>}
+      {!rows.length && <EmptyState title="Tiada rekod ditemui" description="Cuba tukar carian atau penapis." action={<button onClick={() => { setF(INITIAL); setPage(1); }} className="btn btn-light text-xs">Set semula penapis</button>} />}
       <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3"><p className="text-[11px] text-slate-400">Halaman {view.page} daripada {view.pages}</p>
-        <div className="flex gap-2"><button aria-label="Halaman sebelumnya" disabled={view.page <= 1} onClick={() => setPage(view.page - 1)} className="btn btn-light !px-3 !py-2 disabled:opacity-40"><ChevronLeft size={15} /></button><button aria-label="Halaman seterusnya" disabled={view.page >= view.pages} onClick={() => setPage(view.page + 1)} className="btn btn-light !px-3 !py-2 disabled:opacity-40"><ChevronRight size={15} /></button></div></div></div>
+        <Pagination page={view.page} pageCount={view.pages} onPageChange={setPage} label="Halaman masterlist" /></div></div>
     <Tip tip={tip} />
   </div>;
 }

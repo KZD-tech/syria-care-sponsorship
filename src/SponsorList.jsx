@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpRight, ChevronDown, ChevronUp, HeartHandshake, Pencil, Plus, Search } from 'lucide-react';
 import ExportMenu from './ExportMenu.jsx';
+import SegmentedControl from './ui/SegmentedControl.jsx';
+import Pagination from './ui/Pagination.jsx';
+import EmptyState from './ui/EmptyState.jsx';
+import { paginate } from './masterlistStats';
 import { exportToCSV, exportToExcel, exportFilename, exportErrorText, SPONSOR_COLUMNS } from './export.js';
 import { buildSponsorRows, filterSponsorRows, sortSponsorRows, sponsorCode } from './sponsorRows';
 
@@ -23,6 +27,10 @@ export default function SponsorList({ sponsors, orphans, onAdd, onEdit, onHistor
   const modeOptions = useMemo(() => [...new Set(rows.flatMap(r => r.modes))].sort(), [rows]);
   const visible = useMemo(() => sortSponsorRows(filterSponsorRows(rows, f), sortKey, sortDir), [rows, f, sortKey, sortDir]);
   const filtered = JSON.stringify(f) !== JSON.stringify(INITIAL);
+  const statusCounts = useMemo(() => rows.reduce((acc, r) => { acc[r.status] = (acc[r.status] || 0) + 1; return acc; }, {}), [rows]);
+  const pageKey = JSON.stringify([f, sortKey, sortDir]);
+  const [pageState, setPageState] = useState({ key: pageKey, page: 1 });
+  const view = paginate(visible, pageState.key === pageKey ? pageState.page : 1, 25);
 
   const exportRows = () => visible.map(({ sponsor, children, commitment }) => ({ ...sponsor, monthly: commitment || sponsor.monthly, childrenCount: children.length, childrenIds: children.map(o => o.id).join(' ') }));
   const notifyExport = count => onNotify?.(`Data dieksport: ${count} rekod`);
@@ -34,8 +42,8 @@ export default function SponsorList({ sponsors, orphans, onAdd, onEdit, onHistor
       <div className="flex flex-wrap gap-2"><ExportMenu onCsv={() => notifyExport(exportToCSV(exportRows(), exportFilename('penaja', 'csv'), SPONSOR_COLUMNS))} onExcel={async () => notifyExport(await exportToExcel(exportRows(), exportFilename('penaja', 'xlsx'), 'Penaja', SPONSOR_COLUMNS))} onError={notifyError} /><button onClick={onAdd} className="btn btn-primary"><Plus size={17} />Tambah Penaja</button></div></div>
 
     <div className="card p-4"><div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center"><div className="relative flex-1"><Search size={17} className="absolute left-3 top-3 text-slate-400" /><input aria-label="Cari penaja" value={f.search} onChange={e => set({ search: e.target.value })} className="input pl-10" placeholder="Cari nama, emel, telefon, alamat atau anak ditaja..." /></div>
-        <div className="flex flex-wrap gap-2">{STATUS_CHIPS.map(c => <button key={c.value} onClick={() => set({ status: c.value })} className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${f.status === c.value ? 'bg-[#135d6f] text-white shadow-sm' : 'bg-slate-50 text-slate-500 hover:bg-slate-100'}`}>{c.label}</button>)}</div></div>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center"><div className="relative flex-1"><Search size={17} className="absolute left-3 top-3 text-slate-400" /><input aria-label="Cari penaja" value={f.search} onChange={e => set({ search: e.target.value })} className="input !pl-10" placeholder="Cari nama, emel, telefon, alamat atau anak ditaja..." /></div>
+        <SegmentedControl label="Status tajaan penaja" value={f.status} onValueChange={status => set({ status })} options={STATUS_CHIPS.map(c => ({ ...c, count: c.value === 'all' ? rows.length : statusCounts[c.value] || 0 }))} /></div>
       <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3">
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">Anak ditaja<select aria-label="Tapis bilangan anak" value={f.children} onChange={e => set({ children: e.target.value })} className="input !w-auto !py-2 text-xs">{CHILD_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">NGO<select aria-label="Tapis NGO penaja" value={f.ngo} onChange={e => set({ ngo: e.target.value })} className="input !w-auto !py-2 text-xs"><option value="all">Semua NGO</option>{ngoOptions.map(v => <option key={v} value={v}>{v}</option>)}</select></label>
@@ -50,7 +58,7 @@ export default function SponsorList({ sponsors, orphans, onAdd, onEdit, onHistor
           <button aria-label="Tukar arah susunan" onClick={() => setSortDir(sortDir === 'asc' ? 'desc' : 'asc')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-500 hover:bg-slate-50">{sortDir === 'asc' ? <><ChevronUp size={14} />Menaik</> : <><ChevronDown size={14} />Menurun</>}</button></div></div>
       <div className="overflow-x-auto"><table className="w-full min-w-[960px] text-left">
         <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400"><tr><th className={th}>Penaja</th><th className={th}>Hubungan</th><th className={th}>Anak ditaja</th><th className={th}>Komitmen bulanan</th><th className={th}>Tamat terdekat</th><th className={th}>Status</th><th className={`${th} text-right`}>Tindakan</th></tr></thead>
-        <tbody className="divide-y divide-slate-100">{visible.map(({ sponsor: s, children, status, nextEnd, commitment }) => <tr key={s.id} className="hover:bg-slate-50/70">
+        <tbody className="divide-y divide-slate-100">{view.rows.map(({ sponsor: s, children, status, nextEnd, commitment }) => <tr key={s.id} className="hover:bg-slate-50/70">
           <td className="px-5 py-3.5"><button onClick={() => onHistory(s)} className="flex items-center gap-3 text-left"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-600"><HeartHandshake size={17} /></span><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800 hover:text-teal-600">{s.name}</span><span className="mt-0.5 block text-[11px] text-slate-400">{sponsorCode(s.id)} · {s.type}</span></span></button></td>
           <td className="px-5 py-3.5 text-xs text-slate-500">{s.email ? <p className="max-w-[210px] truncate">{s.email}</p> : <p className="text-amber-600">Tiada emel</p>}<p className="mt-0.5">{s.phone || <span className="text-amber-600">Tiada telefon</span>}</p></td>
           <td className="px-5 py-3.5"><p className="text-sm font-semibold text-slate-700">{children.length} orang</p>{children.length > 0 && <p className="mt-0.5 max-w-[200px] truncate text-[11px] text-slate-400" title={children.map(o => o.name).join(', ')}>{children.map(o => o.name).join(', ')}</p>}</td>
@@ -59,8 +67,8 @@ export default function SponsorList({ sponsors, orphans, onAdd, onEdit, onHistor
           <td className="px-5 py-3.5"><span className={`status status-${status}`}>{STATUS_LABEL[status]}</span></td>
           <td className="px-5 py-3.5"><div className="flex justify-end gap-1"><button aria-label={`Lihat profil ${s.name}`} title="Lihat profil dan sejarah" onClick={() => onHistory(s)} className="rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-600"><ArrowUpRight size={16} /></button><button aria-label={`Edit penaja ${s.name}`} title="Edit maklumat penaja" onClick={() => onEdit(s)} className="rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-700"><Pencil size={15} /></button></div></td>
         </tr>)}</tbody></table></div>
-      {!visible.length && <div className="p-12 text-center"><HeartHandshake className="mx-auto text-slate-300" /><p className="mt-3 text-sm font-semibold text-slate-600">Tiada penaja ditemui</p><p className="mt-1 text-xs text-slate-400">Cuba tukar carian atau penapis.</p></div>}
-      <div className="border-t border-slate-100 px-5 py-3 text-[11px] text-slate-400">Menunjukkan {visible.length} daripada {rows.length} penaja</div>
+      {!visible.length && <EmptyState icon={<HeartHandshake size={22} strokeWidth={1.6} />} title="Tiada penaja ditemui" description={f.search ? `Tiada penaja sepadan dengan "${f.search}".` : 'Cuba tukar carian atau penapis.'} action={filtered && <button onClick={() => setF(INITIAL)} className="btn btn-light text-xs">Set semula penapis</button>} />}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3"><p className="text-[11px] text-slate-400">Menunjukkan {visible.length} daripada {rows.length} penaja</p><Pagination page={view.page} pageCount={view.pages} onPageChange={next => setPageState({ key: pageKey, page: next })} label="Halaman senarai penaja" /></div>
     </div>
   </div>;
 }
