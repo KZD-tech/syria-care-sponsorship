@@ -18,7 +18,7 @@ h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; letter-spacing: -.025em; 
 .btn-primary:hover { background: #0d4857; }
 .btn-light { background: white; border-color: #e2e8f0; color: #334155; }
 .btn-light:hover { background: #f8fafc; }
-.nav-item { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; border-radius: 10px; padding: 11px 12px; text-align: left; font-size: 14px; font-weight: 500; color: #64748b; background: transparent; transition: .15s; }
+.nav-item { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; border-radius: 10px; padding: 9px 12px; white-space: nowrap; text-align: left; font-size: 14px; font-weight: 500; color: #64748b; background: transparent; transition: .15s; }
 .nav-item:hover { background: white; color: #1e293b; }
 .nav-item { position: relative; isolation: isolate; }
 .nav-item.active { color: #135d6f; font-weight: 600; }
@@ -32,3 +32,5 @@ h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; letter-spacing: -.025em; 
 @media (max-width: 767px) { .modal-backdrop { align-items: flex-end; padding: 0; } .modal-panel { max-height: 92vh; border-radius: 20px 20px 0 0 !important; } }
 .fade-in { animation: fade-in .25s ease-out; }
 @keyframes fade-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+@media (max-height: 760px) { .nav-item { padding-top: 7px; padding-bottom: 7px; } }

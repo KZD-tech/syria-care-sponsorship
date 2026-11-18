@@ -9,11 +9,11 @@ export function SkeletonBlock({ className = '', index = 0, style }) {
 /** Placeholder of the signed-in workspace: sidebar, header, KPI tiles and table rows. */
 export function WorkspaceSkeleton({ label = 'Memuatkan data' }) {
   return <div role="status" aria-busy="true" aria-label={label} className="min-h-screen bg-white">
-    <aside className="fixed inset-y-0 left-0 hidden w-[248px] flex-col gap-3 border-r border-slate-200/70 bg-[#f4f8f9] p-6 md:flex">
+    <aside className="fixed inset-y-0 left-0 hidden w-[232px] flex-col gap-3 border-r border-slate-200/70 bg-[#f4f8f9] p-6 md:flex">
       <img src="/syria-care-logo.png" alt="Syria Care" className="mb-6 h-auto w-[170px] opacity-80" />
       {Array.from({ length: 8 }, (_, i) => <SkeletonBlock key={i} index={i} className="h-9 w-full" />)}
     </aside>
-    <div className="md:pl-[248px]">
+    <div className="md:pl-[232px]">
       <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5 sm:px-8"><SkeletonBlock className="h-5 w-40" /><SkeletonBlock index={1} className="h-8 w-28" /></div>
       <main className="space-y-5 p-5 sm:p-8">
         <div><SkeletonBlock className="h-3 w-28" /><SkeletonBlock index={1} className="mt-3 h-7 w-64" /></div>
