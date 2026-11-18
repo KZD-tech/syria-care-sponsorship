@@ -11,14 +11,14 @@ const orphans = [
   { id: 'AY-003', name: 'Yusuf', sponsorId: 2, sponsorName: 'Baitulmal', startDate: '2026-01-20', endDate: '2027-01-20', durationMonths: 12, monthlyAmount: 250 },
 ];
 
-const setup = (payments = []) => {
-  const onAdd = vi.fn();
+const setup = (payments = [], save = async payment => payment) => {
+  const onAdd = vi.fn(save);
   render(<Payments orphans={orphans} sponsors={sponsors} payments={payments} onAdd={onAdd} actor="Admin" />);
   return { onAdd };
 };
 
 describe('rekod bayaran pukal', () => {
-  it('pilih semua, edit jumlah, rekod sekali gus dengan satu tarikh dan rujukan', () => {
+  it('pilih semua, edit jumlah, rekod sekali gus dengan satu tarikh dan rujukan', async () => {
     const { onAdd } = setup();
     fireEvent.click(screen.getByLabelText('Pilih Semua'));
     expect(screen.getByText('3 dipilih')).toBeTruthy();
@@ -36,11 +36,11 @@ describe('rekod bayaran pukal', () => {
     expect(created.find(p => p.orphanId === 'AY-002')).toMatchObject({ amount: 325, paidAt: '2026-11-18', reference: 'BA-77', month: '2026-11', actor: 'Admin' });
     expect(created.every(p => p.id.startsWith('PAY-'))).toBe(true);
     expect(new Set(created.map(p => p.id)).size).toBe(3);
-    expect(screen.getByRole('status').textContent).toContain('3 bayaran direkod');
+    expect((await screen.findByRole('status')).textContent).toContain('3 bayaran direkod');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('skip tajaan yang sudah ada bayaran bulan itu dan tunjuk amaran', () => {
+  it('skip tajaan yang sudah ada bayaran bulan itu dan tunjuk amaran', async () => {
     const existing = { id: 'PAY-1', orphanId: 'AY-001', orphanName: 'Danish', sponsorId: 1, sponsorName: 'Ahmad', month: '2026-11', amount: 300, paidAt: '2026-11-10', reference: 'INV-1', method: 'Pindahan Bank', actor: 'Admin', createdAt: '2026-11-10T00:00:00.000Z' };
     const { onAdd } = setup([existing]);
     fireEvent.click(screen.getByLabelText('Pilih bayaran Danish'));
@@ -55,7 +55,17 @@ describe('rekod bayaran pukal', () => {
 
     expect(onAdd).toHaveBeenCalledTimes(1);
     expect(onAdd.mock.calls[0][0].orphanId).toBe('AY-002');
-    expect(screen.getByRole('status').textContent).toContain('1 dilangkau');
+    expect((await screen.findByRole('status')).textContent).toContain('1 dilangkau');
+  });
+
+  it('kekalkan borang dan tunjuk ralat jika sebahagian bayaran gagal disimpan', async () => {
+    setup([], async payment => (payment.orphanId === 'AY-002' ? null : payment));
+    fireEvent.click(screen.getByLabelText('Pilih Semua'));
+    fireEvent.click(screen.getByRole('button', { name: /Rekod Bayaran Pukal/i }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Rekod 3 Bayaran/i }));
+    expect((await screen.findByRole('alert')).textContent).toContain('2 daripada 3 bayaran disimpan');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('bar pilihan hilang bila kotak dikosongkan', () => {
