@@ -641,7 +641,7 @@ function Workspace({ data, onLogout }) {
       const saved = await insertPaymentRecord(payment, orphan);
       const label = ledgerLabel(saved.month);
       setPayments(current => [...current, { ...saved, balance: Number(saved.amount), prepaid: false, dateKnown: true }]);
-      setLedgerCells(current => [...current, { orphanId: saved.orphanId, sponsorId: saved.sponsorId, month: saved.month, balance: Number(saved.amount), received: Number(saved.amount) }]);
+      setLedgerCells(current => [...current.filter(c => !(c.orphanId === saved.orphanId && c.sponsorId === saved.sponsorId && c.month === saved.month)), { orphanId: saved.orphanId, sponsorId: saved.sponsorId, month: saved.month, balance: Number(saved.amount), received: Number(saved.amount) }]);
       setOrphans(current => current.map(o => o.id === saved.orphanId ? { ...o, lastPaymentDate: saved.paidAt, ledger: label ? { ...o.ledger, [label]: Number(saved.amount) } : o.ledger, received: label ? { ...o.received, [label]: Number(saved.amount) } : o.received } : o));
       notify(message || `Bayaran RM ${saved.amount} berjaya direkodkan.`);
       return saved;

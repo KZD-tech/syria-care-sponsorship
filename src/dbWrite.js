@@ -89,11 +89,18 @@ export async function saveSponsorRecord(sponsor) {
 export async function insertPaymentRecord(payment, orphan) {
   const [year, month] = String(payment.month).split('-').map(Number);
   if (!orphan?.dbId || !payment.sponsorId || !year || !month) throw new Error('Maklumat bayaran tidak lengkap.');
-  const saved = await run(supabase.from('payments').insert({
-    orphan_id: orphan.dbId, sponsor_id: payment.sponsorId, amount: Number(payment.amount), year, month,
-    payment_date: dateOrNull(payment.paidAt), payment_method: text(payment.method), reference_number: text(payment.reference),
-    status: 'paid', legacy_reference: newKey('APP'), notes: payment.actor ? `Direkod oleh ${payment.actor}` : null,
-  }).select('id').single());
+  const fields = { amount: Number(payment.amount), payment_date: dateOrNull(payment.paidAt), payment_method: text(payment.method), reference_number: text(payment.reference),
+    status: 'paid', legacy_reference: newKey('APP'), notes: payment.actor ? `Direkod oleh ${payment.actor}` : null };
+  const { data, error } = await supabase.from('payments').insert({ orphan_id: orphan.dbId, sponsor_id: payment.sponsorId, year, month, ...fields }).select('id').single();
+  let saved = data;
+  if (error) {
+    // Unpaid masterlist months are stored as 'cancelled' rows; recording a payment fills that row in.
+    if (error.code !== '23505') throw friendlyError(error);
+    const rows = await run(supabase.from('payments').update(fields).eq('orphan_id', orphan.dbId).eq('sponsor_id', payment.sponsorId)
+      .eq('year', year).eq('month', month).eq('status', 'cancelled').select('id'));
+    if (!rows?.length) throw new Error(`Bayaran ${payment.month} untuk ${orphan.name} sudah direkod.`);
+    saved = rows[0];
+  }
   audit('payment.create', 'payments', saved.id, { orphan: orphan.id, month: payment.month, amount: Number(payment.amount) });
   return { ...payment, id: saved.id };
 }
