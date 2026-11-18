@@ -83,3 +83,27 @@ describe('muat turun & emel resit', () => {
     expect(result).toMatchObject({ ok: true, simulated: true, receiptNo: 'RSP-202611-001', to: 'sponsor@example.test' });
   });
 });
+
+import { receiptContent } from './receipt';
+
+describe('kandungan resit ikut templat rasmi', () => {
+  const a = { id: 'p1', orphanId: 'A1', orphanName: 'ANAK SATU', sponsorId: 1, month: '2026-11', amount: 300, paidAt: '2026-11-01', dateKnown: false };
+  const b = { id: 'p2', orphanId: 'A2', orphanName: 'ANAK DUA', sponsorId: 1, month: '2026-11', amount: 300, paidAt: '2026-11-01', dateKnown: false };
+  const other = { id: 'p3', orphanId: 'A3', orphanName: 'LAIN', sponsorId: 2, month: '2026-11', amount: 300, paidAt: '2026-11-01', dateKnown: false };
+  const kids = [{ id: 'A1', name: 'ANAK SATU', monthlyAmount: 300 }, { id: 'A2', name: 'ANAK DUA', monthlyAmount: 300 }];
+
+  it('menggabungkan anak penaja yang sama dalam bulan yang sama', () => {
+    const c = receiptContent(a, kids[0], { payments: [a, b, other], orphans: kids });
+    expect(c).toMatchObject({ total: 600, children: 2, purpose: 'SUMBANGAN TAJAAN DUA ANAK YATIM SYRIA NOVEMBER 2026', names: ['ANAK SATU', 'ANAK DUA'] });
+    expect(receiptContent(b, kids[1], { payments: [a, b, other], orphans: kids }).leader.id).toBe(c.leader.id);
+  });
+
+  it('bayaran pukal menyatakan tempoh yang dilindungi', () => {
+    const lump = { ...a, amount: 1800, month: '2026-07' };
+    expect(receiptContent(lump, kids[0], { payments: [lump], orphans: kids }).purpose).toBe('SUMBANGAN TAJAAN SATU ANAK YATIM SYRIA JULAI 2026 - DISEMBER 2026');
+  });
+
+  it('boleh dijana untuk satu bayaran sahaja', () => {
+    expect(receiptContent(a, kids[0], { combine: false, payments: [a, b] })).toMatchObject({ total: 300, children: 1 });
+  });
+});

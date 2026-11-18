@@ -1,4 +1,7 @@
 import { jsPDF } from 'jspdf';
+import logoUrl from './assets/receipt/logo.png?url';
+import stampUrl from './assets/receipt/stamp.png?url';
+import signatureUrl from './assets/receipt/signature.png?url';
 
 /**
  * Penjana resit PDF Syria Care.
@@ -15,47 +18,24 @@ import { jsPDF } from 'jspdf';
  */
 
 /* ------------------------------------------------------------------ *
- * Palet jenama Syria Care
+ * Official Syria Care Malaysia receipt (layout follows the organisation's
+ * Word template: header, three ruled fields, RM / bank box, stamp, signature).
  * ------------------------------------------------------------------ */
-const TEAL = [13, 148, 136];
-const TEAL_DARK = [15, 118, 110];
-const TEAL_TINT = [240, 253, 250];
-const INK = [15, 23, 42];
-const SLATE = [71, 85, 105];
-const MUTED = [148, 163, 184];
-const BORDER = [226, 232, 240];
-const GREEN = [5, 150, 105];
-
-const PAGE_W = 210;
-const PAGE_H = 297;
-const M = 18; // margin kiri/kanan
-const RIGHT = PAGE_W - M; // 192
-const CONTENT_W = RIGHT - M; // 174
-
+export const ORG = {
+  name: 'SYRIA CARE MALAYSIA',
+  address: ['NO. 43A, JALAN BOLA JARING 13/15,', 'SEKSYEN 13, 40100 SHAH ALAM,', 'SELANGOR DARUL EHSAN'],
+  phone: 'TEL: 03-5523 4077 | 011-2880 9820',
+  registration: 'No. Pendaftaran: PPM-035-10-11022014',
+};
+const INK = [17, 17, 17];
+const RED = [230, 0, 18];
+const MUTED = [110, 110, 110];
 const FONT = 'helvetica';
-const SERIF = 'times';
+const MONTHS_UPPER = ['JANUARI', 'FEBRUARI', 'MAC', 'APRIL', 'MEI', 'JUN', 'JULAI', 'OGOS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DISEMBER'];
 
 /* ------------------------------------------------------------------ *
  * Pemformatan
  * ------------------------------------------------------------------ */
-const money = value =>
-  `RM ${Number(value || 0).toLocaleString('ms-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-const shortDate = date =>
-  /^\d{4}-\d{2}-\d{2}/.test(date || '')
-    ? new Date(`${date.slice(0, 10)}T00:00:00`).toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' })
-    : '—';
-
-// Selari dengan payments.monthLabel() untuk pastikan label bulan konsisten.
-const monthName = month => {
-  if (!/^\d{4}-\d{2}/.test(month || '')) return '—';
-  const [year, index] = month.slice(0, 7).split('-').map(Number);
-  return new Intl.DateTimeFormat('ms-MY', { month: 'long', year: 'numeric' }).format(new Date(year, index - 1, 1));
-};
-
-const stamp = (date = new Date()) =>
-  date.toLocaleString('ms-MY', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-
 /* ------------------------------------------------------------------ *
  * Nombor resit: RSP-YYYYMM-XXX
  * YYYYMM diambil daripada tarikh pembayaran diterima (fallback: bulan ansuran).
@@ -137,24 +117,16 @@ export function amountInWords(amount) {
 }
 
 /* ------------------------------------------------------------------ *
- * Logo (dimuatkan sekali, dengan had masa supaya PDF tidak tergantung
- * apabila imej tiada — contohnya dalam ujian jsdom)
+ * Images (loaded once; skipped with a timeout so a missing image never blocks the receipt)
  * ------------------------------------------------------------------ */
-let logoPromise = null;
+const imageCache = new Map();
 
-function loadLogo() {
-  if (logoPromise) return logoPromise;
-  logoPromise = new Promise(resolve => {
-    if (typeof Image === 'undefined' || typeof document === 'undefined') {
-      logoPromise = null;
-      resolve(null);
-      return;
-    }
+function loadImage(url, type = 'image/png') {
+  if (imageCache.has(url)) return imageCache.get(url);
+  const promise = new Promise(resolve => {
+    if (typeof Image === 'undefined' || typeof document === 'undefined') { resolve(null); return; }
     const image = new Image();
-    const timer = setTimeout(() => {
-      logoPromise = null; // benarkan cubaan semula pada resit berikutnya
-      resolve(null);
-    }, 1500);
+    const timer = setTimeout(() => resolve(null), 2500);
     image.onload = () => {
       clearTimeout(timer);
       try {
@@ -162,58 +134,61 @@ function loadLogo() {
         canvas.width = image.naturalWidth;
         canvas.height = image.naturalHeight;
         canvas.getContext('2d').drawImage(image, 0, 0);
-        resolve({
-          dataUrl: canvas.toDataURL('image/png'),
-          ratio: image.naturalWidth / image.naturalHeight || 3,
-        });
-      } catch {
-        resolve(null);
-      }
+        resolve({ dataUrl: canvas.toDataURL(type), ratio: image.naturalWidth / image.naturalHeight || 1, format: type === 'image/jpeg' ? 'JPEG' : 'PNG' });
+      } catch { resolve(null); }
     };
-    image.onerror = () => {
-      clearTimeout(timer);
-      resolve(null);
-    };
-    image.src = '/syria-care-logo.png';
-  });
-  return logoPromise;
+    image.onerror = () => { clearTimeout(timer); resolve(null); };
+    image.src = url;
+  }).then(result => { if (!result) imageCache.delete(url); return result; });
+  imageCache.set(url, promise);
+  return promise;
 }
 
-/* ------------------------------------------------------------------ *
- * Pembantu lukisan
- * ------------------------------------------------------------------ */
 function fitText(doc, text, maxWidth) {
   const value = String(text ?? '').trim();
-  if (!value) return '—';
+  if (!value) return '';
   if (doc.getTextWidth(value) <= maxWidth) return value;
   let out = value;
   while (out.length > 3 && doc.getTextWidth(`${out}...`) > maxWidth) out = out.slice(0, -1);
   return `${out.trim()}...`;
 }
 
-function sectionCard(doc, { x, y, w, h, title }) {
-  doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(...BORDER);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(x, y, w, h, 2.5, 2.5, 'S');
-  doc.setFillColor(...TEAL_TINT);
-  doc.roundedRect(x, y, w, 8, 2.5, 2.5, 'F');
-  doc.setFillColor(...TEAL);
-  doc.rect(x, y + 6, w, 2, 'F');
-  doc.setFont(FONT, 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(...TEAL_DARK);
-  doc.text(title, x + 4, y + 5.4, { charSpace: 0.4 });
-}
+const upperDate = iso => {
+  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+  return y && m && d ? `${d} ${MONTHS_UPPER[m - 1]} ${y}` : '';
+};
+const upperMonth = ym => {
+  const [y, m] = String(ym).slice(0, 7).split('-').map(Number);
+  return y && m ? `${MONTHS_UPPER[m - 1]} ${y}` : '';
+};
+const addMonth = (ym, n) => { const [y, m] = String(ym).split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const countWord = n => (n >= 1 && n < 1000 ? below1000(n).toUpperCase() : String(n));
 
-function field(doc, { label, value, x, y, labelW, maxWidth }) {
-  doc.setFont(FONT, 'normal');
-  doc.setFontSize(7.4);
-  doc.setTextColor(...MUTED);
-  doc.text(label, x, y);
-  doc.setFontSize(8.8);
-  doc.setTextColor(...INK);
-  doc.text(fitText(doc, value, maxWidth), x + labelW, y);
+/**
+ * What one receipt covers. A sponsor paying for several children in the same month gets one receipt
+ * ("SUMBANGAN TAJAAN DUA ANAK YATIM SYRIA ..."); a lump sum covers the months it prepaid.
+ */
+export function receiptContent(payment, orphan, options = {}) {
+  const same = (options.combine === false ? [] : options.payments || [])
+    .filter(p => p && p.sponsorId === payment.sponsorId && p.month === payment.month && Number(p.amount) > 0
+      && (p.dateKnown === false || payment.dateKnown === false || String(p.paidAt).slice(0, 10) === String(payment.paidAt).slice(0, 10)));
+  const items = same.some(p => p.id === payment.id) ? same : [payment, ...same];
+  const unique = [...new Map(items.map(p => [p.id, p])).values()];
+  const rateOf = p => Number((p.orphanId === orphan?.id ? orphan : (options.orphans || []).find(o => o.id === p.orphanId))?.monthlyAmount) || 0;
+  const covered = unique.map(p => { const rate = rateOf(p); return rate > 0 && Number(p.amount) > rate ? Math.round(Number(p.amount) / rate) : 1; });
+  const months = covered.every(c => c === covered[0]) ? covered[0] : 1;
+  const period = months > 1 ? `${upperMonth(payment.month)} - ${upperMonth(addMonth(payment.month, months - 1))}` : upperMonth(payment.month);
+  const names = unique.map(p => (p.orphanId === orphan?.id ? orphan.name : p.orphanName) || p.orphanId).filter(Boolean);
+  // A combined receipt keeps one number whichever child's row opened it.
+  const leader = unique.map(p => ({ p, no: receiptNumber(p, options.payments || []) })).sort((x, y) => x.no.localeCompare(y.no))[0]?.p || payment;
+  return {
+    leader,
+    total: unique.reduce((sum, p) => sum + Number(p.amount || 0), 0),
+    children: unique.length,
+    names,
+    purpose: `SUMBANGAN TAJAAN ${countWord(unique.length)} ANAK YATIM SYRIA ${period}`,
+    months,
+  };
 }
 
 /* ------------------------------------------------------------------ *
@@ -224,302 +199,125 @@ export async function generateReceiptPDF(payment, orphan, sponsor, options = {})
   if (!orphan) throw new Error('Maklumat anak tajaan diperlukan untuk menjana resit.');
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-  const no = options.receiptNo || receiptNumber(payment, options.payments || []);
   const payer = sponsor || { name: payment.sponsorName };
-  const amount = Number(payment.amount || 0);
-  const method = payment.method || 'Pindahan Bank';
-  // Masterlist imports have no real receipt date or recorder; never print invented ones on an official receipt.
+  const content = receiptContent(payment, orphan, options);
+  const no = options.receiptNo || receiptNumber(content.leader, options.payments || []);
+  // Masterlist imports carry no real receipt date: the receipt is dated the day it is issued.
   const imported = payment.dateKnown === false;
-  const actor = imported || !payment.actor || payment.actor === 'Import' ? 'Pentadbir Syria Care' : payment.actor;
-  // A prepaid lump sum (e.g. RM1,800 at RM300/month) covers several months starting at its own month.
-  const rate = Number(orphan?.monthlyAmount) || 0;
-  const monthsCovered = rate > 0 && amount > rate ? Math.round(amount / rate) : 1;
-  const lastMonth = (() => { const [y, m] = String(payment.month).split('-').map(Number); const d = new Date(y, m - 1 + monthsCovered - 1, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })();
-  const today = new Date().toISOString().slice(0, 10);
+  const date = imported || !/^\d{4}-\d{2}-\d{2}/.test(payment.paidAt || '') ? new Date().toISOString().slice(0, 10) : payment.paidAt;
+  const words = amountInWords(content.total).replace(/^Ringgit Malaysia\s+/i, '').toUpperCase();
+  const withImages = options.logo !== null && options.images !== false;
+  const [logo, stampImg, signature] = withImages
+    ? await Promise.all([loadImage(logoUrl), loadImage(stampUrl), loadImage(signatureUrl)])
+    : [null, null, null];
 
   doc.setProperties({
-    title: `Resit ${no} — ${orphan.name}`,
-    subject: `Resit bayaran tajaan ${monthName(payment.month)}`,
-    author: 'Syria Care',
+    title: `Resit ${no} - ${payer.name || ''}`.trim(),
+    subject: content.purpose,
+    author: 'Syria Care Malaysia',
     creator: 'Sistem Pengurusan Tajaan Syria Care',
     keywords: [no, orphan.id, String(payer.id ?? '')].join(', '),
   });
-
-  /* --- Kepala: jalur jenama + logo + blok resit --- */
-  doc.setFillColor(...TEAL);
-  doc.rect(0, 0, PAGE_W, 7, 'F');
-
-  // Hantar `logo: null` untuk melangkau imej (contoh: penjanaan berkelompok);
-  // hantar `logo: { dataUrl, ratio }` untuk guna semula logo yang sudah dimuatkan.
-  const logo = 'logo' in options ? options.logo : await loadLogo();
-  if (logo?.dataUrl) {
-    const maxW = 44;
-    const maxH = 19;
-    const ratio = logo.ratio || 3;
-    const width = Math.min(maxW, maxH * ratio);
-    const height = width / ratio;
-    doc.addImage(logo.dataUrl, 'PNG', M, 14 + (maxH - height) / 2, width, height);
-  } else {
-    doc.setFont(FONT, 'bold');
-    doc.setFontSize(19);
-    doc.setTextColor(...TEAL_DARK);
-    doc.text('SYRIA CARE', M, 26);
-    doc.setFont(FONT, 'normal');
-    doc.setFontSize(6.6);
-    doc.setTextColor(...MUTED);
-    doc.text('SISTEM PENGURUSAN TAJAAN', M, 31, { charSpace: 0.7 });
-  }
-
-  doc.setFont(FONT, 'bold');
-  doc.setFontSize(16);
-  doc.setTextColor(...TEAL_DARK);
-  doc.text('RESIT BAYARAN', RIGHT, 22, { align: 'right' });
-
-  doc.setFont(FONT, 'bold');
-  doc.setFontSize(9.4);
   doc.setTextColor(...INK);
-  doc.text(`No. Resit: ${no}`, RIGHT, 31, { align: 'right' });
 
-  doc.setFont(FONT, 'normal');
-  doc.setFontSize(8.6);
-  doc.setTextColor(...SLATE);
-  doc.text(`Tarikh Resit: ${shortDate(imported ? today : payment.paidAt)}`, RIGHT, 37, { align: 'right' });
-  doc.text(monthsCovered > 1 ? `Bulan Ansuran: ${monthName(payment.month)} – ${monthName(lastMonth)}` : `Bulan Ansuran: ${monthName(payment.month)}`, RIGHT, 42, { align: 'right' });
-
-  doc.setDrawColor(...TEAL);
-  doc.setLineWidth(0.5);
-  doc.line(M, 50, RIGHT, 50);
-
-  /* --- Jalur tajuk --- */
-  doc.setFillColor(...TEAL_TINT);
-  doc.roundedRect(M, 55, CONTENT_W, 12, 2.5, 2.5, 'F');
-  doc.setDrawColor(...BORDER);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(M, 55, CONTENT_W, 12, 2.5, 2.5, 'S');
-  doc.setFont(FONT, 'bold');
-  doc.setFontSize(9.2);
-  doc.setTextColor(...TEAL_DARK);
-  doc.text('RESIT RASMI BAYARAN TAJAAN ANAK YATIM', M + 5, 62.6);
-  doc.setFont(FONT, 'normal');
-  doc.setFontSize(7.6);
-  doc.setTextColor(...SLATE);
-  doc.text('Dokumen ini adalah bukti pembayaran yang sah', RIGHT - 5, 62.6, { align: 'right' });
-
-  /* --- Kad maklumat penaja & anak --- */
-  const cardY = 72;
-  const cardH = 50;
-  const cardW = (CONTENT_W - 6) / 2; // 84
-  const leftX = M;
-  const rightX = M + cardW + 6;
-
-  sectionCard(doc, { x: leftX, y: cardY, w: cardW, h: cardH, title: 'MAKLUMAT PENAJA' });
-  sectionCard(doc, { x: rightX, y: cardY, w: cardW, h: cardH, title: 'MAKLUMAT ANAK TAJAN' });
-
-  const labelW = 19;
-  const valueW = cardW - labelW - 8;
-  const rowStart = cardY + 14.5;
-  const rowGap = 5.6;
-
-  field(doc, { label: 'Nama', value: payer.name, x: leftX + 4, y: rowStart, labelW, maxWidth: valueW });
-  field(doc, { label: 'Emel', value: payer.email, x: leftX + 4, y: rowStart + rowGap, labelW, maxWidth: valueW });
-  field(doc, { label: 'Telefon', value: payer.phone, x: leftX + 4, y: rowStart + rowGap * 2, labelW, maxWidth: valueW });
-
-  doc.setFont(FONT, 'normal');
+  /* --- Header --- */
+  if (logo) doc.addImage(logo.dataUrl, logo.format, 15.7, 16.5, 52, 52 / logo.ratio);
+  else { doc.setFont(FONT, 'bold'); doc.setFontSize(18); doc.text('Syria Care', 16, 28); }
+  doc.setFont(FONT, 'bolditalic');
   doc.setFontSize(7.4);
-  doc.setTextColor(...MUTED);
-  doc.text('Alamat', leftX + 4, rowStart + rowGap * 3);
-  doc.setFontSize(8.8);
-  doc.setTextColor(...INK);
-  const addressLines = doc.splitTextToSize(String(payer.address || '—'), valueW).slice(0, 2);
-  doc.text(addressLines, leftX + 4 + labelW, rowStart + rowGap * 3);
+  doc.text(ORG.registration, 15.5, 36.2);
 
-  field(doc, { label: 'Nama', value: orphan.name, x: rightX + 4, y: rowStart, labelW, maxWidth: valueW });
-  field(doc, { label: 'ID Anak', value: orphan.id, x: rightX + 4, y: rowStart + rowGap, labelW, maxWidth: valueW });
-  field(doc, { label: 'Kod SC', value: orphan.scCode, x: rightX + 4, y: rowStart + rowGap * 2, labelW, maxWidth: valueW });
-  field(doc, {
-    label: 'Umur',
-    value: orphan.age ? `${orphan.age} tahun${orphan.gender ? ` · ${orphan.gender}` : ''}` : orphan.gender,
-    x: rightX + 4,
-    y: rowStart + rowGap * 3,
-    labelW,
-    maxWidth: valueW,
-  });
-  field(doc, { label: 'Lokasi', value: orphan.location, x: rightX + 4, y: rowStart + rowGap * 4, labelW, maxWidth: valueW });
-  field(doc, { label: 'Penjaga', value: orphan.guardian, x: rightX + 4, y: rowStart + rowGap * 5, labelW, maxWidth: valueW });
-
-  /* --- Jadual butiran bayaran --- */
-  const tableY = 130;
-  const cols = { desc: M + 4, month: 104, method: 140, amount: RIGHT - 4 };
-
-  doc.setFillColor(...TEAL);
-  doc.roundedRect(M, tableY, CONTENT_W, 9, 2, 2, 'F');
-  doc.rect(M, tableY + 5, CONTENT_W, 4, 'F');
-  doc.setFont(FONT, 'bold');
-  doc.setFontSize(7.4);
-  doc.setTextColor(255, 255, 255);
-  doc.text('KETERANGAN', cols.desc, tableY + 5.8, { charSpace: 0.5 });
-  doc.text('BULAN ANSURAN', cols.month, tableY + 5.8, { charSpace: 0.5 });
-  doc.text('MOD BAYARAN', cols.method, tableY + 5.8, { charSpace: 0.5 });
-  doc.text('JUMLAH', cols.amount, tableY + 5.8, { align: 'right', charSpace: 0.5 });
-
-  const rowY = tableY + 9;
-  const rowH = 17;
-  doc.setDrawColor(...BORDER);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(M, rowY, CONTENT_W, rowH, 2, 2, 'S');
-
-  doc.setFont(FONT, 'bold');
-  doc.setFontSize(9);
-  doc.setTextColor(...INK);
-  doc.text(`Tajaan bulanan — ${fitText(doc, orphan.name, 72)}`, cols.desc, rowY + 6.6);
-  doc.setFont(FONT, 'normal');
-  doc.setFontSize(7.6);
-  doc.setTextColor(...MUTED);
-  doc.text(`Rujukan: ${payment.reference || 'Tiada'}`, cols.desc, rowY + 12.4);
-
-  doc.setFont(FONT, 'normal');
-  doc.setFontSize(8.8);
-  doc.setTextColor(...INK);
-  doc.text(monthName(payment.month), cols.month, rowY + 6.6);
-  doc.setFontSize(7.6);
-  doc.setTextColor(...MUTED);
-  doc.text(imported ? 'Tarikh terima tidak direkod' : `Diterima ${shortDate(payment.paidAt)}`, cols.month, rowY + 12.4);
-
-  doc.setFontSize(8.8);
-  doc.setTextColor(...INK);
-  doc.text(fitText(doc, method, 44), cols.method, rowY + 6.6);
-
-  doc.setFont(FONT, 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(...TEAL_DARK);
-  doc.text(money(amount), cols.amount, rowY + 6.6, { align: 'right' });
-  doc.setFont(FONT, 'normal');
-  doc.setFontSize(7.4);
-  doc.setTextColor(...MUTED);
-  doc.text(monthsCovered > 1 ? `${monthsCovered} bulan (prabayar)` : '1 ansuran', cols.amount, rowY + 12.4, { align: 'right' });
-
-  /* --- Jumlah dalam perkataan + kotak jumlah --- */
-  const wordsY = rowY + rowH + 12;
-  doc.setFont(FONT, 'normal');
-  doc.setFontSize(7.4);
-  doc.setTextColor(...MUTED);
-  doc.text('JUMLAH DALAM PERKATAAN', M, wordsY);
-  doc.setFont(FONT, 'italic');
-  doc.setFontSize(8.8);
-  doc.setTextColor(...INK);
-  doc.text(doc.splitTextToSize(amountInWords(amount), 96).slice(0, 2), M, wordsY + 5.4);
-
-  const boxX = RIGHT - 68;
-  const boxY = wordsY - 6;
-  doc.setFillColor(...TEAL_DARK);
-  doc.roundedRect(boxX, boxY, 68, 20, 2.5, 2.5, 'F');
-  doc.setFont(FONT, 'normal');
-  doc.setFontSize(7.2);
-  doc.setTextColor(204, 251, 241);
-  doc.text('JUMLAH DIBAYAR', boxX + 5, boxY + 6.4, { charSpace: 0.6 });
   doc.setFont(FONT, 'bold');
   doc.setFontSize(14.5);
-  doc.setTextColor(255, 255, 255);
-  doc.text(money(amount), boxX + 63, boxY + 15, { align: 'right' });
-
-  /* --- Metadata rekod --- */
-  const metaY = boxY + 30;
-  doc.setDrawColor(...BORDER);
-  doc.setLineWidth(0.3);
-  doc.line(M, metaY, RIGHT, metaY);
-
-  const metaRows = [
-    ['ID rekod', imported ? 'Masterlist OrphanAid' : payment.id],
-    ['Kaedah bayaran', method],
-    ['Direkodkan oleh', imported ? 'Import masterlist' : actor],
-    ['Tarikh rekod', imported ? 'Tidak direkod (data import)' : payment.createdAt ? stamp(new Date(payment.createdAt)) : stamp()],
-  ];
-  metaRows.forEach(([label, value], index) => {
-    const y = metaY + 6 + index * 5.4;
-    doc.setFont(FONT, 'normal');
-    doc.setFontSize(7.4);
-    doc.setTextColor(...MUTED);
-    doc.text(label, M, y);
-    doc.setFontSize(8.4);
-    doc.setTextColor(...SLATE);
-    doc.text(fitText(doc, value, 110), M + 38, y);
-  });
-
-  /* --- Cap DIBAYAR --- */
-  const stampX = RIGHT - 56;
-  const stampY = metaY + 6;
-  doc.setDrawColor(...GREEN);
-  doc.setLineWidth(0.6);
-  doc.setLineDashPattern([2, 1.4], 0);
-  doc.roundedRect(stampX, stampY, 56, 24, 3, 3, 'S');
-  doc.setLineDashPattern([], 0);
-  doc.setFont(FONT, 'bold');
-  doc.setFontSize(15);
-  doc.setTextColor(...GREEN);
-  doc.text('DIBAYAR', stampX + 28, stampY + 11, { align: 'center', angle: -7 });
-  doc.setFontSize(6.8);
-  doc.text('SYRIA CARE', stampX + 28, stampY + 17.5, { align: 'center', angle: -7, charSpace: 0.6 });
-
-  /* --- Tandatangan digital --- */
-  const signY = 224;
+  doc.text(ORG.name, 75.4, 21);
   doc.setFont(FONT, 'normal');
-  doc.setFontSize(7.4);
-  doc.setTextColor(...MUTED);
-  doc.text('DISAHKAN OLEH', M, signY);
+  doc.setFontSize(8.6);
+  [...ORG.address, ORG.phone].forEach((line, i) => doc.text(line, 75.4, 26.2 + i * 4.55));
 
-  doc.setFont(SERIF, 'italic');
-  doc.setFontSize(15);
-  doc.setTextColor(...TEAL_DARK);
-  doc.text(fitText(doc, actor, 70), M + 2, signY + 15);
+  doc.setFont(FONT, 'bolditalic');
+  doc.setFontSize(8.8);
+  doc.text('RESIT RASMI', 150.6, 26.2);
+  doc.setFont(FONT, 'italic');
+  doc.setFontSize(8);
+  doc.text('No:', 150.6, 33.2);
+  doc.setFont(FONT, 'bold');
+  doc.setTextColor(...RED);
+  doc.setFontSize(no.length > 9 ? 13 : 18);
+  doc.text(no, 157.2, 33.6);
+  doc.setTextColor(...INK);
+  doc.setFont(FONT, 'bolditalic');
+  doc.setFontSize(8.8);
+  doc.text('Tarikh:', 150.6, 39.2);
+  doc.setFont(FONT, 'bold');
+  doc.text(upperDate(date), 163, 39.2);
 
+  /* --- Ruled fields --- */
+  const fields = [
+    ['Diterima daripada', String(payer.name || '').toUpperCase()],
+    ['Ringgit Malaysia', words],
+    ['Untuk bayaran', content.purpose],
+  ];
+  fields.forEach(([label, value], i) => {
+    const y = 49 + i * 9.6;
+    doc.setFont(FONT, 'bolditalic');
+    doc.setFontSize(9);
+    doc.text(label, 12.7, y);
+    doc.setFont(FONT, 'normal');
+    doc.text(':', 48, y);
+    let size = 9;
+    doc.setFontSize(size);
+    while (doc.getTextWidth(value) > 142 && size > 7) { size -= 0.25; doc.setFontSize(size); }
+    doc.text(fitText(doc, value, 142), 52.3, y);
+    doc.setDrawColor(...INK);
+    doc.setLineWidth(0.25);
+    doc.line(50.8, y + 1.4, 195, y + 1.4);
+  });
+  if (content.names.length) {
+    doc.setFont(FONT, 'italic');
+    doc.setFontSize(7.2);
+    doc.setTextColor(...MUTED);
+    doc.text(fitText(doc, `Anak tajaan: ${content.names.join(', ')}`, 142), 52.3, 49 + 2 * 9.6 + 5.2);
+    doc.setTextColor(...INK);
+  }
+
+  /* --- RM and bank boxes --- */
   doc.setDrawColor(...INK);
   doc.setLineWidth(0.3);
-  doc.line(M, signY + 18, M + 72, signY + 18);
-
+  doc.rect(10.4, 79.2, 41.2, 4.8);
   doc.setFont(FONT, 'bold');
-  doc.setFontSize(8.6);
-  doc.setTextColor(...INK);
-  doc.text(fitText(doc, actor, 72), M, signY + 24);
+  doc.setFontSize(9);
+  doc.text('RM', 12.4, 82.7);
+  doc.text(Number(content.total).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), 49.6, 82.7, { align: 'right' });
 
+  doc.rect(10.4, 88.6, 41.2, 15);
+  doc.line(10.4, 93.6, 51.6, 93.6);
+  doc.line(10.4, 98.6, 51.6, 98.6);
+  doc.setFontSize(8.2);
+  doc.text('BANK', 12.4, 92.2);
+  doc.text('CEK NO', 12.4, 97.2);
   doc.setFont(FONT, 'normal');
   doc.setFontSize(7.6);
-  doc.setTextColor(...SLATE);
-  doc.text('Pentadbir Sistem, Syria Care', M, signY + 29);
+  doc.text(fitText(doc, payment.method || '', 28), 26, 92.2);
+  doc.text(fitText(doc, payment.reference || '', 28), 26, 97.2);
 
-  doc.setFontSize(7.2);
-  doc.setTextColor(...MUTED);
-  doc.text(
-    doc.splitTextToSize(
-      `Ditandatangani secara digital pada ${stamp()}. Kesahihan dokumen boleh disemak menggunakan kod semakan di bawah.`,
-      92,
-    ),
-    M,
-    signY + 34.5,
-  );
-
-  /* --- Kod semakan & nota kaki --- */
-  const verifyY = 272;
-  doc.setDrawColor(...BORDER);
-  doc.setLineWidth(0.3);
-  doc.line(M, verifyY - 5, RIGHT, verifyY - 5);
-
-  doc.setFont(FONT, 'bold');
-  doc.setFontSize(7.4);
-  doc.setTextColor(...SLATE);
-  doc.text(`Kod semakan dokumen: ${verificationCode(payment, no)}`, M, verifyY);
-
+  /* --- Stamp and signature --- */
+  if (stampImg) doc.addImage(stampImg.dataUrl, stampImg.format, 77, 78.2, 27, 27);
+  if (signature) doc.addImage(signature.dataUrl, signature.format, 136, 85, 42, 42 / signature.ratio);
+  doc.setLineDashPattern([0.4, 0.6], 0);
+  doc.setLineWidth(0.25);
+  doc.line(54, 106.7, 119.4, 106.7);
+  doc.line(126.2, 106.7, 191, 106.7);
+  doc.setLineDashPattern([], 0);
   doc.setFont(FONT, 'normal');
-  doc.setFontSize(7);
+  doc.setFontSize(8.6);
+  doc.text('Cop Syria Care', 86.7, 111, { align: 'center' });
+  doc.text('Eksekutif Syria Care', 158.6, 111, { align: 'center' });
+
+  /* --- System note (small, under the receipt) --- */
+  doc.setFontSize(6.4);
   doc.setTextColor(...MUTED);
-  doc.text(
-    doc.splitTextToSize(
-      'Resit ini dijana secara automatik oleh Sistem Pengurusan Tajaan Syria Care dan sah tanpa tandatangan basah. Simpan salinan ini sebagai rujukan rekod tajaan anda.',
-      CONTENT_W,
-    ),
-    M,
-    verifyY + 5,
-  );
-  doc.text('Syria Care · Sistem Pengurusan Tajaan', RIGHT, PAGE_H - 8, { align: 'right' });
+  doc.text(`Resit dijana oleh Sistem Pengurusan Tajaan Syria Care · Kod semakan ${verificationCode(payment, no)}${imported ? ' · Tarikh terima asal tidak direkod (data masterlist)' : ''}`, 12.7, 119);
+  doc.setTextColor(...INK);
 
   return doc;
 }
