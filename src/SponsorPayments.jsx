@@ -40,7 +40,7 @@ export default function SponsorPayments({ sponsor, orphans, payments, onNotify }
     const orphan = orphans.find(o => o.id === source.orphanId) || { id: source.orphanId, name: source.orphanName };
     setBusy(payment.id);
     try {
-      await openPdfInNewTab({ title: 'Menjana resit...', makeUrl: () => receiptBlobUrl(source, orphan, sponsor, { payments, orphans }), download: () => downloadReceipt(source, orphan, sponsor, { payments, orphans }) });
+      await openPdfInNewTab({ title: `Resit ${monthLabel(source.month)} · ${orphan.name}`, filename: `Resit-${orphan.id}-${source.month}.pdf`, makeUrl: () => receiptBlobUrl(source, orphan, sponsor, { payments, orphans }), download: () => downloadReceipt(source, orphan, sponsor, { payments, orphans }) });
     } catch { onNotify?.('Resit gagal dijana. Sila cuba lagi.'); }
     setBusy(null);
   };
