@@ -104,7 +104,9 @@ export function WaffleChart({ title, subtitle, items, colors, onTip, className =
 }
 
 /** Monthly line chart: an accent series with a soft area, an optional grey context series, crosshair tooltip. */
-export function TrendChart({ title, subtitle, primary, secondary, className = '' }) {
+export function TrendChart({ title, subtitle, primary: first, secondary: second, className = '' }) {
+  // Drop empty series (e.g. no monthly report counts yet) so the chart never reads points that are not there.
+  const [primary = { points: [] }, secondary = null] = [first, second].filter(s => s?.points?.length);
   const svg = useRef(null);
   const [index, setIndex] = useState(null);
   const months = useMemo(() => [...new Set([...primary.points, ...(secondary?.points || [])].map(p => p.month))].sort(), [primary, secondary]);
