@@ -65,7 +65,7 @@ export default function Payments({ orphans, sponsors, payments, onAdd, actor, on
     if (!source) { onNotify?.('Tiada bayaran asal direkod untuk bulan ini.'); return; }
     setReceiptBusy(payment.id);
     try {
-      await openPdfInNewTab({ title: 'Menjana resit...', makeUrl: () => receiptBlobUrl(source, orphan, sponsor, { payments, orphans }), download: () => downloadReceipt(source, orphan, sponsor, { payments, orphans }) });
+      await openPdfInNewTab({ title: `Resit ${monthLabel(source.month)} · ${orphan.name}`, filename: `Resit-${orphan.id}-${source.month}.pdf`, makeUrl: () => receiptBlobUrl(source, orphan, sponsor, { payments, orphans }), download: () => downloadReceipt(source, orphan, sponsor, { payments, orphans }) });
     } catch {
       onNotify?.('Resit tidak dapat dijana. Sila cuba lagi.');
     } finally {

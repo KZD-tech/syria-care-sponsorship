@@ -5,6 +5,7 @@ import { PaymentForm } from './Payments.jsx';
 import { getMonthPayment, getOrphanLedger, getMonthlyAmount, monthLabel, paymentSummary } from './payments';
 import { TODAY, getSponsorshipStatus } from './domain';
 import { downloadProfilePDF, previewProfilePDF } from './lazyPdf.js';
+import { openPdfInNewTab } from './openPdf.js';
 import SponsorPayments from './SponsorPayments.jsx';
 import DevelopmentReports from './DevelopmentReports.jsx';
 import SponsorLedgerGrid from './SponsorLedgerGrid.jsx';
@@ -23,20 +24,14 @@ export function OrphanProfilePage({ orphan, sponsors, role, onBack, onEdit, onAs
   const daysLeft = orphan.endDate ? Math.ceil((new Date(`${orphan.endDate}T00:00:00`) - new Date(`${TODAY}T00:00:00`)) / 86400000) : null;
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState('');
-  // Opens the profile PDF in a new tab. The tab is opened inside the click (so pop-up blockers allow it)
-  // and pointed at the PDF once it has been generated.
+  // Opens the profile PDF in a new tab (falls back to a download if the browser blocks the tab).
   const handleProfilePDF = async () => {
     setPdfBusy(true);
     setPdfError('');
-    const tab = window.open('', '_blank');
-    if (tab) { tab.document.title = 'Menjana profil PDF...'; tab.document.body.textContent = 'Menjana profil PDF, sila tunggu...'; tab.document.body.style.cssText = 'font-family:system-ui,sans-serif;padding:32px;color:#334155'; }
     try {
-      const url = await previewProfilePDF(orphan, sponsor);
-      if (tab && !tab.closed) tab.location.href = url;
-      else { await downloadProfilePDF(orphan, sponsor); setPdfError('Tab baharu disekat oleh pelayar, jadi PDF dimuat turun.'); }
-      setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+      const r = await openPdfInNewTab({ title: `Profil ${orphan.name}`, filename: `Profil-${orphan.id}.pdf`, makeUrl: () => previewProfilePDF(orphan, sponsor), download: () => downloadProfilePDF(orphan, sponsor) });
+      if (!r.opened) setPdfError('Tab baharu disekat oleh pelayar, jadi PDF dimuat turun.');
     } catch (e) {
-      tab?.close();
       setPdfError(`Profil PDF gagal dijana: ${e?.message || 'ralat tidak diketahui'}`);
     }
     setPdfBusy(false);
