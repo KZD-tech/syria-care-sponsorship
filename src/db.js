@@ -172,9 +172,21 @@ function identify(session, staffRows, sponsorRows) {
   return null;
 }
 
+/** Latest WhatsApp/email reminder sent to each sponsor (from the append-only audit log). Staff only; empty for others. */
+async function loadReminderLog() {
+  const { data, error } = await supabase.from('audit_events').select('at, row_id, details').eq('action', 'reminder.sent').order('at', { ascending: false }).limit(2000);
+  return error ? [] : data || [];
+}
+
+export function latestReminders(rows) {
+  const out = {};
+  rows.forEach(r => { if (r.row_id && !out[r.row_id]) out[r.row_id] = { at: r.at, channel: r.details?.channel || 'whatsapp', by: r.details?.by || '' }; });
+  return out;
+}
+
 export async function loadWorkspace(session) {
   // Everything is requested at once; Row Level Security decides what each user receives (staff-only tables come back empty for sponsors).
-  const [sponsorRows, orphanRows, paymentRows, staffAll, reportRows, historyRows, ngoRows, countRows] = await Promise.all([
+  const [sponsorRows, orphanRows, paymentRows, staffAll, reportRows, historyRows, ngoRows, countRows, reminderRows] = await Promise.all([
     fetchAll('sponsors', 'id, user_id, name, phone, email, address, monthly_amount', 'id'),
     fetchAll('orphans', ORPHAN_COLUMNS, 'id'),
     loadLedger(),
@@ -183,6 +195,7 @@ export async function loadWorkspace(session) {
     fetchAll('sponsorship_history', 'id, orphan_id, sponsor_id, previous_sponsor_id, action, notes, created_at', 'id'),
     fetchAll('ngos', '*', 'code'),
     fetchAll('monthly_sponsorship_counts', 'year, month, total', 'year'),
+    loadReminderLog(),
   ]);
   const user = identify(session, staffAll, sponsorRows);
   if (!user) return { user: null };
@@ -226,5 +239,5 @@ export async function loadWorkspace(session) {
   const staff = staffRows.length
     ? staffRows.map(s => ({ id: s.user_id, name: s.full_name, email: '', role: STAFF_ROLE_MAP[s.role] || 'viewer', active: s.active }))
     : user.role === 'sponsor' ? [] : [{ id: user.id, name: user.name, email: user.email, role: user.role, active: true }];
-  return { user, orphans, sponsors, payments, ledgerCells, staff, ngos, monthlyCounts };
+  return { user, orphans, sponsors, payments, ledgerCells, staff, ngos, monthlyCounts, reminderLog: latestReminders(reminderRows) };
 }
