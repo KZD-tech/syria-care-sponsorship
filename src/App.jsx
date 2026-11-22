@@ -8,6 +8,8 @@ import ToastStack from './ui/ToastStack.jsx';
 import { WorkspaceSkeleton } from './ui/Skeleton.jsx';
 import { motionTokens } from './ui/motionTokens';
 import Sidebar from './Sidebar.jsx';
+import DateRangeFilter from './ui/DateRangeFilter.jsx';
+import { ALL_DATES, inDateRange, isRangeActive } from './dateRange';
 import { useSidebarCollapsed, SIDEBAR_WIDTH } from './sidebarState';
 import { paginate } from './masterlistStats';
 import { canOpen, pathFor, routeFrom } from './router';
@@ -362,20 +364,20 @@ function CsvImportDialog({ orphans, sponsors, onClose, onImport }) {
 
 function Orphans({ orphans, sponsors, role, onAdd, onEdit, onAssign, onImport, selectOrphan, sponsorId = 1, onNotify }) {
   const [filter, setFilter] = useState('all'); const [search, setSearch] = useState(''); const [sortDir, setSortDir] = useState('asc'); const [sortKey, setSortKey] = useState('endDate');
-  const [ngoFilter, setNgoFilter] = useState('all'); const [statusFilter, setStatusFilter] = useState('all'); const [modeFilter, setModeFilter] = useState('all');
+  const [ngoFilter, setNgoFilter] = useState('all'); const [statusFilter, setStatusFilter] = useState('all'); const [modeFilter, setModeFilter] = useState('all'); const [startRange, setStartRange] = useState(ALL_DATES);
   const [importOpen, setImportOpen] = useState(false);
   const sponsorNames = useMemo(() => new Map(sponsors.map(s => [s.id, s.name])), [sponsors]);
   const scoped = useMemo(() => orphans.filter(o => role === 'admin' || o.sponsorId === sponsorId), [orphans, role, sponsorId]);
   const ngoOptions = useMemo(() => [...new Set(scoped.map(o => o.ngo).filter(Boolean))].sort(), [scoped]);
   const modeOptions = useMemo(() => [...new Set([...MODE_CHOICES, ...scoped.map(o => o.modeOfPayment).filter(Boolean)])].sort(), [scoped]);
-  const visible = useMemo(() => sortOrphans(scoped.filter(o => (filter === 'all' || getSponsorshipStatus(o) === filter) && (ngoFilter === 'all' || o.ngo === ngoFilter) && (statusFilter === 'all' || o.status === statusFilter) && (modeFilter === 'all' || o.modeOfPayment === modeFilter) && `${o.name} ${o.id} ${o.scCode} ${o.location} ${o.ngo} ${o.sponsorName} ${sponsorNames.get(o.sponsorId) || ''}`.toLowerCase().includes(search.toLowerCase())), sortKey, sortDir), [scoped, sponsorNames, filter, ngoFilter, statusFilter, modeFilter, search, sortKey, sortDir]);
+  const visible = useMemo(() => sortOrphans(scoped.filter(o => (filter === 'all' || getSponsorshipStatus(o) === filter) && (ngoFilter === 'all' || o.ngo === ngoFilter) && (statusFilter === 'all' || o.status === statusFilter) && (modeFilter === 'all' || o.modeOfPayment === modeFilter) && inDateRange(o.startDate, startRange) && `${o.name} ${o.id} ${o.scCode} ${o.location} ${o.ngo} ${o.sponsorName} ${sponsorNames.get(o.sponsorId) || ''}`.toLowerCase().includes(search.toLowerCase())), sortKey, sortDir), [scoped, sponsorNames, filter, ngoFilter, statusFilter, modeFilter, startRange, search, sortKey, sortDir]);
   const statusCounts = useMemo(() => scoped.reduce((acc, o) => { const k = getSponsorshipStatus(o); acc[k] = (acc[k] || 0) + 1; return acc; }, {}), [scoped]);
-  const filterKey = JSON.stringify([filter, search, ngoFilter, statusFilter, modeFilter, sortKey, sortDir]);
+  const filterKey = JSON.stringify([filter, search, ngoFilter, statusFilter, modeFilter, startRange, sortKey, sortDir]);
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
   const view = paginate(visible, pageState.key === filterKey ? pageState.page : 1, 25);
   const filters = [{ value: 'all', label: 'Semua' }, { value: 'active', label: 'Aktif' }, { value: 'expiring', label: 'Hampir tamat' }, { value: 'inactive', label: 'Tidak aktif' }];
-  const advanced = ngoFilter !== 'all' || statusFilter !== 'all' || modeFilter !== 'all';
-  const resetFilters = () => { setNgoFilter('all'); setStatusFilter('all'); setModeFilter('all'); setFilter('all'); setSearch(''); };
+  const advanced = ngoFilter !== 'all' || statusFilter !== 'all' || modeFilter !== 'all' || isRangeActive(startRange);
+  const resetFilters = () => { setNgoFilter('all'); setStatusFilter('all'); setModeFilter('all'); setStartRange(ALL_DATES); setFilter('all'); setSearch(''); };
   // Eksport ikut penapis semasa: `visible` ialah senarai yang sedang dipaparkan.
   const exportRows = () => visible.map(o => ({
     ...o,
@@ -394,6 +396,7 @@ function Orphans({ orphans, sponsors, role, onAdd, onEdit, onAssign, onImport, s
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">NGO<select aria-label="Tapis NGO" value={ngoFilter} onChange={e => setNgoFilter(e.target.value)} className="input !w-auto !py-2 text-xs"><option value="all">Semua NGO</option>{ngoOptions.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">Status rekod<select aria-label="Tapis status rekod" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="input !w-auto !py-2 text-xs"><option value="all">Semua status</option>{STATUS_CHOICES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">Mod bayaran<select aria-label="Tapis mod bayaran" value={modeFilter} onChange={e => setModeFilter(e.target.value)} className="input !w-auto !py-2 text-xs"><option value="all">Semua mod</option>{modeOptions.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        <DateRangeFilter label="Mula tajaan" value={startRange} onChange={setStartRange} />
         {(advanced || search || filter !== 'all') && <button onClick={resetFilters} className="text-xs font-semibold text-teal-600 hover:text-teal-800">Set semula penapis</button>}
       </div>
     </div></div>

@@ -3,6 +3,8 @@ import { FileDown, Receipt } from 'lucide-react';
 import ExportMenu from './ExportMenu.jsx';
 import Pagination from './ui/Pagination.jsx';
 import SegmentedControl from './ui/SegmentedControl.jsx';
+import DateRangeFilter from './ui/DateRangeFilter.jsx';
+import { ALL_DATES, isRangeActive } from './dateRange';
 import EmptyState from './ui/EmptyState.jsx';
 import { monthLabel, receiptSource, sponsorPaymentHistory } from './payments';
 import { paginate } from './masterlistStats';
@@ -27,10 +29,12 @@ const COLUMNS = [
 export default function SponsorPayments({ sponsor, orphans, payments, onNotify }) {
   const [year, setYear] = useState('all');
   const [orphanId, setOrphanId] = useState('all');
+  const [range, setRange] = useState(ALL_DATES);
   const [page, setPage] = useState({ key: '', n: 1 });
   const [busy, setBusy] = useState(null);
-  const h = useMemo(() => sponsorPaymentHistory(payments, sponsor.id, { year, orphanId }), [payments, sponsor.id, year, orphanId]);
-  const key = `${year}|${orphanId}`;
+  const h = useMemo(() => sponsorPaymentHistory(payments, sponsor.id, { year, orphanId, range }), [payments, sponsor.id, year, orphanId, range]);
+  const key = `${year}|${orphanId}|${JSON.stringify(range)}`;
+  const filtered = year !== 'all' || orphanId !== 'all' || isRangeActive(range);
   const view = paginate(h.rows, page.key === key ? page.n : 1, 12);
 
   // Prepaid months open the receipt of the payment that covered them (the start of the prepaid block).
@@ -63,7 +67,8 @@ export default function SponsorPayments({ sponsor, orphans, payments, onNotify }
     {h.count > 0 && <div className="flex flex-wrap items-center gap-3 border-y border-slate-100 px-5 py-3">
       <SegmentedControl label="Tahun bayaran" value={year} onValueChange={setYear} options={[{ value: 'all', label: 'Semua' }, ...h.years.map(y => ({ value: y, label: y }))]} />
       {h.children.length > 1 && <label className="flex items-center gap-2 text-xs font-medium text-slate-500">Anak<select aria-label="Tapis anak" value={orphanId} onChange={e => setOrphanId(e.target.value)} className="input !w-auto !py-2 text-xs"><option value="all">Semua anak</option>{h.children.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
-      {(year !== 'all' || orphanId !== 'all') && <p className="ml-auto text-xs text-slate-500">Jumlah ditapis: <span className="font-bold text-slate-800">{rm(h.total)}</span> ({h.rows.length} bayaran)</p>}
+      <DateRangeFilter label="Tarikh bayaran" value={range} onChange={setRange} />
+      {filtered && <p className="ml-auto text-xs text-slate-500">Jumlah ditapis: <span className="font-bold text-slate-800">{rm(h.total)}</span> ({h.rows.length} bayaran)</p>}
     </div>}
     {h.rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left">
       <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400"><tr><th className={th}>Bulan</th><th className={th}>Anak yatim</th><th className={`${th} text-right`}>Diterima</th><th className={th}>Tarikh diterima</th><th className={th}>Kaedah</th><th className={th}>Rujukan</th><th className={`${th} text-right`}>Resit</th></tr></thead>
