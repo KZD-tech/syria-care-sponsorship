@@ -105,6 +105,13 @@ export async function insertPaymentRecord(payment, orphan) {
   return { ...payment, id: saved.id };
 }
 
+/** Record that a reminder was sent to a sponsor (append-only audit log). Returns the stored timestamp. */
+export async function logReminder({ sponsor, items, channel, by }) {
+  const row = await run(supabase.from('audit_events').insert({ action: 'reminder.sent', table_name: 'sponsors', row_id: String(sponsor.id),
+    details: { channel, by, orphans: items.map(r => r.orphan.id), kinds: [...new Set(items.flatMap(r => [r.payment === 'due' || r.payment === 'overdue' ? r.payment : null, r.expiry ? 'expiry' : null]).filter(Boolean))] } }).select('at').single());
+  return row.at;
+}
+
 /** Sponsorship history row for an assignment change. Removing a sponsor is recorded as 'ended' against the previous sponsor. */
 export async function insertHistoryRecord({ orphan, previousSponsorId, sponsorId, renewed, userId }) {
   const action = renewed ? 'renewed' : !sponsorId ? 'ended' : previousSponsorId ? 'transferred' : 'assigned';

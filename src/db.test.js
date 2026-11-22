@@ -82,3 +82,18 @@ describe('format padat payment_ledger()', () => {
     expect(expandLedger(null)).toEqual([]);
   });
 });
+
+describe('rekod peringatan terakhir', () => {
+  it('ambil peringatan terbaru bagi setiap penaja', async () => {
+    const { latestReminders } = await import('./db');
+    const rows = [
+      { at: '2026-11-20T03:00:00Z', row_id: 's1', details: { channel: 'whatsapp', by: 'Aminah' } },
+      { at: '2026-10-02T03:00:00Z', row_id: 's1', details: { channel: 'email', by: 'Ali' } },
+      { at: '2026-10-05T03:00:00Z', row_id: 's2', details: null },
+    ];
+    expect(latestReminders(rows)).toEqual({
+      s1: { at: '2026-11-20T03:00:00Z', channel: 'whatsapp', by: 'Aminah' },
+      s2: { at: '2026-10-05T03:00:00Z', channel: 'whatsapp', by: '' },
+    });
+  });
+});

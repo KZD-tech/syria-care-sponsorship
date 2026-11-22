@@ -1,6 +1,7 @@
 // Pulse treatment from Arc "skeleton" (MIT, (c) 2026 Elia Kuratli) - see src/ui/LICENSES.md.
 // Each block dims a beat after the previous one so the wait reads as one calm wave, then rests (finite pulse).
 import styles from './Skeleton.module.css';
+import { readCollapsed, SIDEBAR_WIDTH } from '../sidebarState';
 
 export function SkeletonBlock({ className = '', index = 0, style }) {
   return <span aria-hidden="true" className={`${styles.block} ${className}`} style={{ '--index': index, ...style }} />;
@@ -8,12 +9,13 @@ export function SkeletonBlock({ className = '', index = 0, style }) {
 
 /** Placeholder of the signed-in workspace: sidebar, header, KPI tiles and table rows. */
 export function WorkspaceSkeleton({ label = 'Memuatkan data' }) {
+  const width = readCollapsed() ? SIDEBAR_WIDTH.collapsed : SIDEBAR_WIDTH.expanded;
   return <div role="status" aria-busy="true" aria-label={label} className="min-h-screen bg-white">
-    <aside className="fixed inset-y-0 left-0 hidden w-[232px] flex-col gap-3 border-r border-slate-200/70 bg-[#f4f8f9] p-6 md:flex">
-      <img src="/syria-care-logo.png" alt="Syria Care" className="mb-6 h-auto w-[170px] opacity-80" />
-      {Array.from({ length: 8 }, (_, i) => <SkeletonBlock key={i} index={i} className="h-9 w-full" />)}
+    <aside className="fixed bottom-3 left-3 top-3 hidden flex-col gap-3 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 md:flex" style={{ width }}>
+      {width === SIDEBAR_WIDTH.collapsed ? <SkeletonBlock className="mb-4 h-11 w-full" /> : <img src="/syria-care-logo.png" alt="Syria Care" className="mb-4 h-auto w-[160px] opacity-80" />}
+      {Array.from({ length: 8 }, (_, i) => <SkeletonBlock key={i} index={i} className="h-9 w-full shrink-0" />)}
     </aside>
-    <div className="md:pl-[232px]">
+    <div className="md:pl-[var(--sk-pad)]" style={{ '--sk-pad': `${width + 24}px` }}>
       <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5 sm:px-8"><SkeletonBlock className="h-5 w-40" /><SkeletonBlock index={1} className="h-8 w-28" /></div>
       <main className="space-y-5 p-5 sm:p-8">
         <div><SkeletonBlock className="h-3 w-28" /><SkeletonBlock index={1} className="mt-3 h-7 w-64" /></div>
