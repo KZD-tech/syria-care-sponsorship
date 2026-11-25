@@ -106,3 +106,13 @@ export function SponsorProfilePage({ sponsor, orphans, onBack, onEdit, onOrphan,
     {paymentChild && <PaymentForm orphans={children} sponsors={[sponsor]} payments={payments} initialOrphan={paymentChild} fixedSponsorId={sponsor.id} initialMonth={month} actor={actor} onClose={() => setPaymentChild(null)} onSave={async payment => { const saved = await onAddPayment(payment); if (saved) setPaymentChild(null); return saved; }} />}
   </div>;
 }
+
+/** Sponsor-only page: the sponsor's own payment ledger and transaction history (read-only). */
+export function SponsorPaymentsPage({ sponsor, orphans, payments = [], ledgerCells = [], onNotify }) {
+  if (!sponsor) return null;
+  return <div className="fade-in space-y-5">
+    <div><p className="eyebrow mb-2 text-teal-600">Kewangan</p><h1 className="text-2xl font-bold sm:text-[28px]">Sejarah Transaksi</h1><p className="mt-1.5 text-sm text-slate-500">Rekod bayaran tajaan anda, resit dan bukti bayaran.</p></div>
+    <SponsorLedgerGrid sponsor={sponsor} orphans={orphans} cells={ledgerCells} />
+    <SponsorPayments sponsor={sponsor} orphans={orphans} payments={payments} onNotify={onNotify} />
+  </div>;
+}

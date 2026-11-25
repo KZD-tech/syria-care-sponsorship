@@ -37,3 +37,4 @@ Migration history:
 used by every policy.
 
 Never commit real records. Import data directly into Supabase.
+- 0012: sponsors may read (never write) reports, report photos and history of their own children (`is_my_orphan`).

@@ -29,3 +29,11 @@ describe('router', () => {
     expect(canOpen(null, { role: 'admin' })).toBe(false);
   });
 });
+
+describe('sponsor transaction history page', () => {
+  it('maps to its own path and is open to sponsors only', () => {
+    expect(routeFrom('/sejarah-transaksi')).toEqual({ page: 'myPayments', id: null });
+    expect(canOpen('myPayments', { role: 'sponsor' })).toBe(true);
+    expect(canOpen('myPayments', { role: 'admin' })).toBe(false);
+  });
+});

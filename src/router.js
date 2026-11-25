@@ -2,10 +2,10 @@
 const PATHS = {
   dashboard: '/', orphans: '/anak-yatim', orphanProfile: '/anak-yatim', sponsors: '/penaja', sponsorProfile: '/penaja',
   analytics: '/analisis', ngos: '/ngo', payments: '/bayaran', annualReport: '/laporan-tahunan', reminders: '/peringatan',
-  consents: '/surat-persetujuan', staff: '/team', updates: '/perkembangan', myProfile: '/profil-saya',
+  consents: '/surat-persetujuan', staff: '/team', updates: '/perkembangan', myProfile: '/profil-saya', myPayments: '/sejarah-transaksi',
 };
 const DETAIL = { orphanProfile: true, sponsorProfile: true };
-const SPONSOR_PAGES = new Set(['dashboard', 'orphans', 'orphanProfile', 'updates', 'myProfile']);
+const SPONSOR_PAGES = new Set(['dashboard', 'orphans', 'orphanProfile', 'updates', 'myProfile', 'myPayments']);
 
 export function pathFor(page, id) {
   const base = PATHS[page] ?? '/';
@@ -28,7 +28,7 @@ export function routeFrom(pathname) {
 export function canOpen(page, { role, canManageStaff = false } = {}) {
   if (!page) return false;
   if (role === 'sponsor') return SPONSOR_PAGES.has(page);
-  if (page === 'myProfile') return false;
+  if (page === 'myProfile' || page === 'myPayments') return false;
   if (page === 'staff') return canManageStaff;
   return page in PATHS;
 }
