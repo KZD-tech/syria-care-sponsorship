@@ -36,7 +36,7 @@ const statusFromDb = value => {
 };
 
 export function mapSponsor(row) {
-  return { id: row.id, name: row.name, email: row.email || '', phone: row.phone || '', address: row.address || '', type: 'Individu', monthly: Number(row.monthly_amount) || 300 };
+  return { id: row.id, name: row.name, email: row.email || '', phone: row.phone || '', address: row.address || '', type: 'Individu', monthly: Number(row.monthly_amount) || 300, active: !row.status || row.status === 'active' };
 }
 
 const ym = (year, month) => `${year}-${String(month).padStart(2, '0')}`;
@@ -197,7 +197,7 @@ export function latestReminders(rows) {
 export async function loadWorkspace(session) {
   // Everything is requested at once; Row Level Security decides what each user receives (staff-only tables come back empty for sponsors).
   const [sponsorRows, orphanRows, paymentRows, staffAll, reportRows, historyRows, ngoRows, countRows, reminderRows, proofById, consentRows] = await Promise.all([
-    fetchAll('sponsors', 'id, user_id, name, phone, email, address, monthly_amount', 'id'),
+    fetchAll('sponsors', 'id, user_id, name, phone, email, address, monthly_amount, status', 'id'),
     fetchAll('orphans', ORPHAN_COLUMNS, 'id'),
     loadLedger(),
     fetchAll('staff_profiles', 'user_id, full_name, role, active', 'user_id'),

@@ -1,0 +1,62 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import SponsorManage, { usageText } from './SponsorManage.jsx';
+import { buildSponsorRows, filterSponsorRows } from './sponsorRows';
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+const sponsor = { id: 's1', name: 'Ahmad', active: true };
+const setup = (usage, props = {}) => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const onSetActive = vi.fn().mockResolvedValue();
+  const onDelete = vi.fn().mockResolvedValue();
+  render(<SponsorManage sponsor={sponsor} canDelete onSetActive={onSetActive} onDelete={onDelete} loadUsage={vi.fn().mockResolvedValue(usage)} {...props} />);
+  return { onSetActive, onDelete };
+};
+
+describe('usageText', () => {
+  it('lists only what exists', () => {
+    expect(usageText({ children: 2, payments: 0, history: 1, consents: 0 })).toBe('2 anak tajaan, 1 rekod sejarah tajaan');
+    expect(usageText({ children: 0, payments: 0, history: 0, consents: 0 })).toBe('');
+  });
+});
+
+describe('SponsorManage', () => {
+  it('lets a sponsor without records be deleted', async () => {
+    const { onDelete } = setup({ children: 0, payments: 0, history: 0, consents: 0 });
+    const del = await screen.findByRole('button', { name: /Padam penaja/ });
+    await waitFor(() => expect(del.disabled).toBe(false));
+    fireEvent.click(del);
+    await waitFor(() => expect(onDelete).toHaveBeenCalledWith(sponsor));
+  });
+
+  it('keeps delete off when records exist and offers disable instead', async () => {
+    const { onSetActive } = setup({ children: 1, payments: 12, history: 1, consents: 0 });
+    await screen.findByText(/1 anak tajaan, 12 rekod bayaran/);
+    expect(screen.getByRole('button', { name: /Padam penaja/ }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /Nyahaktifkan penaja/ }));
+    await waitFor(() => expect(onSetActive).toHaveBeenCalledWith(sponsor, false));
+  });
+
+  it('offers re-enable for a disabled sponsor, and hides delete from non super admins', async () => {
+    setup({ children: 0, payments: 1, history: 0, consents: 0 }, { sponsor: { ...sponsor, active: false }, canDelete: false });
+    expect(await screen.findByRole('button', { name: /Aktifkan semula/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Padam penaja/ })).toBeNull();
+  });
+
+  it('shows the server message when the action is refused', async () => {
+    setup({ children: 0, payments: 0, history: 0, consents: 0 }, { onDelete: vi.fn().mockRejectedValue(new Error('Hanya admin utama boleh memadam penaja.')) });
+    const del = await screen.findByRole('button', { name: /Padam penaja/ });
+    await waitFor(() => expect(del.disabled).toBe(false));
+    fireEvent.click(del);
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/admin utama/));
+  });
+});
+
+describe('sponsor list', () => {
+  it('hides disabled sponsors unless asked', () => {
+    const rows = buildSponsorRows([{ id: 'a', name: 'A', email: '', phone: '', address: '' }, { id: 'b', name: 'B', active: false, email: '', phone: '', address: '' }], []);
+    const base = { search: '', status: 'all', children: 'all', ngo: 'all', mode: 'all', contact: 'all' };
+    expect(filterSponsorRows(rows, { ...base, archived: false }).map(r => r.sponsor.id)).toEqual(['a']);
+    expect(filterSponsorRows(rows, { ...base, archived: true }).map(r => r.sponsor.id)).toEqual(['a', 'b']);
+  });
+});
