@@ -5,12 +5,18 @@ import ConsentCenter from './ConsentCenter.jsx';
 afterEach(cleanup);
 const NOW = new Date('2026-11-25T10:00:00Z').getTime();
 const sponsors = [{ id: 's1', name: 'Ahmad', phone: '012-3456789', email: 'a@example.com' }, { id: 's2', name: 'Siti', phone: '-', email: '' }];
+const req = (requestId, sponsorId, extra) => ({ requestId, sponsorId, status: 'sent', expiresAt: '2026-12-05T00:00:00Z', ...extra });
+const withConsent = (o, ...list) => ({ ...o, consents: list, consent: list.find(c => c.sponsorId === o.sponsorId) });
 const orphans = [
   { id: 'AY-1', name: 'Danish', sponsorId: 's1' },
-  { id: 'AY-2', name: 'Aisyah', sponsorId: 's1', consent: { requestId: 'r2', status: 'sent', expiresAt: '2026-12-05T00:00:00Z' } },
-  { id: 'AY-3', name: 'Yusuf', sponsorId: 's2', consent: { requestId: 'r3', status: 'signed', signedAt: '2026-11-20T04:00:00Z', signerName: 'Siti Binti Ali', expiresAt: '2026-11-30T00:00:00Z' } },
-  { id: 'AY-4', name: 'Omar', sponsorId: 's2', consent: { requestId: 'r4', status: 'sent', expiresAt: '2026-11-01T00:00:00Z' } },
+  withConsent({ id: 'AY-2', name: 'Aisyah', sponsorId: 's1' }, req('r2', 's1')),
+  withConsent({ id: 'AY-3', name: 'Yusuf', sponsorId: 's2' }, req('r3', 's2', { status: 'signed', signedAt: '2026-11-20T04:00:00Z', signerName: 'Siti Binti Ali', expiresAt: '2026-11-30T00:00:00Z' })),
+  withConsent({ id: 'AY-4', name: 'Omar', sponsorId: 's2' }, req('r4', 's2', { expiresAt: '2026-11-01T00:00:00Z' })),
   { id: 'AY-5', name: 'Tanpa Penaja' },
+  // the child changed sponsor: the old sponsor's signature must not count for the new one
+  withConsent({ id: 'AY-6', name: 'Hana', sponsorId: 's1' }, req('r6', 's2', { status: 'signed', signedAt: '2026-10-01T04:00:00Z', signerName: 'Penaja Lama', expiresAt: '2026-10-15T00:00:00Z' })),
+  // signed earlier, then a new link was requested
+  withConsent({ id: 'AY-7', name: 'Zaid', sponsorId: 's1' }, req('r7b', 's1'), req('r7a', 's1', { status: 'signed', signedAt: '2026-09-01T04:00:00Z', signerName: 'Ahmad Lama', expiresAt: '2026-09-15T00:00:00Z' })),
 ];
 const setup = (props = {}) => {
   const handlers = { onCreate: vi.fn(async () => ({ id: 'new', token: 'c'.repeat(64), expires_at: '2026-12-09T03:00:00Z' })), onRevoke: vi.fn(async () => {}), onViewPdf: vi.fn(async () => {}) };
@@ -58,7 +64,33 @@ describe('pusat surat persetujuan', () => {
     const { onRevoke, onViewPdf } = setup();
     fireEvent.click(within(row('Aisyah')).getByRole('button', { name: 'Batalkan' }));
     fireEvent.click(within(row('Yusuf')).getByRole('button', { name: /Lihat PDF/ }));
-    await vi.waitFor(() => { expect(onRevoke).toHaveBeenCalledWith(orphans[1]); expect(onViewPdf).toHaveBeenCalledWith(orphans[2]); });
+    await vi.waitFor(() => { expect(onRevoke).toHaveBeenCalledWith(orphans[1]); expect(onViewPdf).toHaveBeenCalledWith(orphans[2], orphans[2].consent); });
+  });
+
+  it('penaja baharu: tandatangan penaja lama tidak dikira untuk penaja baharu', () => {
+    setup();
+    expect(within(row('Hana')).getByText('Belum dihantar')).toBeTruthy();
+    expect(within(row('Hana')).getByRole('button', { name: 'Jana pautan' })).toBeTruthy();
+    expect(within(row('Hana')).queryByText(/Tandatangan terdahulu/)).toBeNull();
+  });
+
+  it('pautan baharu selepas tandatangan: rekod terdahulu kekal boleh dibuka', async () => {
+    const { onViewPdf } = setup();
+    expect(within(row('Zaid')).getByText('Menunggu tandatangan')).toBeTruthy();
+    expect(within(row('Zaid')).getByText(/Tandatangan terdahulu: Ahmad Lama/)).toBeTruthy();
+    fireEvent.click(within(row('Zaid')).getByRole('button', { name: 'Lihat PDF' }));
+    await vi.waitFor(() => expect(onViewPdf).toHaveBeenCalledWith(expect.objectContaining({ id: 'AY-7' }), expect.objectContaining({ requestId: 'r7a' })));
+  });
+
+  it('minta tandatangan semula perlu pengesahan, kemudian menjana pautan baharu', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const { onCreate } = setup();
+    const ask = () => fireEvent.click(within(row('Yusuf')).getByRole('button', { name: 'Minta semula' }));
+    ask();
+    expect(onCreate).not.toHaveBeenCalled();
+    ask();
+    await vi.waitFor(() => expect(onCreate).toHaveBeenCalledWith(orphans[2], sponsors[1]));
+    confirm.mockRestore();
   });
 
   it('penapis status dan carian (termasuk fokus daripada profil anak)', () => {

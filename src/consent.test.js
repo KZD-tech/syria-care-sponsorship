@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attachConsents, consentLink, consentMessage, consentSnapshot, consentStatus, mapConsent, validateSignature } from './consent';
+import { activeConsent, attachConsents, consentLink, consentMessage, consentSnapshot, consentStatus, mapConsent, signedConsent, validateSignature } from './consent';
 import { amountLabel, sponsorTerms } from './consentTerms';
 import { signTokenFrom } from './router';
 
@@ -14,6 +14,25 @@ describe('status persetujuan digital', () => {
     expect(consentStatus({ status: 'sent', expiresAt: '2026-11-25T09:59:59Z' }, NOW)).toBe('expired');
     expect(consentStatus({ status: 'signed', expiresAt: '2026-11-01T00:00:00Z' }, NOW)).toBe('signed');
     expect(consentStatus({ status: 'revoked', expiresAt: '2026-12-01T00:00:00Z' }, NOW)).toBe('revoked');
+  });
+
+  it('rekod penaja lama tidak dikira untuk penaja baharu, tetapi sejarah kekal', () => {
+    const orphans = [{ dbId: 'o1', sponsorId: 's-baru' }];
+    attachConsents(orphans, [
+      { id: 'r1', orphan_id: 'o1', sponsor_id: 's-lama', status: 'signed', expires_at: 'x', created_at: '2026-10-01T00:00:00Z', signed_at: '2026-10-02T00:00:00Z', signer_name: 'Lama' },
+    ]);
+    expect(orphans[0].consents).toHaveLength(1);
+    expect(orphans[0].consent).toBeUndefined();
+    expect(consentStatus(orphans[0].consent, NOW)).toBe('none');
+    expect(signedConsent(orphans[0])).toBeUndefined();
+    attachConsents(orphans, []);
+    const same = [{ dbId: 'o2', sponsorId: 's1' }];
+    attachConsents(same, [
+      { id: 'a', orphan_id: 'o2', sponsor_id: 's1', status: 'signed', expires_at: 'x', created_at: '2026-10-01T00:00:00Z', signed_at: '2026-10-02T00:00:00Z', signer_name: 'Ali' },
+      { id: 'b', orphan_id: 'o2', sponsor_id: 's1', status: 'sent', expires_at: 'x', created_at: '2026-11-01T00:00:00Z' },
+    ]);
+    expect(activeConsent(same[0]).requestId).toBe('b');
+    expect(signedConsent(same[0]).requestId).toBe('a');
   });
 
   it('melampirkan permintaan terkini bagi setiap anak, walaupun susunan baris bercampur', () => {

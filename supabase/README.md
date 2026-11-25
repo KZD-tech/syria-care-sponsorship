@@ -28,6 +28,8 @@ Migration history:
   14 days, signs once, and can be withdrawn. The `consent_requests` snapshot keeps exactly what was shown and signed; staff can read
   rows and withdraw a pending link, nothing else (column-level grant on `status`, policy limited to `sent` -> `revoked`).
   The advisor warns that `anon` can execute these two SECURITY DEFINER functions: that is intentional.
+- `0010_consent_follow_sponsor.sql` withdraws a child's pending signing links when the child's sponsor changes (trigger on
+  `orphans.sponsor_id`). Signed records are never touched; the app ignores a signature made by a previous sponsor.
 
 `public.staff_role()` is intentionally callable by signed-in users: it only returns the caller's own role and is
 used by every policy.

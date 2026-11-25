@@ -204,7 +204,7 @@ export async function loadWorkspace(session) {
     fetchAll('monthly_sponsorship_counts', 'year, month, total', 'year'),
     loadReminderLog(),
     loadProofs(),
-    fetchAll('consent_requests', 'id, orphan_id, status, expires_at, created_at, signed_at, signer_name', 'created_at'),
+    fetchAll('consent_requests', 'id, orphan_id, sponsor_id, status, expires_at, created_at, signed_at, signer_name', 'created_at'),
   ]);
   const user = identify(session, staffAll, sponsorRows);
   if (!user) return { user: null };
