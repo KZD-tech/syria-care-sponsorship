@@ -1,6 +1,6 @@
-// ── Eksport data: CSV (vanilla JS) + Excel (SheetJS) ────────────────────────
+// ── Eksport data: CSV (vanilla JS) + Excel (ExcelJS) ────────────────────────
 // CSV  : tiada dependency, escape petikan/koma/baris baharu.
-// Excel: perlu SheetJS  →  npm install xlsx
+// Excel: ExcelJS (dimuat hanya apabila digunakan)
 //
 // Kedua-dua fungsi exportToCSV/exportToExcel memulangkan bilangan rekod yang
 // dieksport (`Number`) supaya pemanggil boleh papar toast
@@ -55,8 +55,8 @@ export function buildCsv(data = [], headers = null) {
 /** Mesej ralat eksport yang boleh difahami pengguna. */
 export function exportErrorText(error) {
   const message = String(error?.message || error || '');
-  if (/xlsx|resolve|dynamically imported|Failed to fetch/i.test(message)) {
-    return 'Modul Excel belum dipasang. Jalankan: npm install xlsx';
+  if (/exceljs|resolve|dynamically imported|Failed to fetch/i.test(message)) {
+    return 'Modul Excel tidak dapat dimuatkan. Semak sambungan internet dan cuba lagi.';
   }
   return message || 'Eksport gagal. Sila cuba lagi.';
 }
@@ -85,16 +85,15 @@ export function exportToCSV(data = [], filename = exportFilename('data', 'csv'),
   return rows.length;
 }
 
-let sheetJs = null;
+let excelJs = null;
 
-/** Muatkan SheetJS sekali sahaja (lazy — tidak membebankan bundle awal). */
-async function loadSheetJs() {
-  if (sheetJs) return sheetJs;
-  if (globalThis.XLSX?.utils) return (sheetJs = globalThis.XLSX);
-  const module = await import('xlsx');
-  sheetJs = module?.utils ? module : module?.default;
-  if (!sheetJs?.utils) throw new Error('Modul xlsx tidak lengkap.');
-  return sheetJs;
+/** Muatkan ExcelJS sekali sahaja (lazy: tidak membebankan bundle awal). */
+async function loadExcelJs() {
+  if (excelJs) return excelJs;
+  const module = await import('exceljs');
+  excelJs = module?.Workbook ? module : module?.default;
+  if (!excelJs?.Workbook) throw new Error('Modul exceljs tidak lengkap.');
+  return excelJs;
 }
 
 /** Nama sheet Excel: buang aksara terlarang dan hadkan 31 aksara. */
@@ -103,30 +102,29 @@ function safeSheetName(name) {
 }
 
 /**
- * Eksport Excel (.xlsx) — memerlukan SheetJS: `npm install xlsx`.
+ * Eksport Excel (.xlsx). Teks ditulis sebagai teks biasa, jadi nilai seperti "=1+1" tidak menjadi formula.
  * @returns {Promise<number>} bilangan rekod yang dieksport
  */
 export async function exportToExcel(data = [], filename = exportFilename('data', 'xlsx'), sheetName = 'Data', headers = null) {
   const rows = Array.isArray(data) ? data : [];
-  const XLSX = await loadSheetJs();
+  const { Workbook } = await loadExcelJs();
   const columns = normaliseColumns(headers) || Object.keys(rows[0] || {}).map(key => ({ key, label: key }));
   const header = columns.map(column => column.label);
   const body = rows.map(row => columns.map(column => cellValue(row, column)));
-  const sheet = XLSX.utils.aoa_to_sheet([header, ...body]);
+
+  const book = new Workbook();
+  const sheet = book.addWorksheet(safeSheetName(sheetName));
+  sheet.addRow(header).font = { bold: true };
+  body.forEach(values => sheet.addRow(values));
 
   // Lebar kolum ikut kandungan (maks 48 aksara).
-  sheet['!cols'] = columns.map((column, index) => ({
-    wch: Math.min(48, Math.max(column.label.length, ...body.map(row => String(row[index] ?? '').length)) + 2)
-  }));
-  if (body.length) {
-    sheet['!autofilter'] = {
-      ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: body.length, c: Math.max(0, columns.length - 1) } })
-    };
-  }
+  columns.forEach((column, index) => {
+    sheet.getColumn(index + 1).width = Math.min(48, Math.max(column.label.length, ...body.map(row => String(row[index] ?? '').length)) + 2);
+  });
+  if (body.length) sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: body.length + 1, column: Math.max(1, columns.length) } };
 
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, safeSheetName(sheetName));
-  XLSX.writeFile(book, filename, { compression: true });
+  const buffer = await book.xlsx.writeBuffer();
+  downloadBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), filename);
   return rows.length;
 }
 

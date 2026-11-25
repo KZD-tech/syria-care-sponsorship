@@ -7,7 +7,7 @@ import { ChevronDown, Download, FileSpreadsheet, FileText } from 'lucide-react';
  * Props:
  *  - onCsv()   : jalankan eksport CSV (boleh pulangkan Promise)
  *  - onExcel() : jalankan eksport Excel (boleh pulangkan Promise)
- *  - onError(msg) : dipanggil jika eksport gagal (cth. pakej xlsx belum dipasang)
+ *  - onError(msg) : dipanggil jika eksport gagal (cth. modul Excel gagal dimuatkan)
  *  - label, disabled, className
  */
 export default function ExportMenu({ onCsv, onExcel, onError, label = 'Eksport', disabled = false, className = '' }) {
