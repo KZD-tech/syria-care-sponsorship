@@ -287,3 +287,25 @@ export async function deleteNgoRecord(ngo) {
   await run(supabase.from('ngos').delete().eq('id', ngo.id));
   audit('ngo.delete', 'ngos', ngo.id, { code: ngo.code });
 }
+
+/** These functions raise readable (Malay) messages themselves, so the generic error mapping is skipped. */
+async function rpcMessage(name, args) {
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) throw new Error(error.message || 'Ralat tidak diketahui.');
+  return data;
+}
+
+/** What still refers to a sponsor: { children, payments, history, consents }. Staff only. */
+export async function fetchSponsorUsage(id) {
+  return rpcMessage('sponsor_usage', { p_id: id });
+}
+
+/** Delete a sponsor that nothing refers to (super admin; the database refuses anything else). */
+export async function deleteSponsorRecord(id) {
+  await rpcMessage('delete_sponsor', { p_id: id });
+}
+
+/** Disable or re-enable a sponsor. Disabling also blocks their portal login. */
+export async function setSponsorActiveRecord(id, active) {
+  await rpcMessage('set_sponsor_active', { p_id: id, p_active: Boolean(active) });
+}

@@ -40,3 +40,4 @@ Never commit real records. Import data directly into Supabase.
 - 0012: sponsors may read (never write) reports, report photos and history of their own children (`is_my_orphan`).
 - 0013/0014: sponsor portal access. `sponsors.portal_invited_at`; a trigger lets a signed-in sponsor change only their contact details (never `user_id`, amount or status); `sponsor_portal_status()` (staff only).
 - Edge Function `invite-sponsor` (`supabase/functions/invite-sponsor`, deploy with `supabase functions deploy invite-sponsor`): staff-only invite / resend / revoke. In Supabase Auth settings add `https://syria-care-sponsorship.vercel.app/**` to the Redirect URLs, and set a custom SMTP sender for production.
+- 0015: sponsors with no records can be deleted (super admin, `delete_sponsor`); others are disabled (`set_sponsor_active`: blocks portal login and new assignments). `sponsor_usage` shows what refers to a sponsor.
