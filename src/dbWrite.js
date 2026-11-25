@@ -184,10 +184,12 @@ export async function fetchConsentRequest(requestId) {
 }
 
 /** Sponsorship history row for an assignment change. Removing a sponsor is recorded as 'ended' against the previous sponsor. */
-export async function insertHistoryRecord({ orphan, previousSponsorId, sponsorId, renewed, userId }) {
+/** `end` ({ reason, date, note, originalEnd }) is recorded on an 'ended' row: why and when the sponsor stopped. */
+export async function insertHistoryRecord({ orphan, previousSponsorId, sponsorId, renewed, userId, end = null }) {
   const action = renewed ? 'renewed' : !sponsorId ? 'ended' : previousSponsorId ? 'transferred' : 'assigned';
   const row = { orphan_id: orphan.dbId, sponsor_id: sponsorId || previousSponsorId, previous_sponsor_id: sponsorId ? previousSponsorId || null : null, action, created_by: userId || null,
     notes: orphan.endDate ? `Tempoh ${orphan.startDate || '?'} hingga ${orphan.endDate}` : null };
+  if (action === 'ended' && end) Object.assign(row, { end_reason: end.reason || null, effective_date: dateOrNull(end.date), original_end: dateOrNull(end.originalEnd), notes: text(end.note) });
   if (!row.sponsor_id) return null;
   const saved = await run(supabase.from('sponsorship_history').insert(row).select('*').single());
   audit(`sponsorship.${action}`, 'sponsorship_history', saved.id, { orphan: orphan.id });

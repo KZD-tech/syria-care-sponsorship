@@ -30,6 +30,8 @@ Migration history:
   The advisor warns that `anon` can execute these two SECURITY DEFINER functions: that is intentional.
 - `0010_consent_follow_sponsor.sql` withdraws a child's pending signing links when the child's sponsor changes (trigger on
   `orphans.sponsor_id`). Signed records are never touched; the app ignores a signature made by a previous sponsor.
+- `0011_sponsorship_end_details.sql` adds `end_reason` (fixed list), `effective_date` and `original_end` to `sponsorship_history`, used by
+  the 'ended' row written by Henti Tajaan. A check keeps them empty on other actions (not validated against older rows).
 
 `public.staff_role()` is intentionally callable by signed-in users: it only returns the caller's own role and is
 used by every policy.

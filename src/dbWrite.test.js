@@ -33,7 +33,7 @@ describe('pemetaan tulisan ke Supabase', () => {
     expect(ledgerLabel('2026-03')).toBe('Mac-26');
     expect(ledgerLabel('2030-01')).toBe('');
     const entry = mapHistory({ id: 'h1', sponsor_id: 's1', action: 'ended', created_at: '2026-11-17T10:00:00Z' }, { id: 'T1', name: 'A' }, new Map([['s1', { name: 'Ali' }]]));
-    expect(entry).toMatchObject({ action: 'removed', sponsorId: null, sponsorName: 'Belum ditaja', date: '2026-11-17' });
+    expect(entry).toMatchObject({ action: 'removed', sponsorId: 's1', sponsorName: 'Ali', date: '2026-11-17', reason: '', effectiveDate: '' });
   });
 });
 
