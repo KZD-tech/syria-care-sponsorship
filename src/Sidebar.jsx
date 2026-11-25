@@ -10,6 +10,7 @@ function sidebarGroups({ role, canManage }) {
     return [{ label: 'Menu utama', items: [
       { id: 'dashboard', label: 'Papan Pemuka', icon: LayoutDashboard },
       { id: 'orphans', label: 'Anak Tajaan Saya', icon: Users },
+      { id: 'myPayments', label: 'Sejarah Transaksi', icon: WalletCards },
       { id: 'myProfile', label: 'Profil Saya', icon: UserRound },
       { id: 'updates', label: 'Laporan Perkembangan', icon: GraduationCap },
     ] }];
