@@ -22,6 +22,12 @@ Migration history:
   One file may serve several payments (bulk recording). Files are stored at `proofs/<uuid>.jpg|pdf`; a database check rejects
   any other path. Staff upload and read every proof; a sponsor reads only the proofs of their own payments (policy looks the
   path up in `payments`). Proofs are never overwritten; admins can delete, staff only their own unused uploads.
+- `0009_consent_requests.sql` adds digital sponsor consent. Staff create a link with `consent_create` (SECURITY DEFINER, staff only);
+  the token is 244 random bits and only its SHA-256 is stored. The sponsor's page (`/tandatangan/<token>`, no login) uses only
+  `consent_view` and `consent_sign` (SECURITY DEFINER, callable by `anon`); anonymous users have no table access. A link is valid for
+  14 days, signs once, and can be withdrawn. The `consent_requests` snapshot keeps exactly what was shown and signed; staff can read
+  rows and withdraw a pending link, nothing else (column-level grant on `status`, policy limited to `sent` -> `revoked`).
+  The advisor warns that `anon` can execute these two SECURITY DEFINER functions: that is intentional.
 
 `public.staff_role()` is intentionally callable by signed-in users: it only returns the caller's own role and is
 used by every policy.

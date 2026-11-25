@@ -2,6 +2,7 @@
 // Row Level Security decides what each signed-in user can read.
 import { supabase } from './supabase';
 import { TODAY, addMonths } from './domain';
+import { attachConsents } from './consent';
 
 export const LEDGER_MONTHS = [
   'JAN (2025)', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JULAI', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
@@ -192,7 +193,7 @@ export function latestReminders(rows) {
 
 export async function loadWorkspace(session) {
   // Everything is requested at once; Row Level Security decides what each user receives (staff-only tables come back empty for sponsors).
-  const [sponsorRows, orphanRows, paymentRows, staffAll, reportRows, historyRows, ngoRows, countRows, reminderRows, proofById] = await Promise.all([
+  const [sponsorRows, orphanRows, paymentRows, staffAll, reportRows, historyRows, ngoRows, countRows, reminderRows, proofById, consentRows] = await Promise.all([
     fetchAll('sponsors', 'id, user_id, name, phone, email, address, monthly_amount', 'id'),
     fetchAll('orphans', ORPHAN_COLUMNS, 'id'),
     loadLedger(),
@@ -203,6 +204,7 @@ export async function loadWorkspace(session) {
     fetchAll('monthly_sponsorship_counts', 'year, month, total', 'year'),
     loadReminderLog(),
     loadProofs(),
+    fetchAll('consent_requests', 'id, orphan_id, status, expires_at, created_at, signed_at, signer_name', 'created_at'),
   ]);
   const user = identify(session, staffAll, sponsorRows);
   if (!user) return { user: null };
@@ -220,6 +222,7 @@ export async function loadWorkspace(session) {
   const ledgerByOrphan = new Map();
   interpreted.forEach(p => { (ledgerByOrphan.get(p.orphan_id) || ledgerByOrphan.set(p.orphan_id, []).get(p.orphan_id)).push(p); });
   const orphans = orphanRows.map(row => mapOrphan(row, sponsorsById, ledgerByOrphan.get(row.id), ngosById)).sort((a, b) => a.id.localeCompare(b.id, 'ms', { numeric: true }));
+  attachConsents(orphans, consentRows);
   const byDbId = new Map(orphans.map(o => [o.dbId, o]));
   // Latest development report per child, and the child's sponsorship history (oldest first).
   [...reportRows].sort((a, b) => String(a.report_date || a.created_at).localeCompare(String(b.report_date || b.created_at)))

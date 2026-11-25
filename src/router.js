@@ -32,3 +32,10 @@ export function canOpen(page, { role, canManageStaff = false } = {}) {
   if (page === 'staff') return canManageStaff;
   return page in PATHS;
 }
+
+/** The sponsor signing page lives outside the staff app: '/tandatangan/<64-char token>' -> token ('' when the token is malformed), or null for any other path. */
+export function signTokenFrom(pathname) {
+  const m = String(pathname || '').match(/^\/tandatangan\/([^/]*)\/?$/);
+  if (!m) return null;
+  return /^[0-9a-f]{64}$/.test(m[1]) ? m[1] : '';
+}
