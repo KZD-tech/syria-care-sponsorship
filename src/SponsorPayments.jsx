@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { FileDown, Receipt } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { FileDown, Paperclip, Receipt } from 'lucide-react';
 import ExportMenu from './ExportMenu.jsx';
 import Pagination from './ui/Pagination.jsx';
 import SegmentedControl from './ui/SegmentedControl.jsx';
@@ -10,6 +10,8 @@ import { monthLabel, receiptSource, sponsorPaymentHistory } from './payments';
 import { paginate } from './masterlistStats';
 import { downloadReceipt, receiptBlobUrl } from './lazyPdf.js';
 import { openPdfInNewTab } from './openPdf.js';
+import ProofLink from './ProofLink.jsx';
+import { validateProofFile } from './dbWrite';
 import { exportToCSV, exportToExcel, exportFilename, exportErrorText } from './export.js';
 
 const rm = n => `RM ${Number(n).toLocaleString('ms-MY')}`;
@@ -23,10 +25,30 @@ const COLUMNS = [
   { key: 'paidAt', label: 'Tarikh diterima', value: p => (p.dateKnown === false ? 'Diimport (tiada tarikh)' : p.paidAt) },
   { key: 'method', label: 'Kaedah' },
   { key: 'reference', label: 'No. rujukan' },
+  { key: 'proof', label: 'Bukti', value: p => (p.proofPath ? 'Ada' : '') },
 ];
 
+const REAL_PAYMENT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Staff-only: attach a proof to a payment that has none yet. Only real payment rows (not imported ledger months) can carry one. */
+function AttachProof({ payment, onAttach, onNotify }) {
+  const input = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const choose = async e => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const err = validateProofFile(file);
+    if (err) { onNotify?.(err); return; }
+    setBusy(true);
+    await onAttach(payment.id, file);
+    setBusy(false);
+  };
+  return <><button type="button" onClick={() => input.current?.click()} disabled={busy} aria-label={`Tambah bukti ${monthLabel(payment.month)} ${payment.orphanName}`} title="Lampirkan bukti pembayaran" className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"><Paperclip size={13} className={busy ? 'animate-pulse' : ''} />{busy ? 'Memuat naik' : 'Tambah'}</button><input ref={input} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden onChange={choose} aria-label="Fail bukti pembayaran" /></>;
+}
+
 /** Full payment history of one sponsor, with totals, filters, receipts and export. */
-export default function SponsorPayments({ sponsor, orphans, payments, onNotify }) {
+export default function SponsorPayments({ sponsor, orphans, payments, onNotify, onAttachProof }) {
   const [year, setYear] = useState('all');
   const [orphanId, setOrphanId] = useState('all');
   const [range, setRange] = useState(ALL_DATES);
@@ -70,8 +92,8 @@ export default function SponsorPayments({ sponsor, orphans, payments, onNotify }
       <DateRangeFilter label="Tarikh bayaran" value={range} onChange={setRange} />
       {filtered && <p className="ml-auto text-xs text-slate-500">Jumlah ditapis: <span className="font-bold text-slate-800">{rm(h.total)}</span> ({h.rows.length} bayaran)</p>}
     </div>}
-    {h.rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left">
-      <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400"><tr><th className={th}>Bulan</th><th className={th}>Anak yatim</th><th className={`${th} text-right`}>Diterima</th><th className={th}>Tarikh diterima</th><th className={th}>Kaedah</th><th className={th}>Rujukan</th><th className={`${th} text-right`}>Resit</th></tr></thead>
+    {h.rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left">
+      <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400"><tr><th className={th}>Bulan</th><th className={th}>Anak yatim</th><th className={`${th} text-right`}>Diterima</th><th className={th}>Tarikh diterima</th><th className={th}>Kaedah</th><th className={th}>Rujukan</th><th className={th}>Bukti</th><th className={`${th} text-right`}>Resit</th></tr></thead>
       <tbody className="divide-y divide-slate-100">{view.rows.map(p => <tr key={p.id} className="hover:bg-slate-50/70">
         <td className="px-4 py-3 text-xs font-semibold text-slate-700">{monthLabel(p.month)}</td>
         <td className="px-4 py-3 text-xs text-slate-600">{p.orphanName}<p className="text-[10px] text-slate-400">{p.orphanId}</p></td>
@@ -79,6 +101,7 @@ export default function SponsorPayments({ sponsor, orphans, payments, onNotify }
         <td className="px-4 py-3 text-xs text-slate-500">{p.dateKnown === false ? <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500" title="Dari masterlist: tarikh terima sebenar tidak direkod">Diimport</span> : formatDate(p.paidAt)}</td>
         <td className="px-4 py-3 text-xs text-slate-500">{p.method || '—'}</td>
         <td className="px-4 py-3 text-xs text-slate-500">{p.reference || '—'}</td>
+        <td className="px-4 py-3">{p.proofPath ? <ProofLink path={p.proofPath} onError={onNotify} /> : onAttachProof && REAL_PAYMENT.test(String(p.id)) && !p.prepaid ? <AttachProof payment={p} onAttach={onAttachProof} onNotify={onNotify} /> : <span className="text-xs text-slate-300">—</span>}</td>
         <td className="px-4 py-3 text-right">{<button onClick={() => receipt(p)} disabled={busy === p.id} aria-label={`Resit ${monthLabel(p.month)} ${p.orphanName}`} title={p.prepaid ? 'Buka resit bayaran asal yang melindungi bulan ini' : 'Buka resit'} className="rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-700 disabled:opacity-40"><FileDown size={15} /></button>}{p.prepaid && <span className="sr-only"> (resit bayaran asal)</span>}</td>
       </tr>)}</tbody></table></div>
       : <EmptyState icon={<Receipt size={22} strokeWidth={1.6} />} title="Tiada bayaran direkod" description={h.count ? 'Tiada bayaran untuk penapis ini.' : 'Bayaran yang direkod untuk penaja ini akan dipaparkan di sini.'} />}

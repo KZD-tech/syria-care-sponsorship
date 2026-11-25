@@ -90,7 +90,7 @@ export async function insertPaymentRecord(payment, orphan) {
   const [year, month] = String(payment.month).split('-').map(Number);
   if (!orphan?.dbId || !payment.sponsorId || !year || !month) throw new Error('Maklumat bayaran tidak lengkap.');
   const fields = { amount: Number(payment.amount), payment_date: dateOrNull(payment.paidAt), payment_method: text(payment.method), reference_number: text(payment.reference),
-    status: 'paid', legacy_reference: newKey('APP'), notes: payment.actor ? `Direkod oleh ${payment.actor}` : null };
+    status: 'paid', legacy_reference: newKey('APP'), notes: payment.actor ? `Direkod oleh ${payment.actor}` : null, proof_path: payment.proofPath || null };
   const { data, error } = await supabase.from('payments').insert({ orphan_id: orphan.dbId, sponsor_id: payment.sponsorId, year, month, ...fields }).select('id').single();
   let saved = data;
   if (error) {
@@ -101,7 +101,7 @@ export async function insertPaymentRecord(payment, orphan) {
     if (!rows?.length) throw new Error(`Bayaran ${payment.month} untuk ${orphan.name} sudah direkod.`);
     saved = rows[0];
   }
-  audit('payment.create', 'payments', saved.id, { orphan: orphan.id, month: payment.month, amount: Number(payment.amount) });
+  audit('payment.create', 'payments', saved.id, { orphan: orphan.id, month: payment.month, amount: Number(payment.amount), proof: !!payment.proofPath });
   return { ...payment, id: saved.id };
 }
 
@@ -110,6 +110,56 @@ export async function logReminder({ sponsor, items, channel, by }) {
   const row = await run(supabase.from('audit_events').insert({ action: 'reminder.sent', table_name: 'sponsors', row_id: String(sponsor.id),
     details: { channel, by, orphans: items.map(r => r.orphan.id), kinds: [...new Set(items.flatMap(r => [r.payment === 'due' || r.payment === 'overdue' ? r.payment : null, r.expiry ? 'expiry' : null]).filter(Boolean))] } }).select('at').single());
   return row.at;
+}
+
+export const PROOF_BUCKET = 'payment-proofs';
+export const PROOF_MAX_BYTES = 5 * 1024 * 1024;
+const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const PROOF_PICK_MAX_BYTES = 15 * 1024 * 1024; // photos are resized before upload; PDFs are sent as they are
+
+/** Check a proof-of-payment file before upload. Returns an error message or ''. */
+export function validateProofFile(file) {
+  if (!file) return '';
+  if (!PROOF_TYPES.includes(file.type)) return `${file.name}: hanya JPG, PNG, WebP atau PDF dibenarkan.`;
+  if (file.type === 'application/pdf' && file.size > PROOF_MAX_BYTES) return `${file.name}: PDF melebihi 5 MB.`;
+  if (file.size > PROOF_PICK_MAX_BYTES) return `${file.name}: saiz melebihi 15 MB.`;
+  return '';
+}
+
+/** Upload one proof to private storage under a random name and return its path. Photos are resized and re-encoded (EXIF removed). */
+export async function uploadProof(file) {
+  const err = validateProofFile(file);
+  if (err) throw new Error(err);
+  const pdf = file.type === 'application/pdf';
+  const body = pdf ? file : await compressPhoto(file, 2000, 0.85);
+  if (body.size > PROOF_MAX_BYTES) throw new Error('Fail melebihi 5 MB walaupun selepas dikecilkan.');
+  const id = globalThis.crypto?.randomUUID?.();
+  if (!id) throw new Error('Pelayar ini tidak menyokong muat naik fail dengan selamat.');
+  const path = `proofs/${id}.${pdf ? 'pdf' : 'jpg'}`;
+  const { error } = await supabase.storage.from(PROOF_BUCKET).upload(path, body, { contentType: pdf ? 'application/pdf' : 'image/jpeg', upsert: false });
+  if (error) throw new Error(`Bukti gagal dimuat naik: ${error.message}`);
+  return path;
+}
+
+/** Remove an uploaded proof that no payment ended up using (best effort). */
+export async function removeProof(path) {
+  if (path) await supabase.storage.from(PROOF_BUCKET).remove([path]).catch(() => {});
+}
+
+/** Point existing payments at a proof (the same file may serve several payments). Only real payment rows can carry one. */
+export async function attachProofToPayments(paymentIds, path) {
+  if (!paymentIds.length || !path) throw new Error('Tiada bayaran untuk dilampirkan.');
+  const rows = await run(supabase.from('payments').update({ proof_path: path }).in('id', paymentIds).select('id'));
+  if (rows.length !== paymentIds.length) throw new Error('Sebahagian bayaran tidak dijumpai. Muat semula halaman dan cuba lagi.');
+  audit('payment.proof', 'payments', paymentIds[0], { count: paymentIds.length });
+  return rows;
+}
+
+/** Short-lived link to a private proof. */
+export async function signedProofUrl(path, seconds = 300) {
+  const { data, error } = await supabase.storage.from(PROOF_BUCKET).createSignedUrl(path, seconds);
+  if (error || !data?.signedUrl) throw friendlyError(error || new Error('Bukti tidak dapat dibuka.'));
+  return data.signedUrl;
 }
 
 /** Sponsorship history row for an assignment change. Removing a sponsor is recorded as 'ended' against the previous sponsor. */

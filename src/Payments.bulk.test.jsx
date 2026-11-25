@@ -1,8 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Payments from './Payments.jsx';
+import { removeProof, uploadProof } from './dbWrite';
 
-afterEach(cleanup);
+vi.mock('./dbWrite', () => ({
+  uploadProof: vi.fn(async () => 'proofs/11111111-2222-4333-8444-555555555555.jpg'),
+  removeProof: vi.fn(async () => {}),
+  validateProofFile: () => '',
+  signedProofUrl: vi.fn(async () => 'https://example.test/signed'),
+}));
+
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const sponsors = [{ id: 1, name: 'Ahmad', monthly: 300 }, { id: 2, name: 'Baitulmal', monthly: 250 }];
 const orphans = [
@@ -66,6 +74,43 @@ describe('rekod bayaran pukal', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('2 daripada 3 bayaran disimpan');
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('satu bukti dikongsi oleh semua bayaran dalam kumpulan', async () => {
+    const { onAdd } = setup();
+    fireEvent.click(screen.getByLabelText('Pilih Semua'));
+    fireEvent.click(screen.getByRole('button', { name: /Rekod Bayaran Pukal/i }));
+    const dialog = screen.getByRole('dialog');
+    const file = new File(['x'], 'slip.pdf', { type: 'application/pdf' });
+    fireEvent.change(within(dialog).getByLabelText('Fail bukti pembayaran'), { target: { files: [file] } });
+    expect(within(dialog).getByText('slip.pdf')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Rekod 3 Bayaran/i }));
+    await screen.findByRole('status');
+    expect(uploadProof).toHaveBeenCalledTimes(1);
+    expect(onAdd).toHaveBeenCalledTimes(3);
+    expect(new Set(onAdd.mock.calls.map(([p]) => p.proofPath))).toEqual(new Set(['proofs/11111111-2222-4333-8444-555555555555.jpg']));
+    expect(removeProof).not.toHaveBeenCalled();
+  });
+
+  it('tanpa bukti: bayaran tetap direkod dan tiada muat naik', async () => {
+    const { onAdd } = setup();
+    fireEvent.click(screen.getByLabelText('Pilih Semua'));
+    fireEvent.click(screen.getByRole('button', { name: /Rekod Bayaran Pukal/i }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Rekod 3 Bayaran/i }));
+    await screen.findByRole('status');
+    expect(uploadProof).not.toHaveBeenCalled();
+    expect(onAdd.mock.calls.every(([p]) => !p.proofPath)).toBe(true);
+  });
+
+  it('fail bukti dibuang semula jika tiada bayaran berjaya disimpan', async () => {
+    setup([], async () => null);
+    fireEvent.click(screen.getByLabelText('Pilih Semua'));
+    fireEvent.click(screen.getByRole('button', { name: /Rekod Bayaran Pukal/i }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Fail bukti pembayaran'), { target: { files: [new File(['x'], 'slip.jpg', { type: 'image/jpeg' })] } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Rekod 3 Bayaran/i }));
+    await screen.findByRole('alert');
+    expect(removeProof).toHaveBeenCalledWith('proofs/11111111-2222-4333-8444-555555555555.jpg');
   });
 
   it('bar pilihan hilang bila kotak dikosongkan', () => {

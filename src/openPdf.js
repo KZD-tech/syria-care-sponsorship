@@ -49,3 +49,24 @@ function renderViewer(tab, url, title, filename) {
   hint.style.cssText = 'margin:0;padding:6px 16px;background:#e2e8f0;color:#334155;font-size:12px';
   doc.body.append(bar, hint, frame);
 }
+
+/**
+ * Open a file that needs an async lookup (a short-lived storage link) in a new tab. The tab is opened inside the click so
+ * pop-up blockers allow it, then pointed at the link. The tab navigates to the file itself, so images and PDFs both display.
+ */
+export async function openLinkInNewTab({ makeUrl, title = 'Membuka fail...' }) {
+  const tab = window.open('', '_blank');
+  if (tab) {
+    tab.document.title = title;
+    tab.document.body.textContent = 'Membuka fail, sila tunggu...';
+    tab.document.body.style.cssText = 'font-family:system-ui,sans-serif;padding:32px;color:#334155';
+  }
+  try {
+    const url = await makeUrl();
+    if (tab && !tab.closed) tab.location.href = url;
+    else window.location.assign(url);
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}

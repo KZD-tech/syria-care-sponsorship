@@ -14,14 +14,14 @@ export function getMonthlyAmount(orphan, sponsor) {
   return Number(orphan.monthlyAmount || sponsor?.monthly || 0);
 }
 
-export function createPayment({ orphan, sponsor, month, amount, paidAt, reference = '', method = 'Pindahan Bank', actor = 'Admin Syria Care' }) {
+export function createPayment({ orphan, sponsor, month, amount, paidAt, reference = '', method = 'Pindahan Bank', actor = 'Admin Syria Care', proofPath = '' }) {
   const key = monthKey(month);
   const value = Number(amount);
   if (!orphan?.id || !sponsor?.id) throw new Error('Anak dan penaja diperlukan.');
   if (!key) throw new Error('Bulan bayaran tidak sah.');
   if (!Number.isFinite(value) || value <= 0) throw new Error('Jumlah bayaran mesti lebih daripada RM0.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(paidAt || '')) throw new Error('Tarikh bayaran diperlukan.');
-  return { id: `PAY-${Date.now()}`, orphanId: orphan.id, orphanName: orphan.name, sponsorId: sponsor.id, sponsorName: sponsor.name, month: key, amount: value, paidAt, reference: reference.trim(), method, actor, createdAt: new Date().toISOString() };
+  return { id: `PAY-${Date.now()}`, orphanId: orphan.id, orphanName: orphan.name, sponsorId: sponsor.id, sponsorName: sponsor.name, month: key, amount: value, paidAt, reference: reference.trim(), method, actor, proofPath, createdAt: new Date().toISOString() };
 }
 
 export function getMonthPayment(payments, orphanId, month) {

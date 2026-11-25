@@ -178,6 +178,12 @@ async function loadReminderLog() {
   return error ? [] : data || [];
 }
 
+/** payment id -> proof path, for the payments the signed-in user may see (a sponsor only gets their own). */
+async function loadProofs() {
+  const { data, error } = await supabase.from('payments').select('id, proof_path').not('proof_path', 'is', null).limit(5000);
+  return error ? new Map() : new Map((data || []).map(r => [r.id, r.proof_path]));
+}
+
 export function latestReminders(rows) {
   const out = {};
   rows.forEach(r => { if (r.row_id && !out[r.row_id]) out[r.row_id] = { at: r.at, channel: r.details?.channel || 'whatsapp', by: r.details?.by || '' }; });
@@ -186,7 +192,7 @@ export function latestReminders(rows) {
 
 export async function loadWorkspace(session) {
   // Everything is requested at once; Row Level Security decides what each user receives (staff-only tables come back empty for sponsors).
-  const [sponsorRows, orphanRows, paymentRows, staffAll, reportRows, historyRows, ngoRows, countRows, reminderRows] = await Promise.all([
+  const [sponsorRows, orphanRows, paymentRows, staffAll, reportRows, historyRows, ngoRows, countRows, reminderRows, proofById] = await Promise.all([
     fetchAll('sponsors', 'id, user_id, name, phone, email, address, monthly_amount', 'id'),
     fetchAll('orphans', ORPHAN_COLUMNS, 'id'),
     loadLedger(),
@@ -196,6 +202,7 @@ export async function loadWorkspace(session) {
     fetchAll('ngos', '*', 'code'),
     fetchAll('monthly_sponsorship_counts', 'year, month, total', 'year'),
     loadReminderLog(),
+    loadProofs(),
   ]);
   const user = identify(session, staffAll, sponsorRows);
   if (!user) return { user: null };
@@ -229,7 +236,7 @@ export async function loadWorkspace(session) {
     const month = ym(p.year, p.month);
     return { id: p.id, orphanId: o.id, orphanName: o.name, sponsorId: p.sponsor_id ?? o.sponsorId ?? null, sponsorName: sponsorsById.get(p.sponsor_id)?.name || o.sponsorName,
       month, amount: p.received, balance: p.balance, prepaid: p.received === 0 && p.balance > 0, paidAt: p.payment_date || `${month}-01`, dateKnown: !!p.payment_date,
-      reference: p.reference_number || '', method: p.payment_method || 'Pindahan Bank', actor: 'Import', createdAt: `${month}-01` };
+      reference: p.reference_number || '', method: p.payment_method || 'Pindahan Bank', actor: 'Import', createdAt: `${month}-01`, proofPath: proofById.get(p.id) || '' };
   };
   // payments: months covered (balance > 0). ledgerCells: every cell incl. unpaid zeros, for the masterlist-style grid.
   const known = interpreted.filter(p => byDbId.has(p.orphan_id));
