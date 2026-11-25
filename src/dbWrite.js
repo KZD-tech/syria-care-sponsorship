@@ -1,6 +1,7 @@
 // Writes from the app to Supabase. Every write is checked by Row Level Security on the server;
 // these helpers only map UI objects to table rows and turn database errors into clear messages.
 import { supabase } from './supabase';
+import { LINK_DAYS, consentSnapshot } from './consent';
 
 const text = value => { const t = String(value ?? '').trim(); return t || null; };
 const dateOrNull = value => (/^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : null);
@@ -160,6 +161,26 @@ export async function signedProofUrl(path, seconds = 300) {
   const { data, error } = await supabase.storage.from(PROOF_BUCKET).createSignedUrl(path, seconds);
   if (error || !data?.signedUrl) throw friendlyError(error || new Error('Bukti tidak dapat dibuka.'));
   return data.signedUrl;
+}
+
+/** Create a signing link for a child's profile. The plain token is returned once; the database keeps only its hash. */
+export async function createConsentLink({ orphan, sponsor, days = LINK_DAYS }) {
+  if (!orphan?.dbId || !sponsor?.id) throw new Error('Anak dan penaja diperlukan.');
+  const { data, error } = await supabase.rpc('consent_create', { p_orphan: orphan.dbId, p_sponsor: sponsor.id, p_snapshot: consentSnapshot(orphan, sponsor), p_days: days });
+  if (error) throw friendlyError(error);
+  return data; // { id, token, expires_at }
+}
+
+/** Withdraw a link that has not been signed yet. */
+export async function revokeConsentLink(requestId) {
+  const rows = await run(supabase.from('consent_requests').update({ status: 'revoked' }).eq('id', requestId).eq('status', 'sent').select('id'));
+  if (!rows.length) throw new Error('Pautan ini sudah tidak aktif.');
+  audit('consent.revoke', 'consent_requests', requestId);
+}
+
+/** Full record (snapshot and signature) for building the signed PDF. Loaded on demand, not with the list. */
+export async function fetchConsentRequest(requestId) {
+  return run(supabase.from('consent_requests').select('id, status, snapshot, signature, signer_name, signed_at').eq('id', requestId).single());
 }
 
 /** Sponsorship history row for an assignment change. Removing a sponsor is recorded as 'ended' against the previous sponsor. */

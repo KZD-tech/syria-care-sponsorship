@@ -49,7 +49,7 @@ export default function Reminders({ orphans, sponsors, reminderLog = {}, onPay, 
         <div><h2 className="text-base font-bold">Penaja untuk diingatkan</h2><p className="mt-1 text-xs text-slate-400">{groups.length} penaja · {counts.due + counts.overdue + counts.expiry} perkara</p></div>
         <div className="flex flex-wrap items-center gap-3">
           <SegmentedControl label="Tapis peringatan" value={filter} onValueChange={setFilter} options={[{ value: 'all', label: 'Semua' }, { value: 'pending', label: 'Belum diingatkan' }, { value: 'sent', label: 'Sudah diingatkan' }]} />
-          <div className="relative"><Search size={16} className="absolute left-3 top-3 text-slate-400" /><input aria-label="Cari peringatan" className="input w-56 pl-9" placeholder="Cari penaja atau anak..." value={query} onChange={e => setQuery(e.target.value)} /></div>
+          <div className="relative"><Search size={16} className="absolute left-3 top-3 text-slate-400" /><input aria-label="Cari peringatan" className="input w-56 !pl-9" placeholder="Cari penaja atau anak..." value={query} onChange={e => setQuery(e.target.value)} /></div>
         </div>
       </div>
       <div className="divide-y divide-slate-100">{view.rows.map(g => {

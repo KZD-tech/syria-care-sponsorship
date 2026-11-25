@@ -4,6 +4,7 @@
  * Koordinat templat asal ialah 827 x 1169 px; S menukarkannya kepada pt.
  */
 import { jsPDF } from 'jspdf';
+import { agreementIntro, amountLabel, sponsorTerms, TERMS_LEAD } from './consentTerms.js';
 import paperUrl from './assets/profile/paper.jpg?url';
 import shadowUrl from './assets/profile/photo-shadow.png?url';
 import syriaLogoUrl from './assets/profile/syriacare-logo.png?url';
@@ -201,7 +202,10 @@ function wave(doc, x, y, w, amp, count) {
  * @param {Object} sponsor rekod penaja
  * @returns {Promise<jsPDF>}
  */
-export async function generateProfilePDF(orphan, sponsor = {}) {
+/**
+ * `signature` (optional): { dataUrl, name, signedAt } fills the sponsor signature block of a digitally signed consent.
+ */
+export async function generateProfilePDF(orphan, sponsor = {}, signature = null) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
@@ -387,21 +391,15 @@ export async function generateProfilePDF(orphan, sponsor = {}) {
   doc.setFontSize(8.6);
   const L = 12;
   const amount = Number(orphan.monthlyAmount || sponsor.monthly || 0);
-  const rm = amount > 0 ? `RM${amount}` : 'RM____';
+  const rm = amountLabel(amount);
 
   let y = px(478);
-  y = drawRich(doc, ['Adalah saya ', { t: sponsorName, b: true }, ' ini bersetuju untuk menaja Anak Yatim Syria seperti yang telah diperuntukkan.'], rx, y, px(310), L);
+  y = drawRich(doc, agreementIntro(sponsorName), rx, y, px(310), L);
   y += 12;
-  y = drawRich(doc, ['Saya juga bersetuju dengan syarat-syarat berikut:'], rx, y, rw, L);
+  y = drawRich(doc, [TERMS_LEAD], rx, y, rw, L);
   y += 6;
 
-  const terms = [
-    ['Memastikan bayaran bulanan (', { t: rm, b: true }, ') dibuat pada selewat-lewatnya ', { t: '25hb setiap bulan', b: true }, ' sehingga selesai tempoh perjanjian. (untuk tajaan secara bulanan sahaja)'],
-    ['Mengirim maklumat pembayaran setiap bulan sama ada melalui e-mail ', { t: 'orphan@syriacare.org.my', b: true }, ' atau whatsapp/SMS ', { t: '011 - 210 04807.', b: true }],
-    ['Sebarang kelewatan pembayaran perlu dimaklumkan terus kepada Koordinator Projek.'],
-    ['Jika berlakunya perkara di luar jangkaan seperti perpindahan, kehilangan atau kematian anak yatim yang ditaja, pihak Syria Care akan memaklumkan kepada penaja dan tajaan akan disambung kepada anak yatim yang baru.'],
-    ['Pembatalan kontrak hanya boleh dilakukan dengan notis bertulis DUA (2) bulan sebelum tarikh pembatalan dan tertakluk kepada persetujuan bersama di antara pihak pengurusan Syria Care dan penaja.'],
-  ];
+  const terms = sponsorTerms(rm);
   terms.forEach((segs, i) => {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
@@ -419,6 +417,20 @@ export async function generateProfilePDF(orphan, sponsor = {}) {
   doc.text('NAMA PENAJA:', px(451), sy + px(51));
   doc.text('TARIKH', px(451), sy + px(65));
   doc.text(':', px(540), sy + px(65));
+  if (signature?.dataUrl) {
+    try { doc.addImage(signature.dataUrl, 'PNG', px(548), sy - px(30), px(118), px(48)); } catch { /* leave the block empty if the image cannot be read */ }
+    doc.setFontSize(8.6);
+    const room = px(790) - px(548);
+    let signer = String(signature.name || '').trim();
+    while (signer.length > 1 && doc.getTextWidth(signer) > room) signer = `${signer.slice(0, -2)}…`;
+    doc.text(signer, px(548), sy + px(51));
+    const when = signature.signedAt ? new Date(signature.signedAt).toLocaleString('ms-MY', { dateStyle: 'long', timeStyle: 'short' }) : '';
+    doc.text(when, px(548), sy + px(65));
+    doc.setFontSize(6.5);
+    doc.setTextColor(110, 120, 125);
+    doc.text('Ditandatangani secara digital', px(548), sy + px(80));
+    doc.setTextColor(...INK);
+  }
 
   // ── Panel teal bawah ──
   doc.setFillColor(...TEAL);
@@ -439,14 +451,14 @@ export async function generateProfilePDF(orphan, sponsor = {}) {
   return doc;
 }
 
-export async function downloadProfilePDF(orphan, sponsor) {
-  const doc = await generateProfilePDF(orphan, sponsor);
-  const filename = `${orphan.scCode || orphan.id} - ${orphan.name}.pdf`;
+export async function downloadProfilePDF(orphan, sponsor, signature = null) {
+  const doc = await generateProfilePDF(orphan, sponsor, signature);
+  const filename = `${orphan.scCode || orphan.id} - ${orphan.name}${signature ? ' (ditandatangani)' : ''}.pdf`;
   doc.save(filename);
   return filename;
 }
 
-export async function previewProfilePDF(orphan, sponsor) {
-  const doc = await generateProfilePDF(orphan, sponsor);
+export async function previewProfilePDF(orphan, sponsor, signature = null) {
+  const doc = await generateProfilePDF(orphan, sponsor, signature);
   return URL.createObjectURL(doc.output('blob'));
 }
