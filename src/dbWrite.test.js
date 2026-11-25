@@ -20,6 +20,7 @@ describe('pemetaan tulisan ke Supabase', () => {
   it('memetakan penaja; emel kosong menjadi null supaya kekangan unik tidak gagal', () => {
     expect(sponsorToRow({ name: ' Ali ', email: '', phone: '012', monthly: '300' })).toEqual({ name: 'Ali', email: null, phone: '012', address: null, monthly_amount: 300 });
     expect(sponsorToRow({ name: 'Ali', email: 'A@Example.com' }).email).toBe('a@example.com');
+    expect(sponsorToRow({ name: 'Ali', monthly: 300, selfEdit: true })).not.toHaveProperty('monthly_amount');
   });
 
   it('menukar ralat pangkalan data kepada mesej yang jelas', () => {

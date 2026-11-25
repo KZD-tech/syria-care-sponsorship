@@ -74,7 +74,10 @@ export async function upsertOrphanRecords(orphans) {
 }
 
 export function sponsorToRow(s) {
-  return { name: text(s.name), email: text(s.email)?.toLowerCase() ?? null, phone: text(s.phone), address: text(s.address), monthly_amount: numberOrNull(s.monthly) };
+  const row = { name: text(s.name), email: text(s.email)?.toLowerCase() ?? null, phone: text(s.phone), address: text(s.address) };
+  // A sponsor editing their own profile never sends the commitment amount: only staff may change it (the database enforces this).
+  if (!s.selfEdit) row.monthly_amount = numberOrNull(s.monthly);
+  return row;
 }
 
 export async function saveSponsorRecord(sponsor) {

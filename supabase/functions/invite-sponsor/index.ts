@@ -28,7 +28,7 @@ Deno.serve(async req => {
 
   // 1. The caller must be Syria Care staff (admin or staff), decided by the database from their own JWT.
   const asCaller = createClient(url, anon, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-  const { data: who } = await asCaller.auth.getUser();
+  const { data: who } = await asCaller.auth.getUser(auth.replace(/^Bearer\s+/i, ''));
   if (!who?.user) return reply({ error: 'Sila log masuk semula.' }, 401, origin);
   const { data: role } = await asCaller.rpc('staff_role');
   if (role !== 'admin' && role !== 'staff') return reply({ error: 'Anda tiada kebenaran.' }, 403, origin);
