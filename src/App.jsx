@@ -643,24 +643,30 @@ function Workspace({ data, onLogout }) {
     } catch (error) { if (path) removeProof(path); fail(error); return false; }
   };
   // Digital consent: a link per child. The plain token is shown once to the admin; only its hash is stored.
-  const setConsent = (orphanId, consent) => setOrphans(current => current.map(o => (o.id === orphanId ? { ...o, consent } : o)));
+  const setConsents = (orphanId, change) => setOrphans(current => current.map(o => {
+    if (o.id !== orphanId) return o;
+    const consents = change(o.consents || []);
+    return { ...o, consents, consent: consents.find(c => c.sponsorId === o.sponsorId) };
+  }));
   const createConsent = async (orphan, sponsor) => {
     try {
       const created = await createConsentLink({ orphan, sponsor });
-      setConsent(orphan.id, { requestId: created.id, status: 'sent', expiresAt: created.expires_at, createdAt: new Date().toISOString(), signedAt: '', signerName: '' });
+      const fresh = { requestId: created.id, sponsorId: sponsor.id, status: 'sent', expiresAt: created.expires_at, createdAt: new Date().toISOString(), signedAt: '', signerName: '' };
+      // creating a link withdraws the child's other pending links (the database does the same)
+      setConsents(orphan.id, list => [fresh, ...list.map(c => (c.status === 'sent' ? { ...c, status: 'revoked' } : c))]);
       return created;
     } catch (error) { fail(error); return null; }
   };
   const revokeConsent = async orphan => {
     try {
       await revokeConsentLink(orphan.consent.requestId);
-      setConsent(orphan.id, { ...orphan.consent, status: 'revoked' });
+      setConsents(orphan.id, list => list.map(c => (c.requestId === orphan.consent.requestId ? { ...c, status: 'revoked' } : c)));
       notify('Pautan dibatalkan.');
     } catch (error) { fail(error); }
   };
-  const viewConsentPdf = async orphan => {
+  const viewConsentPdf = async (orphan, consent = orphan.consent) => {
     try {
-      const request = await fetchConsentRequest(orphan.consent.requestId);
+      const request = await fetchConsentRequest(consent.requestId);
       const snap = request.snapshot || {};
       const doc = { ...snap.orphan, image: orphan.image };
       const signature = { dataUrl: request.signature, name: request.signer_name, signedAt: request.signed_at };

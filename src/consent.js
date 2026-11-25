@@ -14,18 +14,29 @@ export function consentStatus(consent, now = Date.now()) {
 }
 
 export function mapConsent(row) {
-  return { requestId: row.id, status: row.status, expiresAt: row.expires_at, createdAt: row.created_at, signedAt: row.signed_at || '', signerName: row.signer_name || '' };
+  return { requestId: row.id, sponsorId: row.sponsor_id, status: row.status, expiresAt: row.expires_at, createdAt: row.created_at, signedAt: row.signed_at || '', signerName: row.signer_name || '' };
 }
 
-/** Attach each child's latest consent request (rows may arrive in any order). Mutates and returns the list. */
+/**
+ * Attach each child's consent requests, newest first (`consents`), and the one that applies to the current sponsor
+ * (`consent`). A request made for a previous sponsor never counts for the new one. Mutates and returns the list.
+ */
 export function attachConsents(orphans, rows) {
   const byDbId = new Map(orphans.map(o => [o.dbId, o]));
-  [...rows].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).forEach(row => {
+  [...rows].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).forEach(row => {
     const orphan = byDbId.get(row.orphan_id);
-    if (orphan) orphan.consent = mapConsent(row);
+    if (!orphan) return;
+    (orphan.consents ||= []).push(mapConsent(row));
   });
+  orphans.forEach(o => { if (o.consents) o.consent = activeConsent(o); });
   return orphans;
 }
+
+/** The newest request made for the child's current sponsor, or undefined. */
+export const activeConsent = orphan => (orphan.consents || []).find(c => c.sponsorId === orphan.sponsorId);
+
+/** The newest signed record of the current sponsor, kept even when a newer link has been requested. */
+export const signedConsent = orphan => (orphan.consents || []).find(c => c.status === 'signed' && c.sponsorId === orphan.sponsorId);
 
 const ORPHAN_FIELDS = ['id', 'scCode', 'name', 'arabicName', 'gender', 'yearOfBirth', 'age', 'location', 'fatherName', 'fatherStatus', 'motherName', 'motherStatus', 'startDate', 'endDate', 'durationMonths', 'monthlyAmount'];
 const SPONSOR_FIELDS = ['id', 'name', 'phone', 'email', 'code', 'monthly'];

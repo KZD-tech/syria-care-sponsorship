@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, ExternalLink, FileSignature, Link2, Mail, MessageCircle, Search, X } from 'lucide-react';
-import { CONSENT_LABEL, consentLink, consentMessage, consentStatus, consentSubject, longDate } from './consent';
+import { CONSENT_LABEL, activeConsent, consentLink, consentMessage, consentStatus, consentSubject, longDate, signedConsent } from './consent';
 import { emailLink, formatPhone, normalizePhone, whatsappLink } from './whatsapp';
 import { paginate } from './masterlistStats';
 import Pagination from './ui/Pagination.jsx';
@@ -41,7 +41,7 @@ export function LinkDialog({ orphan, sponsor, created, onClose }) {
 /** Digital sponsor consent: create a signing link per child, watch who has signed, open the signed PDF. */
 export default function ConsentCenter({ orphans, sponsors, focusId = '', onCreate, onRevoke, onViewPdf, now = Date.now() }) {
   const sponsorsById = useMemo(() => new Map(sponsors.map(s => [s.id, s])), [sponsors]);
-  const rows = useMemo(() => orphans.filter(o => o.sponsorId && sponsorsById.has(o.sponsorId)).map(o => ({ orphan: o, sponsor: sponsorsById.get(o.sponsorId), status: consentStatus(o.consent, now) })), [orphans, sponsorsById, now]);
+  const rows = useMemo(() => orphans.filter(o => o.sponsorId && sponsorsById.has(o.sponsorId)).map(o => ({ orphan: o, sponsor: sponsorsById.get(o.sponsorId), consent: activeConsent(o), status: consentStatus(activeConsent(o), now), previous: signedConsent(o) })), [orphans, sponsorsById, now]);
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState(focusId);
   const [page, setPage] = useState({ key: '', n: 1 });
@@ -63,7 +63,8 @@ export default function ConsentCenter({ orphans, sponsors, focusId = '', onCreat
     if (result) setCreated({ orphan: row.orphan, sponsor: row.sponsor, result });
   };
   const revoke = async row => { setBusy(row.orphan.id); await onRevoke(row.orphan); setBusy(''); };
-  const open = async row => { setBusy(row.orphan.id); await onViewPdf(row.orphan); setBusy(''); };
+  const open = async (row, consent) => { setBusy(row.orphan.id); await onViewPdf(row.orphan, consent); setBusy(''); };
+  const askAgain = row => { if (window.confirm('Minta penaja menandatangan semula?\n\nRekod bertandatangan sedia ada kekal tersimpan dan boleh dibuka semula. Pautan baharu akan dijana.')) create(row); };
 
   const filters = [{ value: 'all', label: 'Semua', count: rows.length }, { value: 'none', label: 'Belum dihantar', count: count('none') }, { value: 'pending', label: 'Menunggu', count: count('pending') }, { value: 'signed', label: 'Ditandatangani', count: count('signed') }, { value: 'closed', label: 'Tamat / batal', count: count('expired') + count('revoked') }];
 
@@ -78,14 +79,15 @@ export default function ConsentCenter({ orphans, sponsors, focusId = '', onCreat
       <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left">
         <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400"><tr><th className="px-5 py-3">Anak yatim</th><th className="px-5 py-3">Penaja</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Tindakan</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{view.rows.map(r => {
-          const c = r.orphan.consent; const working = busy === r.orphan.id;
+          const c = r.consent; const working = busy === r.orphan.id;
           return <tr key={r.orphan.id} className="hover:bg-slate-50/60">
             <td className="px-5 py-3.5"><p className="text-sm font-semibold text-slate-800">{r.orphan.name}</p><p className="text-[11px] text-slate-400">{r.orphan.scCode || r.orphan.id}</p></td>
             <td className="px-5 py-3.5 text-xs text-slate-600">{r.sponsor.name}</td>
             <td className="px-5 py-3.5"><StatusBadge status={r.status} />
-              <p className="mt-1 text-[11px] text-slate-400">{r.status === 'signed' ? `${c.signerName}, ${day(c.signedAt)}` : r.status === 'pending' ? `Sah sehingga ${day(c.expiresAt)}` : r.status === 'expired' ? `Tamat ${day(c.expiresAt)}` : ''}</p></td>
+              <p className="mt-1 text-[11px] text-slate-400">{r.status === 'signed' ? `${c.signerName}, ${day(c.signedAt)}` : r.status === 'pending' ? `Sah sehingga ${day(c.expiresAt)}` : r.status === 'expired' ? `Tamat ${day(c.expiresAt)}` : ''}</p>
+              {r.status !== 'signed' && r.previous && <p className="mt-1 text-[11px] text-emerald-700">Tandatangan terdahulu: {r.previous.signerName}, {day(r.previous.signedAt)} <button type="button" onClick={() => open(r, r.previous)} className="font-semibold underline">Lihat PDF</button></p>}</td>
             <td className="px-5 py-3.5"><div className="flex flex-wrap justify-end gap-2">
-              {r.status === 'signed' && <button onClick={() => open(r)} disabled={working} className="btn btn-primary !px-3 !py-2 text-xs"><FileSignature size={14} />Lihat PDF</button>}
+              {r.status === 'signed' && <><button onClick={() => open(r, c)} disabled={working} className="btn btn-primary !px-3 !py-2 text-xs"><FileSignature size={14} />Lihat PDF</button><button onClick={() => askAgain(r)} disabled={working} className="btn btn-light !px-3 !py-2 text-xs">Minta semula</button></>}
               {r.status !== 'signed' && <button onClick={() => create(r)} disabled={working} className={`btn !px-3 !py-2 text-xs ${r.status === 'pending' ? 'btn-light' : 'btn-primary'}`}><Link2 size={14} />{r.status === 'pending' ? 'Pautan baharu' : 'Jana pautan'}</button>}
               {r.status === 'pending' && <button onClick={() => revoke(r)} disabled={working} className="btn !px-3 !py-2 text-xs text-rose-600 hover:bg-rose-50">Batalkan</button>}
             </div></td>
