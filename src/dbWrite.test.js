@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { friendlyError, orphanToRow, sponsorToRow } from './dbWrite';
+import { friendlyError, orphanToRow, sponsorToRow, validateProofFile } from './dbWrite';
 import { ledgerLabel, mapHistory } from './db';
 
 // Synthetic data only.
@@ -52,5 +52,21 @@ describe('gambar laporan perkembangan', () => {
     expect(mapReport({ id: 'r1', content: 'Baik', photos: ['reports/o/r1/1.jpg', null], report_date: '2026-11-17' }))
       .toEqual({ id: 'r1', title: 'Laporan perkembangan', content: 'Baik', photos: ['reports/o/r1/1.jpg'], date: '2026-11-17', createdAt: '' });
     expect(mapReport({ id: 'r2', photos: null, created_at: '2026-01-02T03:04:05Z' }).photos).toEqual([]);
+  });
+});
+
+describe('bukti pembayaran', () => {
+  const file = (name, type, size = 1000) => ({ name, type, size });
+  it('menerima gambar dan PDF sahaja', () => {
+    expect(validateProofFile(null)).toBe('');
+    ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].forEach(type => expect(validateProofFile(file('a', type))).toBe(''));
+    expect(validateProofFile(file('virus.exe', 'application/x-msdownload'))).toMatch(/hanya JPG, PNG, WebP atau PDF/);
+    expect(validateProofFile(file('nota.txt', 'text/plain'))).not.toBe('');
+  });
+  it('had saiz: PDF 5 MB, gambar 15 MB sebelum dikecilkan', () => {
+    expect(validateProofFile(file('a.pdf', 'application/pdf', 5 * 1024 * 1024 + 1))).toMatch(/5 MB/);
+    expect(validateProofFile(file('a.pdf', 'application/pdf', 5 * 1024 * 1024))).toBe('');
+    expect(validateProofFile(file('a.jpg', 'image/jpeg', 12 * 1024 * 1024))).toBe('');
+    expect(validateProofFile(file('a.jpg', 'image/jpeg', 15 * 1024 * 1024 + 1))).toMatch(/15 MB/);
   });
 });

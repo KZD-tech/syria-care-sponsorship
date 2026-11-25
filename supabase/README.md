@@ -18,6 +18,10 @@ Migration history:
   JSON (~220 kB instead of ~2.9 MB of rows). It is SECURITY INVOKER, so Row Level Security still decides what each caller sees.
 - `0007_report_photo_limits.sql` limits the private `report-attachments` bucket to images (JPEG/PNG/WebP) of at most 5 MB.
   Development report photos are stored at `reports/<orphan_id>/<report_id>/<n>.jpg` and listed in `development_reports.photos`.
+- `0008_payment_proofs.sql` adds `payments.proof_path` and the private `payment-proofs` bucket (JPEG or PDF, at most 5 MB).
+  One file may serve several payments (bulk recording). Files are stored at `proofs/<uuid>.jpg|pdf`; a database check rejects
+  any other path. Staff upload and read every proof; a sponsor reads only the proofs of their own payments (policy looks the
+  path up in `payments`). Proofs are never overwritten; admins can delete, staff only their own unused uploads.
 
 `public.staff_role()` is intentionally callable by signed-in users: it only returns the caller's own role and is
 used by every policy.

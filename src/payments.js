@@ -1,4 +1,5 @@
 import { TODAY } from './domain';
+import { inDateRange } from './dateRange';
 
 export function monthKey(date) {
   return /^\d{4}-\d{2}/.test(date || '') ? date.slice(0, 7) : '';
@@ -13,14 +14,14 @@ export function getMonthlyAmount(orphan, sponsor) {
   return Number(orphan.monthlyAmount || sponsor?.monthly || 0);
 }
 
-export function createPayment({ orphan, sponsor, month, amount, paidAt, reference = '', method = 'Pindahan Bank', actor = 'Admin Syria Care' }) {
+export function createPayment({ orphan, sponsor, month, amount, paidAt, reference = '', method = 'Pindahan Bank', actor = 'Admin Syria Care', proofPath = '' }) {
   const key = monthKey(month);
   const value = Number(amount);
   if (!orphan?.id || !sponsor?.id) throw new Error('Anak dan penaja diperlukan.');
   if (!key) throw new Error('Bulan bayaran tidak sah.');
   if (!Number.isFinite(value) || value <= 0) throw new Error('Jumlah bayaran mesti lebih daripada RM0.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(paidAt || '')) throw new Error('Tarikh bayaran diperlukan.');
-  return { id: `PAY-${Date.now()}`, orphanId: orphan.id, orphanName: orphan.name, sponsorId: sponsor.id, sponsorName: sponsor.name, month: key, amount: value, paidAt, reference: reference.trim(), method, actor, createdAt: new Date().toISOString() };
+  return { id: `PAY-${Date.now()}`, orphanId: orphan.id, orphanName: orphan.name, sponsorId: sponsor.id, sponsorName: sponsor.name, month: key, amount: value, paidAt, reference: reference.trim(), method, actor, proofPath, createdAt: new Date().toISOString() };
 }
 
 export function getMonthPayment(payments, orphanId, month) {
@@ -59,10 +60,10 @@ export function paymentSummary(orphans, sponsors, payments = [], month = '2026-1
 }
 
 /** A sponsor's payments, newest month first, with totals. Includes children they no longer sponsor. */
-export function sponsorPaymentHistory(payments, sponsorId, { year = 'all', orphanId = 'all', thisYear = TODAY.slice(0, 4) } = {}) {
+export function sponsorPaymentHistory(payments, sponsorId, { year = 'all', orphanId = 'all', range = null, today = TODAY, thisYear = TODAY.slice(0, 4) } = {}) {
   // Covered months (prepaid ones have amount 0 and a balance); totals add up money actually received.
   const own = payments.filter(p => p.sponsorId === sponsorId && (Number(p.amount) > 0 || Number(p.balance) > 0));
-  const rows = own.filter(p => (year === 'all' || String(p.month).startsWith(year)) && (orphanId === 'all' || p.orphanId === orphanId))
+  const rows = own.filter(p => (year === 'all' || String(p.month).startsWith(year)) && (orphanId === 'all' || p.orphanId === orphanId) && inDateRange(p.paidAt, range, today))
     .sort((a, b) => b.month.localeCompare(a.month) || String(b.paidAt).localeCompare(String(a.paidAt)) || String(a.orphanName).localeCompare(String(b.orphanName)));
   const sum = list => list.reduce((total, p) => total + Number(p.amount), 0);
   const latest = own.filter(p => Number(p.amount) > 0).reduce((best, p) => (!best || p.month > best.month ? p : best), null);
