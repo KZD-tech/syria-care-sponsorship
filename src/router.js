@@ -39,3 +39,8 @@ export function signTokenFrom(pathname) {
   if (!m) return null;
   return /^[0-9a-f]{64}$/.test(m[1]) ? m[1] : '';
 }
+
+/** True on the page opened from an invitation or reset email. */
+export function isPasswordSetupPath(pathname) {
+  return /^\/tetapkan-kata-laluan\/?$/.test(String(pathname || ''));
+}

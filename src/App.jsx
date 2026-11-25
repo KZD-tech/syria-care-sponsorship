@@ -12,7 +12,7 @@ import DateRangeFilter from './ui/DateRangeFilter.jsx';
 import { ALL_DATES, inDateRange, isRangeActive } from './dateRange';
 import { useSidebarCollapsed, SIDEBAR_WIDTH } from './sidebarState';
 import { paginate } from './masterlistStats';
-import { canOpen, pathFor, routeFrom, signTokenFrom } from './router';
+import { canOpen, pathFor, routeFrom, signTokenFrom, isPasswordSetupPath } from './router';
 import { HeartHandshake, Users, Bell, Search, Plus, ChevronDown, ChevronUp, Menu, X, LogOut, CalendarDays, ArrowUpRight, Pencil, Check, Clock3, HandHeart, Camera, Trash2, BarChart3, MapPin, Upload } from 'lucide-react';
 import { getSponsorshipStatus, sortOrphans, TODAY } from './domain';
 import { addMonths, getReminders } from './reminders';
@@ -29,6 +29,7 @@ import EndSponsorshipForm from './EndSponsorship.jsx';
 import { downloadProfilePDF, previewProfilePDF } from './lazyPdf.js';
 import { openPdfInNewTab } from './openPdf.js';
 import ConsentSignPage from './ConsentSignPage.jsx';
+import SetPasswordPage from './SetPasswordPage.jsx';
 import Payments from './Payments.jsx';
 import ExportMenu from './ExportMenu.jsx';
 import SponsorList from './SponsorList.jsx';
@@ -470,6 +471,7 @@ function AnnualReport({ orphans }) {
 export default function App() {
   const signToken = signTokenFrom(window.location.pathname);
   // The sponsor signing page needs no login and none of the staff data, so it never loads the workspace.
+  if (isPasswordSetupPath(window.location.pathname)) return <SetPasswordPage />;
   return signToken === null ? <StaffApp /> : <ConsentSignPage token={signToken} />;
 }
 

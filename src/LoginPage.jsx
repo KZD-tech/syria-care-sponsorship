@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LogIn, Mail, Lock, Eye, EyeOff, ShieldCheck } from 'lucide-react';
-import { login } from './auth';
+import { login, resetPassword } from './auth';
 
 export default function LoginPage({ sponsors = [] }) {
   const [email, setEmail] = useState('');
@@ -8,6 +8,7 @@ export default function LoginPage({ sponsors = [] }) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -16,6 +17,15 @@ export default function LoginPage({ sponsors = [] }) {
     const result = await login(email, password);
     if (!result.success) setError(result.error);
     setLoading(false);
+  };
+
+  const forgot = async () => {
+    setError(''); setNotice('');
+    if (!email.trim()) { setError('Masukkan emel anda dahulu, kemudian tekan "Lupa kata laluan".'); return; }
+    const result = await resetPassword(email);
+    // The same message is shown whether or not the email exists, so the form cannot be used to discover accounts.
+    if (result.success) setNotice('Jika emel itu berdaftar, pautan untuk menetapkan kata laluan telah dihantar.');
+    else setError(result.error);
   };
 
   return (
@@ -40,6 +50,8 @@ export default function LoginPage({ sponsors = [] }) {
               {error}
             </div>
           )}
+
+          {notice && <div role="status" className="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-700">{notice}</div>}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -81,6 +93,8 @@ export default function LoginPage({ sponsors = [] }) {
               </div>
             </div>
 
+            <div className="text-right"><button type="button" onClick={forgot} className="text-xs font-semibold text-teal-700 hover:text-teal-900">Lupa kata laluan?</button></div>
+
             <button
               type="submit"
               disabled={loading}
@@ -101,7 +115,7 @@ export default function LoginPage({ sponsors = [] }) {
           </form>
 
           <div className="mt-6 pt-6 border-t border-slate-100">
-            <p className="text-xs text-slate-400 text-center">Hubungi admin Syria Care jika terlupa kata laluan atau belum mempunyai akaun.</p>
+            <p className="text-xs text-slate-400 text-center">Belum mempunyai akaun? Hubungi admin Syria Care untuk jemputan.</p>
           </div>
         </div>
 

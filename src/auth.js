@@ -1,6 +1,7 @@
 // Supabase Auth wrapper. Sessions are managed by supabase-js; no passwords are stored in this repo.
 import { supabase, supabaseConfigured } from './supabase';
 
+export const PASSWORD_PATH = '/tetapkan-kata-laluan';
 const NOT_CONFIGURED = 'Sambungan Supabase belum ditetapkan (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).';
 
 export async function login(email, password) {
@@ -28,6 +29,22 @@ export function onAuthChange(callback) {
 
 export async function resetPassword(email) {
   if (!supabaseConfigured) return { success: false, error: NOT_CONFIGURED };
-  const { error } = await supabase.auth.resetPasswordForEmail(String(email).trim());
+  const { error } = await supabase.auth.resetPasswordForEmail(String(email).trim(), { redirectTo: `${globalThis.location?.origin || ''}${PASSWORD_PATH}` });
   return error ? { success: false, error: 'Tidak dapat menghantar pautan set semula.' } : { success: true };
+}
+
+export const MIN_PASSWORD = 10;
+
+/** Client-side check before sending; Supabase enforces its own rules as well. Returns an error message or ''. */
+export function validateNewPassword(password, confirm) {
+  if (String(password).length < MIN_PASSWORD) return `Kata laluan sekurang-kurangnya ${MIN_PASSWORD} aksara.`;
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return 'Gunakan gabungan huruf dan nombor.';
+  if (password !== confirm) return 'Kata laluan tidak sama.';
+  return '';
+}
+
+export async function setNewPassword(password) {
+  if (!supabaseConfigured) return { success: false, error: NOT_CONFIGURED };
+  const { error } = await supabase.auth.updateUser({ password });
+  return error ? { success: false, error: 'Kata laluan tidak dapat disimpan. Sila minta pautan baharu.' } : { success: true };
 }
