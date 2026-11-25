@@ -53,9 +53,12 @@ const HISTORY_ACTION = { assigned: 'assigned', transferred: 'assigned', renewed:
 export function mapHistory(row, orphan, sponsorsById) {
   const sponsor = sponsorsById.get(row.sponsor_id);
   const removed = row.action === 'ended';
-  return { id: row.id, orphanId: orphan.id, orphanName: orphan.name, sponsorId: removed ? null : row.sponsor_id, sponsorName: removed ? 'Belum ditaja' : sponsor?.name || 'Penaja',
-    startDate: orphan.startDate, endDate: orphan.endDate, durationMonths: orphan.durationMonths, action: HISTORY_ACTION[row.action] || 'assigned', actor: 'Staf Syria Care',
-    date: String(row.created_at || '').slice(0, 10), notes: row.notes || '' };
+  // An 'ended' row keeps the sponsor who stopped (sponsor_id), so the timeline and that sponsor's profile can show it.
+  const common = { id: row.id, orphanId: orphan.id, orphanName: orphan.name, sponsorId: row.sponsor_id, sponsorName: sponsor?.name || 'Penaja', action: HISTORY_ACTION[row.action] || 'assigned',
+    actor: 'Staf Syria Care', date: String(row.created_at || '').slice(0, 10), notes: row.notes || '' };
+  return removed
+    ? { ...common, startDate: orphan.startDate, endDate: row.original_end || '', durationMonths: orphan.durationMonths, reason: row.end_reason || '', effectiveDate: row.effective_date || '', originalEnd: row.original_end || '' }
+    : { ...common, startDate: orphan.startDate, endDate: orphan.endDate, durationMonths: orphan.durationMonths };
 }
 
 /** ledgerRows: payments of this child as { year, month (1-12), amount, status }. */
@@ -199,7 +202,7 @@ export async function loadWorkspace(session) {
     loadLedger(),
     fetchAll('staff_profiles', 'user_id, full_name, role, active', 'user_id'),
     fetchAll('development_reports', 'id, orphan_id, title, content, photos, report_date, created_at', 'id'),
-    fetchAll('sponsorship_history', 'id, orphan_id, sponsor_id, previous_sponsor_id, action, notes, created_at', 'id'),
+    fetchAll('sponsorship_history', 'id, orphan_id, sponsor_id, previous_sponsor_id, action, notes, created_at, end_reason, effective_date, original_end', 'id'),
     fetchAll('ngos', '*', 'code'),
     fetchAll('monthly_sponsorship_counts', 'year, month, total', 'year'),
     loadReminderLog(),
