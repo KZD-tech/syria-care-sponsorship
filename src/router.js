@@ -44,3 +44,8 @@ export function signTokenFrom(pathname) {
 export function isPasswordSetupPath(pathname) {
   return /^\/tetapkan-kata-laluan\/?$/.test(String(pathname || ''));
 }
+
+/** The sponsor entrance: '/portal' on any host, or any host that starts with 'penaja.' (e.g. penaja.syriacare.org). */
+export function isPortalEntry(pathname, hostname = '') {
+  return /^\/portal\/?$/.test(String(pathname || '')) || /^penaja\./i.test(String(hostname || ''));
+}

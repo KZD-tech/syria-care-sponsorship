@@ -12,7 +12,7 @@ import DateRangeFilter from './ui/DateRangeFilter.jsx';
 import { ALL_DATES, inDateRange, isRangeActive } from './dateRange';
 import { useSidebarCollapsed, SIDEBAR_WIDTH } from './sidebarState';
 import { paginate } from './masterlistStats';
-import { canOpen, pathFor, routeFrom, signTokenFrom, isPasswordSetupPath } from './router';
+import { canOpen, pathFor, routeFrom, signTokenFrom, isPasswordSetupPath, isPortalEntry } from './router';
 import { HeartHandshake, Users, Bell, Search, Plus, ChevronDown, ChevronUp, Menu, X, LogOut, CalendarDays, ArrowUpRight, Pencil, Check, Clock3, HandHeart, Camera, Trash2, BarChart3, MapPin, Upload } from 'lucide-react';
 import { getSponsorshipStatus, sortOrphans, TODAY } from './domain';
 import { addMonths, getReminders } from './reminders';
@@ -502,7 +502,7 @@ function StaffApp() {
   const loading = text => <main role="status" aria-live="polite" className="grid min-h-screen place-items-center bg-[#f4f8f9] p-6"><div className="flex flex-col items-center text-center"><img src="/syria-care-logo.png" alt="Syria Care" className="h-auto w-[170px]" /><span className="mt-7 h-8 w-8 animate-spin rounded-full border-[3px] border-teal-100 border-t-[#135d6f]" /><p className="mt-4 text-sm font-medium text-slate-600">{text}</p></div></main>;
   if (!supabaseConfigured) return screen('Sambungan belum ditetapkan', 'Tetapkan VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY, kemudian bina semula aplikasi.');
   if (session === undefined) return loading('Menyemak sesi log masuk...');
-  if (!session) return <LoginPage />;
+  if (!session) return <LoginPage variant={isPortalEntry(window.location.pathname, window.location.hostname) ? 'sponsor' : 'staff'} />;
   if (problem) return screen('Tidak dapat meneruskan', problem, <button onClick={() => logout()} className="btn btn-primary mt-4">Log keluar</button>);
   if (!workspace) return <WorkspaceSkeleton label="Memuatkan rekod anak yatim, penaja dan bayaran" />;
   return <Workspace data={workspace} onLogout={() => logout()} />;

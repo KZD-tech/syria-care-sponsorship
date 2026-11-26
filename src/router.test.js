@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canOpen, pathFor, routeFrom } from './router';
+import { canOpen, isPortalEntry, pathFor, routeFrom } from './router';
 
 describe('router', () => {
   it('menukar halaman kepada URL dan sebaliknya', () => {
@@ -44,5 +44,16 @@ describe('activity log page', () => {
     expect(canOpen('activityLog', { role: 'admin', canManageStaff: true })).toBe(true);
     expect(canOpen('activityLog', { role: 'admin', canManageStaff: false })).toBe(false);
     expect(canOpen('activityLog', { role: 'sponsor' })).toBe(false);
+  });
+});
+
+describe('sponsor portal entrance', () => {
+  it('recognises /portal and a penaja.* host, and nothing else', () => {
+    expect(isPortalEntry('/portal')).toBe(true);
+    expect(isPortalEntry('/portal/')).toBe(true);
+    expect(isPortalEntry('/', 'penaja.syriacare.org')).toBe(true);
+    expect(isPortalEntry('/', 'sistem.syriacare.org')).toBe(false);
+    expect(isPortalEntry('/portal-lain')).toBe(false);
+    expect(isPortalEntry('/penaja')).toBe(false);
   });
 });
