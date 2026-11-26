@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { LogIn, Mail, Lock, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { login, resetPassword } from './auth';
 
-export default function LoginPage({ sponsors = [] }) {
+const COPY = {
+  staff: { subtitle: 'Sistem Pengurusan Tajaan Anak Yatim', intro: 'Sila masukkan emel dan kata laluan anda.', placeholder: 'admin@syriacare.org', foot: 'Belum mempunyai akaun? Hubungi admin Syria Care untuk jemputan.' },
+  sponsor: { subtitle: 'Portal Penaja', intro: 'Log masuk untuk melihat anak tajaan, laporan perkembangan dan sejarah transaksi anda.', placeholder: 'emel@anda.com', foot: 'Belum menerima jemputan? Hubungi Syria Care dan kami akan hantar pautan ke emel anda.' },
+};
+
+export default function LoginPage({ variant = 'staff' }) {
+  const copy = COPY[variant] || COPY.staff;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -37,13 +43,13 @@ export default function LoginPage({ sponsors = [] }) {
             <ShieldCheck size={32} className="text-white" />
           </div>
           <h1 className="text-2xl font-bold text-white">Syria Care</h1>
-          <p className="mt-1 text-sm text-teal-100">Sistem Pengurusan Tajaan Anak Yatim</p>
+          <p className="mt-1 text-sm text-teal-100">{copy.subtitle}</p>
         </div>
 
         {/* Login Card */}
         <div className="bg-white rounded-2xl shadow-2xl p-6 sm:p-8">
           <h2 className="text-xl font-bold text-slate-800 mb-1">Log Masuk</h2>
-          <p className="text-sm text-slate-500 mb-6">Sila masukkan emel dan kata laluan anda.</p>
+          <p className="text-sm text-slate-500 mb-6">{copy.intro}</p>
 
           {error && (
             <div className="mb-4 rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
@@ -63,7 +69,7 @@ export default function LoginPage({ sponsors = [] }) {
                 type="email"
                 required
                 className="input w-full"
-                placeholder="admin@syriacare.org"
+                placeholder={copy.placeholder}
                 value={email}
                 onChange={e => setEmail(e.target.value)}
               />
@@ -115,7 +121,7 @@ export default function LoginPage({ sponsors = [] }) {
           </form>
 
           <div className="mt-6 pt-6 border-t border-slate-100">
-            <p className="text-xs text-slate-400 text-center">Belum mempunyai akaun? Hubungi admin Syria Care untuk jemputan.</p>
+            <p className="text-xs text-slate-400 text-center">{copy.foot}</p>
           </div>
         </div>
 
