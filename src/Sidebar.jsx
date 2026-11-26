@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BarChart3, Bell, ChartColumn, ChevronLeft, ChevronRight, FileSignature, GraduationCap, Handshake, HeartHandshake, LayoutDashboard, LogOut, ShieldCheck, UserCog, UserRound, Users, WalletCards, X } from 'lucide-react';
+import { BarChart3, Bell, ChartColumn, ChevronLeft, ChevronRight, FileSignature, GraduationCap, Handshake, History, HeartHandshake, LayoutDashboard, LogOut, ShieldCheck, UserCog, UserRound, Users, WalletCards, X } from 'lucide-react';
 import { motionTokens } from './ui/motionTokens';
 import { SIDEBAR_WIDTH, useIsDesktop } from './sidebarState';
 
@@ -32,7 +32,7 @@ function sidebarGroups({ role, canManage }) {
       { id: 'updates', label: 'Laporan Perkembangan', icon: GraduationCap },
       { id: 'consents', label: 'Surat Persetujuan', icon: FileSignature },
     ] },
-    ...(canManage ? [{ label: 'Pentadbiran', items: [{ id: 'staff', label: 'Team Syria Care', icon: UserCog }] }] : []),
+    ...(canManage ? [{ label: 'Pentadbiran', items: [{ id: 'staff', label: 'Team Syria Care', icon: UserCog }, { id: 'activityLog', label: 'Log Aktiviti', icon: History }] }] : []),
   ];
 }
 

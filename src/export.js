@@ -187,3 +187,11 @@ export const PAYMENT_COLUMNS = [
   { key: 'reference', label: 'No. rujukan' },
   { key: 'method', label: 'Kaedah' }
 ];
+
+export const ACTIVITY_COLUMNS = [
+  { key: 'time', label: 'Masa' },
+  { key: 'actor', label: 'Pengguna' },
+  { key: 'title', label: 'Tindakan' },
+  { key: 'detail', label: 'Butiran' },
+  { key: 'target', label: 'ID rekod' },
+];
