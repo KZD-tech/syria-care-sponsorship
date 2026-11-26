@@ -37,3 +37,12 @@ describe('sponsor transaction history page', () => {
     expect(canOpen('myPayments', { role: 'admin' })).toBe(false);
   });
 });
+
+describe('activity log page', () => {
+  it('maps to its own path and needs super admin rights', () => {
+    expect(routeFrom('/log-aktiviti')).toEqual({ page: 'activityLog', id: null });
+    expect(canOpen('activityLog', { role: 'admin', canManageStaff: true })).toBe(true);
+    expect(canOpen('activityLog', { role: 'admin', canManageStaff: false })).toBe(false);
+    expect(canOpen('activityLog', { role: 'sponsor' })).toBe(false);
+  });
+});

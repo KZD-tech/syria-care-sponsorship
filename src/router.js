@@ -2,7 +2,7 @@
 const PATHS = {
   dashboard: '/', orphans: '/anak-yatim', orphanProfile: '/anak-yatim', sponsors: '/penaja', sponsorProfile: '/penaja',
   analytics: '/analisis', ngos: '/ngo', payments: '/bayaran', annualReport: '/laporan-tahunan', reminders: '/peringatan',
-  consents: '/surat-persetujuan', staff: '/team', updates: '/perkembangan', myProfile: '/profil-saya', myPayments: '/sejarah-transaksi',
+  consents: '/surat-persetujuan', staff: '/team', updates: '/perkembangan', myProfile: '/profil-saya', myPayments: '/sejarah-transaksi', activityLog: '/log-aktiviti',
 };
 const DETAIL = { orphanProfile: true, sponsorProfile: true };
 const SPONSOR_PAGES = new Set(['dashboard', 'orphans', 'orphanProfile', 'updates', 'myProfile', 'myPayments']);
@@ -29,7 +29,7 @@ export function canOpen(page, { role, canManageStaff = false } = {}) {
   if (!page) return false;
   if (role === 'sponsor') return SPONSOR_PAGES.has(page);
   if (page === 'myProfile' || page === 'myPayments') return false;
-  if (page === 'staff') return canManageStaff;
+  if (page === 'staff' || page === 'activityLog') return canManageStaff;
   return page in PATHS;
 }
 
