@@ -117,6 +117,15 @@ export async function logReminder({ sponsor, items, channel, by }) {
   return row.at;
 }
 
+/** Record that several sponsors were reminded in one go (one audit row per sponsor, written in a single request). Returns { sponsorId: timestamp }. */
+export async function logRemindersBulk({ groups, channel, by }) {
+  if (!groups.length) return {};
+  const rows = groups.map(g => ({ action: 'reminder.sent', table_name: 'sponsors', row_id: String(g.sponsor.id),
+    details: { channel, by, bulk: true, orphans: g.items.map(r => r.orphan.id), kinds: [...new Set(g.items.flatMap(r => [r.payment === 'due' || r.payment === 'overdue' ? r.payment : null, r.expiry ? 'expiry' : null]).filter(Boolean))] } }));
+  const saved = await run(supabase.from('audit_events').insert(rows).select('at, row_id'));
+  return Object.fromEntries((saved || []).map(r => [r.row_id, r.at]));
+}
+
 export const PROOF_BUCKET = 'payment-proofs';
 export const PROOF_MAX_BYTES = 5 * 1024 * 1024;
 const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];

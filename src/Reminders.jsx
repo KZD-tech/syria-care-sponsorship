@@ -26,7 +26,7 @@ function narrow(group, keep) {
 }
 const actionable = g => g.items.some(r => UNPAID.has(r.payment) || r.expiry);
 
-export default function Reminders({ orphans, sponsors, payments = [], reminderLog = {}, onPay, onSent, today = TODAY }) {
+export default function Reminders({ orphans, sponsors, payments = [], reminderLog = {}, onPay, onSent, onMarkMany, onSendApi, apiEnabled = false, today = TODAY }) {
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
   const [kind, setKind] = useState('all');
@@ -36,6 +36,10 @@ export default function Reminders({ orphans, sponsors, payments = [], reminderLo
   const [page, setPage] = useState({ key: '', n: 1 });
   const [compose, setCompose] = useState(null);
   const [bulk, setBulk] = useState(null);
+  const [selected, setSelected] = useState(() => new Set());
+  const [markDialog, setMarkDialog] = useState(false);
+  const [apiResult, setApiResult] = useState(null);
+  const [busy, setBusy] = useState(false);
   const chosenMonth = /^\d{4}-\d{2}$/.test(month) && month <= thisMonth ? month : thisMonth;
   const base = useMemo(() => buildReminderGroups({ orphans, sponsors, payments, month: chosenMonth, today }), [orphans, sponsors, payments, chosenMonth, today]);
   const remindedThisMonth = g => String(reminderLog[g.sponsor.id]?.at || '').slice(0, 7) === thisMonth;
@@ -56,6 +60,13 @@ export default function Reminders({ orphans, sponsors, payments = [], reminderLo
   const key = `${filter}|${q}|${chosenMonth}|${kind}|${payState}`;
   const view = paginate(visible, page.key === key ? page.n : 1, PAGE_SIZE);
   const queue = visible.filter(g => actionable(g) && normalizePhone(g.sponsor.phone));
+  const selectable = visible.filter(actionable);
+  const chosen = selectable.filter(g => selected.has(g.sponsor.id));
+  const allChosen = selectable.length > 0 && chosen.length === selectable.length;
+  const toggle = id => setSelected(cur => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const toggleAll = () => setSelected(allChosen ? new Set() : new Set(selectable.map(g => g.sponsor.id)));
+  const markMany = async channel => { setBusy(true); try { await onMarkMany?.(chosen, channel); setSelected(new Set()); setMarkDialog(false); } finally { setBusy(false); } };
+  const sendApi = async () => { setBusy(true); try { setApiResult(await onSendApi?.(chosen)); } catch (error) { setApiResult({ error: error.message }); } finally { setBusy(false); } };
   const tiles = [
     { label: 'Perlu dibayar', value: counts.due, tone: 'text-amber-600 bg-amber-50' },
     { label: 'Tertunggak', value: counts.overdue, tone: 'text-rose-600 bg-rose-50' },
@@ -82,11 +93,24 @@ export default function Reminders({ orphans, sponsors, payments = [], reminderLo
           <div className="relative"><Search size={16} className="absolute left-3 top-3 text-slate-400" /><input aria-label="Cari peringatan" className="input w-56 !pl-9" placeholder="Cari penaja atau anak..." value={query} onChange={e => setQuery(e.target.value)} /></div>
         </div>
       </div>
+      {selectable.length > 0 && <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-3">
+        <label className="flex items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" aria-label="Pilih semua penaja" checked={allChosen} onChange={toggleAll} className="h-4 w-4 accent-[#135d6f]" />Pilih semua ({selectable.length})</label>
+        {chosen.length > 0 && <>
+          <span className="text-xs font-semibold text-[#135d6f]" role="status">{chosen.length} penaja dipilih</span>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <button type="button" disabled={!apiEnabled || busy} onClick={sendApi} title={apiEnabled ? 'Hantar templat WhatsApp kepada penaja yang dipilih' : 'API WhatsApp belum disambungkan'} className="btn btn-primary !px-3 !py-2 text-xs disabled:opacity-40"><Send size={14} />Hantar melalui API WhatsApp</button>
+            <button type="button" onClick={() => setBulk({ skipReminded: false, only: chosen })} className="btn btn-light !px-3 !py-2 text-xs"><MessageCircle size={14} />Ingatkan satu demi satu</button>
+            <button type="button" onClick={() => setMarkDialog(true)} className="btn btn-light !px-3 !py-2 text-xs"><Check size={14} />Tandakan sudah diingatkan</button>
+            <button type="button" onClick={() => setSelected(new Set())} className="text-xs font-semibold text-slate-400 hover:text-slate-600">Kosongkan</button>
+          </div>
+        </>}
+      </div>}
       <div className="divide-y divide-slate-100">{view.rows.map(g => {
         const phone = normalizePhone(g.sponsor.phone);
         const last = reminderLog[g.sponsor.id];
         const sentNow = remindedThisMonth(g);
         return <div key={g.sponsor.id} className="flex flex-col gap-4 p-5 lg:flex-row lg:items-start">
+          {actionable(g) ? <input type="checkbox" aria-label={`Pilih ${g.sponsor.name}`} checked={selected.has(g.sponsor.id)} onChange={() => toggle(g.sponsor.id)} className="mt-1 h-4 w-4 shrink-0 accent-[#135d6f]" /> : <span className="hidden w-4 shrink-0 lg:block" />}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold">{g.sponsor.name}</p>
               {g.overdue && <span className="status bg-rose-50 text-rose-600">Tertunggak</span>}{g.due && <span className="status status-expiring">Perlu dibayar</span>}{g.expiry && <span className="status bg-teal-50 text-teal-600">Hampir tamat</span>}{g.paid && !g.due && !g.overdue && <span className="status status-active">Sudah bayar</span>}</div>
@@ -108,7 +132,9 @@ export default function Reminders({ orphans, sponsors, payments = [], reminderLo
       {!visible.length && <div className="p-12 text-center"><Check className="mx-auto text-emerald-500" /><p className="mt-3 text-sm font-semibold">{base.length ? 'Tiada penaja untuk penapis ini' : 'Tiada peringatan untuk bulan ini'}</p></div>}
       {visible.length > PAGE_SIZE && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3"><p className="text-[11px] text-slate-400">Menunjukkan {view.from}–{view.to} daripada {visible.length} penaja</p><Pagination page={view.page} pageCount={view.pages} onPageChange={n => setPage({ key, n })} label="Halaman peringatan" /></div>}
     </div>
-    {bulk && <BulkReminder groups={visible.filter(g => actionable(g) && normalizePhone(g.sponsor.phone))} skipReminded={bulk.skipReminded} wasReminded={remindedThisMonth} today={today} onSent={g => onSent?.(g, 'whatsapp')} onClose={() => setBulk(null)} />}
+    {bulk && <BulkReminder groups={(bulk.only || visible).filter(g => actionable(g) && normalizePhone(g.sponsor.phone))} skipReminded={bulk.skipReminded} wasReminded={remindedThisMonth} today={today} onSent={g => onSent?.(g, 'whatsapp')} onClose={() => setBulk(null)} />}
+    {markDialog && <MarkRemindedDialog count={chosen.length} busy={busy} onConfirm={markMany} onClose={() => setMarkDialog(false)} />}
+    {apiResult && <ApiResultDialog result={apiResult} chosen={chosen} onClose={() => { if (!apiResult.error && apiResult.configured !== false) setSelected(new Set()); setApiResult(null); }} />}
     {compose && <ReminderComposer key={`${compose.group.sponsor.id}-${compose.channel}`} group={compose.group} channel={compose.channel} today={today} onClose={() => setCompose(null)} onSent={() => { onSent?.(compose.group, compose.channel); setCompose(null); }} />}
   </div>;
 }
@@ -162,6 +188,38 @@ export function BulkReminder({ groups, skipReminded = true, wasReminded = () => 
         </div>
       </>}
       {finished && <div className="mt-5"><p className="text-sm text-slate-600"><strong>{done.sent}</strong> penaja dibuka di WhatsApp dan direkodkan sebagai diingatkan. {done.skipped > 0 && <><strong>{done.skipped}</strong> dilangkau.</>}</p><p className="mt-2 text-[11px] text-slate-400">Ingat: tekan Send di WhatsApp untuk setiap mesej yang dibuka.</p><div className="mt-5 flex justify-end"><button type="button" onClick={onClose} className="btn btn-primary text-xs">Tutup</button></div></div>}
+    </div>
+  </div>;
+}
+
+/** Record that the chosen sponsors were reminded (for example after reminding them by phone), so the page stops chasing them this month. */
+export function MarkRemindedDialog({ count, busy, onConfirm, onClose }) {
+  const [channel, setChannel] = useState('whatsapp');
+  return <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Tandakan sudah diingatkan" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <h2 className="text-lg font-bold">Tandakan sudah diingatkan</h2>
+      <p className="mt-2 text-sm text-slate-600">{count} penaja akan direkodkan sebagai sudah diingatkan hari ini. Tiada mesej dihantar melalui langkah ini.</p>
+      <label className="mt-4 block text-xs font-semibold text-slate-600">Peringatan dibuat melalui<select aria-label="Saluran peringatan" className="input mt-1.5" value={channel} onChange={e => setChannel(e.target.value)}><option value="whatsapp">WhatsApp</option><option value="email">Emel</option><option value="phone">Telefon atau cara lain</option></select></label>
+      <div className="mt-5 flex justify-end gap-2"><button type="button" onClick={onClose} className="btn btn-light text-xs">Batal</button><button type="button" disabled={busy} onClick={() => onConfirm(channel)} className="btn btn-primary text-xs disabled:opacity-50"><Check size={15} />Tandakan {count} penaja</button></div>
+    </div>
+  </div>;
+}
+
+/** What happened after "Hantar melalui API WhatsApp": nothing sent yet, an error, or a count with the failures listed. */
+export function ApiResultDialog({ result, chosen, onClose }) {
+  const names = new Map(chosen.map(g => [g.sponsor.id, g.sponsor.name]));
+  const failed = (result.results || []).filter(r => !r.ok);
+  const sent = (result.results || []).length - failed.length;
+  return <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Hasil penghantaran API" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <h2 className="text-lg font-bold">Hantar melalui API WhatsApp</h2>
+      {result.error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{result.error}</p>}
+      {!result.error && result.configured === false && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">API WhatsApp belum disambungkan di pelayan, jadi tiada mesej dihantar. Sambungkan penyedia dalam fungsi <code>send-reminders</code> (lihat docs/whatsapp-api.md).</p>}
+      {!result.error && result.configured !== false && <>
+        <p className="mt-3 text-sm text-slate-600"><strong>{sent}</strong> mesej dihantar dan direkodkan sebagai sudah diingatkan.{failed.length > 0 && <> <strong>{failed.length}</strong> gagal:</>}</p>
+        {failed.length > 0 && <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-xs text-rose-700">{failed.map(r => <li key={`${r.sponsorId}-${r.error}`}>{names.get(r.sponsorId) || r.sponsorId}: {r.error || 'Gagal'}</li>)}</ul>}
+      </>}
+      <div className="mt-5 flex justify-end"><button type="button" onClick={onClose} className="btn btn-primary text-xs">Tutup</button></div>
     </div>
   </div>;
 }

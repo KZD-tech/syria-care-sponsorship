@@ -70,3 +70,22 @@ describe('jenis penaja dan saiz halaman', () => {
     expect(filterSponsorRows(rows, { ...base, type: 'all' })).toHaveLength(3);
   });
 });
+
+import { sponsorStanding } from './sponsorRows';
+
+describe('status penaja', () => {
+  const T = '2026-11-15';
+  const kid = (extra = {}) => ({ sponsorId: 1, startDate: '2026-06-10', endDate: '2027-06-09', ...extra });
+  it('reports active sponsors with their payment state this month', () => {
+    const s = sponsorStanding({ id: 1 }, [kid({ lastPaymentDate: '2026-11-02' }), kid()], T);
+    expect(s).toMatchObject({ key: 'active', label: 'Aktif', nextEnd: '2027-06-09' });
+    expect(s.payment.label).toBe('1 belum dibayar bulan ini');
+    expect(sponsorStanding({ id: 1 }, [kid({ lastPaymentDate: '2026-11-02' })], T).payment.label).toBe('Bayaran bulan ini lengkap');
+  });
+  it('distinguishes about-to-end, no running sponsorship, no children and a disabled account', () => {
+    expect(sponsorStanding({ id: 1 }, [kid({ endDate: '2027-01-10' })], T).key).toBe('expiring');
+    expect(sponsorStanding({ id: 1 }, [kid({ endDate: '2026-01-10' })], T).key).toBe('inactive');
+    expect(sponsorStanding({ id: 1 }, [], T).key).toBe('none');
+    expect(sponsorStanding({ id: 1, active: false }, [kid()], T)).toMatchObject({ key: 'disabled', label: 'Dinyahaktifkan' });
+  });
+});

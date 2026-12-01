@@ -49,3 +49,53 @@ describe('Peringatan', () => {
     expect(within(dialog).getByText(/dibuka di WhatsApp/)).toBeTruthy();
   });
 });
+
+describe('Peringatan pukal', () => {
+  const pick = name => fireEvent.click(screen.getByLabelText(`Pilih ${name}`));
+
+  it('selects sponsors, marks them as reminded in one go with the chosen channel', async () => {
+    const onMarkMany = vi.fn().mockResolvedValue();
+    setup({ onMarkMany });
+    expect(screen.queryByText(/penaja dipilih/)).toBeNull();
+    fireEvent.click(screen.getByLabelText('Pilih semua penaja'));
+    expect(screen.getByRole('status').textContent).toMatch(/2 penaja dipilih/); // Siti and Tanpa Telefon; Ahmad has paid
+    fireEvent.click(screen.getByRole('button', { name: /Tandakan sudah diingatkan/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Tandakan sudah diingatkan' });
+    fireEvent.change(within(dialog).getByLabelText('Saluran peringatan'), { target: { value: 'phone' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Tandakan 2 penaja/ }));
+    await vi.waitFor(() => expect(onMarkMany).toHaveBeenCalledTimes(1));
+    expect(onMarkMany.mock.calls[0][0].map(g => g.sponsor.name).sort()).toEqual(['Siti', 'Tanpa Telefon']);
+    expect(onMarkMany.mock.calls[0][1]).toBe('phone');
+  });
+
+  it('keeps the API button off until the API is connected', () => {
+    setup();
+    pick('Siti');
+    expect(screen.getByRole('button', { name: /Hantar melalui API WhatsApp/ }).disabled).toBe(true);
+  });
+
+  it('sends the chosen sponsors through the API and lists the ones that failed', async () => {
+    const onSendApi = vi.fn().mockResolvedValue({ configured: true, results: [{ sponsorId: 2, ok: true }, { sponsorId: 3, ok: false, error: 'Tiada nombor telefon yang sah.' }] });
+    setup({ onSendApi, apiEnabled: true });
+    fireEvent.click(screen.getByLabelText('Pilih semua penaja'));
+    fireEvent.click(screen.getByRole('button', { name: /Hantar melalui API WhatsApp/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Hasil penghantaran API' });
+    expect(dialog.textContent).toMatch(/1 mesej dihantar dan direkodkan/);
+    expect(within(dialog).getByText(/Tanpa Telefon: Tiada nombor telefon yang sah/)).toBeTruthy();
+    expect(onSendApi.mock.calls[0][0]).toHaveLength(2);
+  });
+
+  it('explains when the API is not connected on the server', async () => {
+    setup({ onSendApi: vi.fn().mockResolvedValue({ configured: false, results: [] }), apiEnabled: true });
+    pick('Siti');
+    fireEvent.click(screen.getByRole('button', { name: /Hantar melalui API WhatsApp/ }));
+    expect((await screen.findByRole('dialog', { name: 'Hasil penghantaran API' })).textContent).toMatch(/belum disambungkan/);
+  });
+
+  it('reminds only the chosen sponsors one by one', () => {
+    setup();
+    pick('Siti');
+    fireEvent.click(screen.getByRole('button', { name: /Ingatkan satu demi satu/ }));
+    expect(within(screen.getByRole('dialog', { name: 'Ingatkan semua penaja' })).getByText(/Penaja 1 daripada 1/)).toBeTruthy();
+  });
+});
