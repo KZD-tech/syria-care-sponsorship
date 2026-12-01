@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Archive, Loader2, Trash2, UserCheck } from 'lucide-react';
 import { fetchSponsorUsage } from './dbWrite';
+import ConfirmDialog from './ui/ConfirmDialog.jsx';
 
 const LABELS = { children: 'anak tajaan', payments: 'rekod bayaran', history: 'rekod sejarah tajaan', consents: 'surat persetujuan', notes: 'catatan' };
 
@@ -22,15 +23,10 @@ export default function SponsorManage({ sponsor, canDelete, onSetActive, onDelet
   const empty = usage !== null && usage !== undefined && !used;
 
   const run = async (kind, action) => { setBusy(kind); setError(''); try { await action(); } catch (e) { setError(e.message); } setBusy(''); };
-  const toggle = () => {
-    const question = active
-      ? `Nyahaktifkan ${sponsor.name}? Penaja tidak boleh log masuk dan tidak boleh dipilih untuk anak baharu. Semua rekod kekal.`
-      : `Aktifkan semula ${sponsor.name}?`;
-    if (window.confirm(question)) run('toggle', () => onSetActive(sponsor, !active));
-  };
-  const remove = () => {
-    if (window.confirm(`Padam ${sponsor.name} secara kekal? Tindakan ini tidak boleh dibatalkan.`)) run('delete', () => onDelete(sponsor));
-  };
+  const [ask, setAsk] = useState(null); // 'toggle' | 'delete': which confirmation is open
+  const toggle = () => setAsk('toggle');
+  const remove = () => setAsk('delete');
+  const confirmed = () => { const kind = ask; setAsk(null); if (kind === 'toggle') run('toggle', () => onSetActive(sponsor, !active)); else run('delete', () => onDelete(sponsor)); };
 
   return <section className="card p-5 sm:p-6" aria-label="Urus penaja">
     <div className="flex items-start gap-2"><Archive size={18} className="mt-0.5 text-slate-500" /><div>
@@ -45,5 +41,7 @@ export default function SponsorManage({ sponsor, canDelete, onSetActive, onDelet
     </div>
     {canDelete && !empty && usage !== null && <p className="mt-2 text-[11px] text-slate-400">Padam hanya tersedia untuk penaja tanpa anak, bayaran, sejarah, surat persetujuan atau catatan.</p>}
     {!canDelete && <p className="mt-2 text-[11px] text-slate-400">Hanya admin utama boleh memadam penaja.</p>}
+    {ask === 'toggle' && <ConfirmDialog title={active ? `Nyahaktifkan ${sponsor.name}?` : `Aktifkan semula ${sponsor.name}?`} message={active ? 'Penaja tidak boleh log masuk dan tidak boleh dipilih untuk anak baharu. Semua rekod kekal.' : 'Penaja boleh log masuk semula dan dipilih untuk anak baharu.'} confirmLabel={active ? 'Nyahaktifkan' : 'Aktifkan semula'} onConfirm={confirmed} onCancel={() => setAsk(null)} />}
+    {ask === 'delete' && <ConfirmDialog tone="danger" title={`Padam ${sponsor.name}?`} message="Penaja ini akan dipadam secara kekal. Tindakan ini tidak boleh dibatalkan." confirmLabel="Padam penaja" onConfirm={confirmed} onCancel={() => setAsk(null)} />}
   </section>;
 }

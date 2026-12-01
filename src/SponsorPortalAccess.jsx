@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KeyRound, Loader2, Mail } from 'lucide-react';
 import { loadPortalStatus, portalAction, portalState } from './portalApi';
+import ConfirmDialog from './ui/ConfirmDialog.jsx';
 
 const STATES = {
   none: ['Belum dijemput', 'bg-slate-100 text-slate-600', 'Penaja belum mempunyai akses log masuk.'],
@@ -14,13 +15,13 @@ const when = iso => (iso ? new Date(iso).toLocaleDateString('ms-MY', { day: 'num
 export default function SponsorPortalAccess({ sponsor, onNotify, load = loadPortalStatus, act = portalAction }) {
   const [info, setInfo] = useState(null);
   const [busy, setBusy] = useState('');
+  const [askRevoke, setAskRevoke] = useState(null); // the "done" text while the confirmation is open
   const [error, setError] = useState('');
 
   const refresh = useCallback(() => load(sponsor.id).then(setInfo).catch(() => setInfo({})), [load, sponsor.id]);
   useEffect(() => { refresh(); }, [refresh]);
 
   const run = async (action, doneText) => {
-    if (action === 'revoke' && !window.confirm(`Nyahaktifkan akses portal ${sponsor.name}? Mereka tidak boleh log masuk sehingga dijemput semula.`)) return;
     setBusy(action); setError('');
     try { await act(action, sponsor.id); onNotify?.(doneText); await refresh(); } catch (e) { setError(e.message); }
     setBusy('');
@@ -29,7 +30,7 @@ export default function SponsorPortalAccess({ sponsor, onNotify, load = loadPort
   const state = portalState(info || {});
   const [label, tone, note] = STATES[state];
   const hasEmail = Boolean(String(sponsor.email || '').trim());
-  const button = (action, text, doneText, cls = 'btn btn-light') => <button type="button" disabled={Boolean(busy)} onClick={() => run(action, doneText)} className={`${cls} text-xs`}>{busy === action ? <Loader2 size={14} className="animate-spin" /> : null}{text}</button>;
+  const button = (action, text, doneText, cls = 'btn btn-light') => <button type="button" disabled={Boolean(busy)} onClick={() => (action === 'revoke' ? setAskRevoke(doneText) : run(action, doneText))} className={`${cls} text-xs`}>{busy === action ? <Loader2 size={14} className="animate-spin" /> : null}{text}</button>;
 
   return <section className="card p-5 sm:p-6" aria-label="Akses portal penaja">
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -48,5 +49,6 @@ export default function SponsorPortalAccess({ sponsor, onNotify, load = loadPort
       {state === 'disabled' && hasEmail && button('resend', 'Aktifkan semula dan jemput', 'Akses diaktifkan semula dan emel dihantar.', 'btn btn-primary')}
       {(state === 'invited' || state === 'active') && button('revoke', 'Nyahaktifkan akses', 'Akses portal dinyahaktifkan.', 'btn btn-light text-rose-600')}
     </div>}
+    {askRevoke && <ConfirmDialog tone="danger" title={`Nyahaktifkan akses portal ${sponsor.name}?`} message="Mereka tidak boleh log masuk sehingga dijemput semula." confirmLabel="Nyahaktifkan akses" onConfirm={() => { const text = askRevoke; setAskRevoke(null); run('revoke', text); }} onCancel={() => setAskRevoke(null)} />}
   </section>;
 }

@@ -24,7 +24,7 @@ function sidebarGroups({ role, canManage }) {
     ] },
     { label: 'Kewangan', items: [
       { id: 'payments', label: 'Bayaran Bulanan', icon: WalletCards },
-      { id: 'reminders', label: 'Peringatan Bayaran', icon: Bell },
+      { id: 'reminders', label: 'Peringatan', icon: Bell },
       { id: 'annualReport', label: 'Laporan Tahunan', icon: BarChart3 },
     ] },
     { label: 'Data dan dokumen', items: [
@@ -55,7 +55,7 @@ export default function Sidebar({ page, setPage, role, open, close, onLogout, co
     <div className={`fixed z-40 transition-[transform,width] duration-200 ease-out motion-reduce:transition-none max-md:inset-y-0 max-md:left-0 max-md:w-[280px] md:bottom-3 md:left-3 md:top-3 md:translate-x-0 ${open ? 'translate-x-0' : 'max-md:-translate-x-full'}`}
       style={desktop ? { width: rail ? SIDEBAR_WIDTH.collapsed : SIDEBAR_WIDTH.expanded } : undefined}>
       <aside aria-label="Menu utama" className="flex h-full flex-col overflow-hidden border border-slate-200/80 bg-white shadow-[0_8px_30px_-12px_rgba(19,93,111,.25)] max-md:rounded-r-2xl md:rounded-2xl">
-        <div className={`flex shrink-0 items-center bg-[#f1f6f7] [@media(max-height:760px)]:py-3 ${rail ? 'justify-center px-3 py-5' : 'justify-between px-5 py-5'}`}>
+        <div className={`flex shrink-0 items-center bg-[#f1f6f7] [@media(max-height:860px)]:py-3 ${rail ? 'justify-center px-3 py-5' : 'justify-between px-5 py-5'}`}>
           {rail
             ? <span className="grid h-[46px] w-[46px] place-items-center rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70"><img src="/syria-care-mark.png" alt="Syria Care" className="h-8 w-8 object-contain" /></span>
             : <div className="min-w-0"><img src="/syria-care-logo.png" alt="Syria Care" className="h-auto w-[168px] max-w-full" /><p className="mt-1.5 text-[9px] font-semibold tracking-[.14em] text-slate-400">SISTEM PENGURUSAN TAJAAN</p></div>}
