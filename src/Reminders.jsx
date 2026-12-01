@@ -22,8 +22,10 @@ const PAY_STATES = [{ value: 'unpaid', label: 'Belum bayar' }, { value: 'paid', 
 const UNPAID = new Set(['due', 'overdue']);
 
 /** Keep only the items a filter asks for, and recompute what the sponsor row shows. */
-function narrow(group, keep) {
-  const items = group.items.filter(keep);
+function narrow(group, keep, kind = 'all') {
+  // "Kontrak hampir tamat" is a renewal-only reminder and "Bayaran" a payment-only one: the other part is left out of the message and the email too.
+  const mask = r => (kind === 'contract' ? { ...r, payment: r.payment === 'paid' ? 'paid' : 'none' } : kind === 'payment' ? { ...r, expiry: false, ended: false } : r);
+  const items = group.items.filter(keep).map(mask);
   if (!items.length) return null;
   return { ...group, items, overdue: items.some(r => r.payment === 'overdue'), due: items.some(r => r.payment === 'due'), expiry: items.some(r => r.expiry), paid: items.some(r => r.payment === 'paid'),
     total: items.filter(r => UNPAID.has(r.payment)).reduce((sum, r) => sum + Number(r.amount || 0), 0) };
@@ -52,7 +54,7 @@ export default function Reminders({ orphans, sponsors, payments = [], reminderLo
 
   const payMatch = r => (payState === 'any' ? r.payment !== 'none' : payState === 'paid' ? r.payment === 'paid' : UNPAID.has(r.payment));
   const keep = r => (kind === 'contract' ? r.expiry : kind === 'payment' ? payMatch(r) : payMatch(r) || r.expiry);
-  const groups = useMemo(() => base.map(g => narrow(g, keep)).filter(Boolean), [base, kind, payState]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => base.map(g => narrow(g, keep, kind)).filter(Boolean), [base, kind, payState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const counts = {
     due: base.reduce((n, g) => n + g.items.filter(r => r.payment === 'due').length, 0),

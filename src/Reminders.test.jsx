@@ -122,3 +122,31 @@ describe('Peringatan: buka profil penaja', () => {
     expect(onOpenSponsor).toHaveBeenCalledWith(sponsors[1]);
   });
 });
+
+describe('Peringatan: sambung tajaan sahaja', () => {
+  it('leaves the payment part out of the renewal reminder, and the renewal part out of a payment reminder', async () => {
+    // unpaid AND contract ending: both reasons apply to the same child
+    const ending = [{ id: 'AY-9', name: 'Zain', sponsorId: 1, startDate: '2026-06-10', endDate: '2027-01-10', durationMonths: 12, monthlyAmount: 300, typeOfPayment: 'MANUAL' }];
+    const { reminderEmailData } = await import('./emailApi');
+    const seen = [];
+    const onSendEmail = vi.fn(async groups => { groups.forEach(g => seen.push(reminderEmailData(g, T))); return { configured: true, results: [] }; });
+    render(<Reminders orphans={ending} sponsors={sponsors} payments={[]} onPay={() => {}} onSent={() => {}} onSendEmail={onSendEmail} emailEnabled today={T} />);
+
+    fireEvent.click(within(screen.getByLabelText('Jenis peringatan')).getByRole('button', { name: 'Kontrak hampir tamat' }));
+    fireEvent.click(screen.getByLabelText('Pilih semua penaja'));
+    fireEvent.click(screen.getByRole('button', { name: /Hantar emel berjenama/ }));
+    await screen.findByRole('dialog', { name: 'Hasil penghantaran API' });
+    expect(seen[0].payments).toEqual([]);
+    expect(seen[0].contracts.map(c => c.code)).toEqual(['AY-9']);
+
+    cleanup();
+    seen.length = 0;
+    render(<Reminders orphans={ending} sponsors={sponsors} payments={[]} onPay={() => {}} onSent={() => {}} onSendEmail={onSendEmail} emailEnabled today={T} />);
+    fireEvent.click(within(screen.getByLabelText('Jenis peringatan')).getByRole('button', { name: 'Bayaran' }));
+    fireEvent.click(screen.getByLabelText('Pilih semua penaja'));
+    fireEvent.click(screen.getByRole('button', { name: /Hantar emel berjenama/ }));
+    await screen.findByRole('dialog', { name: 'Hasil penghantaran API' });
+    expect(seen[0].contracts).toEqual([]);
+    expect(seen[0].payments.map(p => p.code)).toEqual(['AY-9']);
+  });
+});
