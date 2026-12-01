@@ -1,4 +1,5 @@
-import { getSponsorshipStatus } from './domain';
+import { getSponsorshipStatus, TODAY } from './domain';
+import { monthPaid } from './orphanFilters';
 
 export const sponsorCode = id => /^\d+$/.test(String(id)) ? `P-${String(id).padStart(3, '0')}` : `P-${String(id).slice(0, 6).toUpperCase()}`;
 
@@ -54,3 +55,22 @@ export function sortSponsorRows(rows, key, dir) {
   });
 }
 
+
+const STANDING = {
+  disabled: { label: 'Dinyahaktifkan', tone: 'bg-rose-50 text-rose-700' },
+  none: { label: 'Tiada anak tajaan', tone: 'bg-slate-100 text-slate-600' },
+  inactive: { label: 'Tiada tajaan aktif', tone: 'bg-slate-100 text-slate-600' },
+  expiring: { label: 'Hampir tamat', tone: 'bg-amber-50 text-amber-700' },
+  active: { label: 'Aktif', tone: 'bg-emerald-50 text-emerald-700' },
+};
+
+/** Where a sponsor stands now: account state, sponsorship state, the next contract end and this month's payments. */
+export function sponsorStanding(sponsor, children, today = TODAY) {
+  const statuses = children.map(o => getSponsorshipStatus(o, today));
+  const key = sponsor?.active === false ? 'disabled' : !children.length ? 'none' : statuses.includes('active') ? 'active' : statuses.includes('expiring') ? 'expiring' : 'inactive';
+  const nextEnd = children.filter(o => o.endDate && getSponsorshipStatus(o, today) !== 'inactive' && o.status !== 'tabung_yatim').map(o => o.endDate).sort()[0] || '';
+  const due = children.map(o => monthPaid(o, today)).filter(state => state !== 'none');
+  const unpaid = due.filter(state => state === 'unpaid').length;
+  const payment = !due.length ? null : unpaid ? { label: `${unpaid} belum dibayar bulan ini`, tone: 'bg-amber-50 text-amber-700' } : { label: 'Bayaran bulan ini lengkap', tone: 'bg-emerald-50 text-emerald-700' };
+  return { key, ...STANDING[key], nextEnd, payment };
+}
