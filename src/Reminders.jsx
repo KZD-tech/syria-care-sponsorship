@@ -29,7 +29,7 @@ function narrow(group, keep) {
 }
 const actionable = g => g.items.some(r => UNPAID.has(r.payment) || r.expiry);
 
-export default function Reminders({ orphans, sponsors, payments = [], reminderLog = {}, onPay, onSent, onMarkMany, onSendApi, apiEnabled = false, preset = null, onPresetUsed, today = TODAY }) {
+export default function Reminders({ orphans, sponsors, payments = [], reminderLog = {}, onPay, onSent, onMarkMany, onSendApi, onOpenSponsor, apiEnabled = false, preset = null, onPresetUsed, today = TODAY }) {
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
   const [kind, setKind] = useState(preset?.kind || 'all');
@@ -117,7 +117,7 @@ export default function Reminders({ orphans, sponsors, payments = [], reminderLo
         return <div key={g.sponsor.id} className="flex flex-col gap-4 p-5 lg:flex-row lg:items-start">
           {actionable(g) ? <input type="checkbox" aria-label={`Pilih ${g.sponsor.name}`} checked={selected.has(g.sponsor.id)} onChange={() => toggle(g.sponsor.id)} className="mt-1 h-4 w-4 shrink-0 accent-[#135d6f]" /> : <span className="hidden w-4 shrink-0 lg:block" />}
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold">{g.sponsor.name}</p>
+            <div className="flex flex-wrap items-center gap-2">{onOpenSponsor ? <button type="button" onClick={() => onOpenSponsor(g.sponsor)} title="Buka profil penaja" className="text-left text-sm font-semibold text-slate-800 underline-offset-2 hover:text-[#135d6f] hover:underline">{g.sponsor.name}</button> : <p className="text-sm font-semibold">{g.sponsor.name}</p>}
               {g.overdue && <span className="status bg-rose-50 text-rose-600">Tertunggak</span>}{g.due && <span className="status status-expiring">Perlu dibayar</span>}{g.expiry && <span className="status bg-teal-50 text-teal-600">Hampir tamat</span>}{g.paid && !g.due && !g.overdue && <span className="status status-active">Sudah bayar</span>}</div>
             <p className="mt-1 text-xs text-slate-500">{phone ? formatPhone(phone) : <span className="text-amber-600">Tiada nombor WhatsApp sah{g.sponsor.phone ? ` (${g.sponsor.phone})` : ''}</span>}{g.sponsor.email ? ` · ${g.sponsor.email}` : ''}</p>
             <ul className="mt-2 space-y-1">{g.items.map(r => <li key={r.orphan.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">

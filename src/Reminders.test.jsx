@@ -113,3 +113,12 @@ describe('Peringatan: bilangan penaja sehalaman', () => {
     expect([...screen.getByLabelText('Bilangan penaja sehalaman').options].map(o => o.value)).toEqual(['15', '50', '100', '500']);
   });
 });
+
+describe('Peringatan: buka profil penaja', () => {
+  it('opens the sponsor profile from the name', () => {
+    const onOpenSponsor = vi.fn();
+    render(<Reminders orphans={orphans} sponsors={sponsors} payments={[]} onPay={() => {}} onSent={() => {}} onOpenSponsor={onOpenSponsor} today={T} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Siti' }));
+    expect(onOpenSponsor).toHaveBeenCalledWith(sponsors[1]);
+  });
+});
