@@ -249,8 +249,7 @@ export async function generateProfilePDF(orphan, sponsor = {}, signature = null)
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(15);
   doc.setTextColor(...TEAL);
-  const year = (orphan.startDate || '').slice(0, 4) || String(new Date().getFullYear());
-  doc.text(`PROFIL ANAK YATIM ${year}`, px(806), px(35), { angle: -90, charSpace: 1 });
+  doc.text('PROFIL ANAK YATIM', px(806), px(35), { angle: -90, charSpace: 1 }); // no year: Syria Care asked for it to be removed
 
   // nama
   doc.setTextColor(...WHITE);
@@ -447,7 +446,7 @@ export async function generateProfilePDF(orphan, sponsor = {}, signature = null)
   const ref = [upper(orphan.scCode || orphan.id), upper(sponsor.code || sponsor.id)].filter(Boolean).join('/');
   doc.text(`RUJUKAN: ${ref}`, px(787), px(1134), { align: 'right' });
 
-  doc.setProperties({ title: `Profil ${orphan.name || 'Anak Yatim'} (${orphan.scCode || orphan.id || ''})`.replace(' ()', ''), subject: `Profil Anak Yatim ${year}`, author: 'Syria Care' });
+  doc.setProperties({ title: `Profil ${orphan.name || 'Anak Yatim'} (${orphan.scCode || orphan.id || ''})`.replace(' ()', ''), subject: 'Profil Anak Yatim', author: 'Syria Care' });
   return doc;
 }
 

@@ -32,7 +32,7 @@ function sidebarGroups({ role, canManage }) {
       { id: 'updates', label: 'Laporan Perkembangan', icon: GraduationCap },
       { id: 'consents', label: 'Surat Persetujuan', icon: FileSignature },
     ] },
-    ...(canManage ? [{ label: 'Pentadbiran', items: [{ id: 'staff', label: 'Team Syria Care', icon: UserCog }, { id: 'activityLog', label: 'Log Aktiviti', icon: History }] }] : []),
+    ...(canManage ? [{ label: 'Pentadbiran', items: [{ id: 'staff', label: 'Pasukan Syria Care', icon: UserCog }, { id: 'activityLog', label: 'Log Aktiviti', icon: History }] }] : []),
   ];
 }
 

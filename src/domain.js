@@ -15,11 +15,18 @@ function addDays(date, days) {
   return toIso(new Date(year, month - 1, day + days));
 }
 
-/** 'active' | 'expiring' (ends within 30 days) | 'inactive' (no end date or already ended). */
+/** A sponsorship counts as "about to end" this many days before its end date (contract reminders start then). */
+export const EXPIRY_WARNING_DAYS = 60;
+
+/**
+ * 'active' | 'expiring' (ends within 60 days) | 'inactive' (no end date or already ended).
+ * Tabung Yatim children are sponsored from Syria Care's own fund, so they are always active.
+ */
 export function getSponsorshipStatus(orphan, today = TODAY) {
+  if (orphan?.status === 'tabung_yatim') return 'active';
   const end = orphan?.endDate;
   if (!end || end < today) return 'inactive';
-  return end <= addDays(today, 30) ? 'expiring' : 'active';
+  return end <= addDays(today, EXPIRY_WARNING_DAYS) ? 'expiring' : 'active';
 }
 
 const STATUS_ORDER = { expiring: 0, inactive: 1, active: 2 };

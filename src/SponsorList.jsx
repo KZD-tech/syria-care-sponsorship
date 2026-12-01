@@ -3,6 +3,7 @@ import { ArrowUpRight, ChevronDown, ChevronUp, HeartHandshake, Pencil, Plus, Sea
 import ExportMenu from './ExportMenu.jsx';
 import SegmentedControl from './ui/SegmentedControl.jsx';
 import Pagination from './ui/Pagination.jsx';
+import PageSizeSelect from './ui/PageSizeSelect.jsx';
 import EmptyState from './ui/EmptyState.jsx';
 import { paginate } from './masterlistStats';
 import { exportToCSV, exportToExcel, exportFilename, exportErrorText, SPONSOR_COLUMNS } from './export.js';
@@ -15,7 +16,7 @@ const CONTACT_OPTIONS = [{ value: 'all', label: 'Semua' }, { value: 'no-email', 
 const SORT_OPTIONS = [{ value: 'name', label: 'Nama' }, { value: 'children', label: 'Bilangan anak' }, { value: 'commitment', label: 'Komitmen bulanan' }, { value: 'nextEnd', label: 'Tarikh tamat terdekat' }];
 
 const formatDate = date => date ? new Date(`${date}T00:00:00`).toLocaleDateString('ms-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
-const INITIAL = { search: '', status: 'all', children: 'all', ngo: 'all', mode: 'all', contact: 'all', archived: false };
+const INITIAL = { search: '', status: 'all', children: 'all', ngo: 'all', mode: 'all', contact: 'all', type: 'all', archived: false };
 
 export default function SponsorList({ sponsors, orphans, onAdd, onEdit, onHistory, onNotify }) {
   const [f, setF] = useState(INITIAL);
@@ -28,9 +29,10 @@ export default function SponsorList({ sponsors, orphans, onAdd, onEdit, onHistor
   const visible = useMemo(() => sortSponsorRows(filterSponsorRows(rows, f), sortKey, sortDir), [rows, f, sortKey, sortDir]);
   const filtered = JSON.stringify(f) !== JSON.stringify(INITIAL);
   const statusCounts = useMemo(() => rows.reduce((acc, r) => { acc[r.status] = (acc[r.status] || 0) + 1; return acc; }, {}), [rows]);
-  const pageKey = JSON.stringify([f, sortKey, sortDir]);
+  const [pageSize, setPageSize] = useState(25);
+  const pageKey = JSON.stringify([f, sortKey, sortDir, pageSize]);
   const [pageState, setPageState] = useState({ key: pageKey, page: 1 });
-  const view = paginate(visible, pageState.key === pageKey ? pageState.page : 1, 25);
+  const view = paginate(visible, pageState.key === pageKey ? pageState.page : 1, pageSize);
 
   const exportRows = () => visible.map(({ sponsor, children, commitment }) => ({ ...sponsor, monthly: commitment || sponsor.monthly, childrenCount: children.length, childrenIds: children.map(o => o.id).join(' ') }));
   const notifyExport = count => onNotify?.(`Data dieksport: ${count} rekod`);
@@ -48,6 +50,7 @@ export default function SponsorList({ sponsors, orphans, onAdd, onEdit, onHistor
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">Anak ditaja<select aria-label="Tapis bilangan anak" value={f.children} onChange={e => set({ children: e.target.value })} className="input !w-auto !py-2 text-xs">{CHILD_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">NGO<select aria-label="Tapis NGO penaja" value={f.ngo} onChange={e => set({ ngo: e.target.value })} className="input !w-auto !py-2 text-xs"><option value="all">Semua NGO</option>{ngoOptions.map(v => <option key={v} value={v}>{v}</option>)}</select></label>
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">Mod bayaran<select aria-label="Tapis mod bayaran penaja" value={f.mode} onChange={e => set({ mode: e.target.value })} className="input !w-auto !py-2 text-xs"><option value="all">Semua mod</option>{modeOptions.map(v => <option key={v} value={v}>{v}</option>)}</select></label>
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-500">Jenis penaja<select aria-label="Tapis jenis penaja" value={f.type} onChange={e => set({ type: e.target.value })} className="input !w-auto !py-2 text-xs"><option value="all">Semua</option><option value="Individu">Individu</option><option value="Berkumpulan">Berkumpulan</option></select></label>
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">Hubungan<select aria-label="Tapis maklumat hubungan" value={f.contact} onChange={e => set({ contact: e.target.value })} className="input !w-auto !py-2 text-xs">{CONTACT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500"><input type="checkbox" checked={f.archived} onChange={e => set({ archived: e.target.checked })} />Tunjuk penaja dinyahaktifkan</label>
         {filtered && <button onClick={() => setF(INITIAL)} className="text-xs font-semibold text-teal-600 hover:text-teal-800">Set semula penapis</button>}
@@ -66,10 +69,10 @@ export default function SponsorList({ sponsors, orphans, onAdd, onEdit, onHistor
           <td className="px-3 py-3.5 2xl:px-4 text-sm font-semibold text-slate-700">{commitment ? <span className="whitespace-nowrap">RM {commitment.toLocaleString()}</span> : <span className="font-normal text-slate-300">—</span>}</td>
           <td className="px-3 py-3.5 2xl:px-4 text-xs text-slate-600">{formatDate(nextEnd)}</td>
           <td className="px-3 py-3.5 2xl:px-4"><span className={`status status-${status}`} title={status === "inactive" ? "Tiada tajaan aktif" : undefined}>{STATUS_LABEL[status]}</span></td>
-          <td className="px-3 py-3.5 2xl:px-4"><div className="flex justify-end gap-1"><button aria-label={`Lihat profil ${s.name}`} title="Lihat profil dan sejarah" onClick={() => onHistory(s)} className="rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-600"><ArrowUpRight size={16} /></button><button aria-label={`Edit penaja ${s.name}`} title="Edit maklumat penaja" onClick={() => onEdit(s)} className="rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-700"><Pencil size={15} /></button></div></td>
+          <td className="px-3 py-3.5 2xl:px-4"><div className="flex justify-end gap-1"><button aria-label={`Lihat profil ${s.name}`} title="Lihat profil dan sejarah" onClick={() => onHistory(s)} className="rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-600"><ArrowUpRight size={16} /></button><button aria-label={`Kemas kini penaja ${s.name}`} title="Kemas kini maklumat penaja" onClick={() => onEdit(s)} className="rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-700"><Pencil size={15} /></button></div></td>
         </tr>)}</tbody></table></div>
       {!visible.length && <EmptyState icon={<HeartHandshake size={22} strokeWidth={1.6} />} title="Tiada penaja ditemui" description={f.search ? `Tiada penaja sepadan dengan "${f.search}".` : 'Cuba tukar carian atau penapis.'} action={filtered && <button onClick={() => setF(INITIAL)} className="btn btn-light text-xs">Set semula penapis</button>} />}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3"><p className="text-[11px] text-slate-400">Menunjukkan {visible.length} daripada {rows.length} penaja</p><Pagination page={view.page} pageCount={view.pages} onPageChange={next => setPageState({ key: pageKey, page: next })} label="Halaman senarai penaja" /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3"><p className="text-[11px] text-slate-400">Menunjukkan {visible.length} daripada {rows.length} penaja</p><div className="flex flex-wrap items-center gap-4"><PageSizeSelect value={pageSize} onChange={setPageSize} total={visible.length} /><Pagination page={view.page} pageCount={view.pages} onPageChange={next => setPageState({ key: pageKey, page: next })} label="Halaman senarai penaja" /></div></div>
     </div>
   </div>;
 }

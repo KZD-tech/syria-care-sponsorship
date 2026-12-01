@@ -1,6 +1,7 @@
 // Writes from the app to Supabase. Every write is checked by Row Level Security on the server;
 // these helpers only map UI objects to table rows and turn database errors into clear messages.
 import { supabase } from './supabase';
+import { canonicalMode } from './orphanFilters';
 import { LINK_DAYS, consentSnapshot } from './consent';
 
 const text = value => { const t = String(value ?? '').trim(); return t || null; };
@@ -46,7 +47,7 @@ export function orphanToRow(o) {
     external_id: text(o.id), name: text(o.name), arabic_name: text(o.arabicName), photo_id: text(o.photoId),
     ngo_id: o.ngoId || null, ngo: text(o.ngo)?.toUpperCase() ?? null, sc_code: text(o.scCode), gender: o.gender === 'Perempuan' ? 'Perempuan' : 'Lelaki',
     year_of_birth: numberOrNull(o.yearOfBirth), father_name: text(o.fatherName), mother_name: text(o.motherName), location: text(o.location),
-    sponsor_id: o.sponsorId || null, payment_type: text(o.typeOfPayment), payment_mode: text(o.modeOfPayment), documents_to_send: text(o.toSend),
+    sponsor_id: o.sponsorId || null, payment_type: text(o.typeOfPayment), payment_mode: text(canonicalMode(o.modeOfPayment)), documents_to_send: text(o.toSend),
     import_notes: text(o.notes), sponsorship_start: dateOrNull(o.startDate), sponsorship_end: dateOrNull(o.endDate),
     monthly_amount: numberOrNull(o.monthlyAmount), status, source_status: sourceStatus,
   };
@@ -76,7 +77,7 @@ export async function upsertOrphanRecords(orphans) {
 export function sponsorToRow(s) {
   const row = { name: text(s.name), email: text(s.email)?.toLowerCase() ?? null, phone: text(s.phone), address: text(s.address) };
   // A sponsor editing their own profile never sends the commitment amount: only staff may change it (the database enforces this).
-  if (!s.selfEdit) row.monthly_amount = numberOrNull(s.monthly);
+  if (!s.selfEdit) { row.monthly_amount = numberOrNull(s.monthly); row.sponsor_type = s.type === 'Berkumpulan' ? 'group' : 'individual'; }
   return row;
 }
 
@@ -84,8 +85,8 @@ export async function saveSponsorRecord(sponsor) {
   const row = sponsorToRow(sponsor);
   if (!row.name) throw new Error('Nama penaja diperlukan.');
   const saved = await run(sponsor.id
-    ? supabase.from('sponsors').update(row).eq('id', sponsor.id).select('id, name, phone, email, address, monthly_amount').single()
-    : supabase.from('sponsors').insert({ ...row, external_key: newKey('app') }).select('id, name, phone, email, address, monthly_amount').single());
+    ? supabase.from('sponsors').update(row).eq('id', sponsor.id).select('id, name, phone, email, address, monthly_amount, sponsor_type').single()
+    : supabase.from('sponsors').insert({ ...row, external_key: newKey('app') }).select('id, name, phone, email, address, monthly_amount, sponsor_type').single());
   audit(sponsor.id ? 'sponsor.update' : 'sponsor.create', 'sponsors', saved.id);
   return saved;
 }
@@ -273,7 +274,7 @@ export async function updateStaffRecord(member) {
 }
 
 export function ngoToRow(n) {
-  return { code: text(n.code)?.toUpperCase() ?? null, name: text(n.name)?.toUpperCase() ?? null, full_name: text(n.fullName), country: text(n.country),
+  return { code: text(n.code)?.toUpperCase() ?? null, name: text(n.name)?.toUpperCase() ?? null, full_name: text(n.fullName), country: text(n.country), area: text(n.area),
     contact_person: text(n.contactPerson), phone: text(n.phone), email: text(n.email)?.toLowerCase() ?? null, notes: text(n.notes), active: n.active !== false };
 }
 
