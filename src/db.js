@@ -4,6 +4,7 @@ import { supabase } from './supabase';
 import { TODAY, addMonths } from './domain';
 import { attachConsents } from './consent';
 import { canonicalMode } from './orphanFilters';
+import { mapNote } from './sponsorNotes';
 
 export const LEDGER_MONTHS = [
   'JAN (2025)', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JULAI', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
@@ -198,7 +199,7 @@ export function latestReminders(rows) {
 
 export async function loadWorkspace(session) {
   // Everything is requested at once; Row Level Security decides what each user receives (staff-only tables come back empty for sponsors).
-  const [sponsorRows, orphanRows, paymentRows, staffAll, reportRows, historyRows, ngoRows, countRows, reminderRows, proofById, consentRows] = await Promise.all([
+  const [sponsorRows, orphanRows, paymentRows, staffAll, reportRows, historyRows, ngoRows, countRows, reminderRows, proofById, consentRows, noteRows] = await Promise.all([
     fetchAll('sponsors', 'id, user_id, name, phone, email, address, monthly_amount, status, sponsor_type', 'id'),
     fetchAll('orphans', ORPHAN_COLUMNS, 'id'),
     loadLedger(),
@@ -210,6 +211,7 @@ export async function loadWorkspace(session) {
     loadReminderLog(),
     loadProofs(),
     fetchAll('consent_requests', 'id, orphan_id, sponsor_id, status, expires_at, created_at, signed_at, signer_name', 'created_at'),
+    fetchAll('sponsor_notes', 'id, sponsor_id, kind, body, follow_up_on, follow_up_done_at, assigned_to, assigned_name, author_id, author_name, created_at', 'created_at'),
   ]);
   const user = identify(session, staffAll, sponsorRows);
   if (!user) return { user: null };
@@ -254,5 +256,5 @@ export async function loadWorkspace(session) {
   const staff = staffRows.length
     ? staffRows.map(s => ({ id: s.user_id, name: s.full_name, email: '', role: STAFF_ROLE_MAP[s.role] || 'viewer', active: s.active }))
     : user.role === 'sponsor' ? [] : [{ id: user.id, name: user.name, email: user.email, role: user.role, active: true }];
-  return { user, orphans, sponsors, payments, ledgerCells, staff, ngos, monthlyCounts, reminderLog: latestReminders(reminderRows) };
+  return { user, orphans, sponsors, payments, ledgerCells, staff, ngos, monthlyCounts, reminderLog: latestReminders(reminderRows), notes: noteRows.map(mapNote) };
 }
