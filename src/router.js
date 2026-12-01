@@ -49,3 +49,10 @@ export function isPasswordSetupPath(pathname) {
 export function isPortalEntry(pathname, hostname = '') {
   return /^\/portal\/?$/.test(String(pathname || '')) || /^penaja\./i.test(String(hostname || ''));
 }
+
+/** The sponsor's renewal answer page: '/sambung/<64-char token>' -> token ('' when malformed), or null for any other path. */
+export function renewalTokenFrom(pathname) {
+  const m = String(pathname || '').match(/^\/sambung\/([^/]*)\/?$/);
+  if (!m) return null;
+  return /^[0-9a-f]{64}$/.test(m[1]) ? m[1] : '';
+}

@@ -80,3 +80,21 @@ describe('Supabase sign-in emails', () => {
     expect(recovery.html.match(/\{\{ \.ConfirmationURL \}\}/g).length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('renewal reply link in the reminder email', () => {
+  const link = 'https://syria-care-sponsorship.vercel.app/sambung/' + 'b'.repeat(64);
+  const data = { sponsorName: 'Ahmad', month: '2026-12', contracts: [{ name: 'Danish', code: 'AY-1', endDate: '2027-01-10' }] };
+  it('offers one "Jawab" button to the in-system answer page, with WhatsApp as the alternative', () => {
+    const r = reminderEmail({ ...data, renewalLink: link });
+    expect(r.html).toContain('Jawab: sambung atau tidak');
+    expect(r.html).toContain(link);
+    expect(r.html).toContain('Balas SETUJU');
+    expect(r.html).not.toContain('Setuju, sambung tajaan');
+    expect(r.text).toContain(link);
+  });
+  it('keeps the two WhatsApp buttons when there is no link', () => {
+    const r = reminderEmail(data);
+    expect(r.html).toContain('Setuju, sambung tajaan');
+    expect(r.html).not.toContain('Jawab: sambung atau tidak');
+  });
+});

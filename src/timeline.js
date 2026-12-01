@@ -9,6 +9,7 @@ export const TIMELINE_FILTERS = [
   { id: 'reminder', label: 'Peringatan' },
   { id: 'sponsorship', label: 'Tajaan' },
   { id: 'consent', label: 'Persetujuan' },
+  { id: 'renewal', label: 'Sambung tajaan' },
   { id: 'note', label: 'Catatan' },
   { id: 'account', label: 'Akaun' },
 ];
@@ -20,7 +21,7 @@ const CHANNELS = { whatsapp: 'WhatsApp', whatsapp_api: 'WhatsApp (API)', email: 
 const ACCOUNT_ACTIONS = new Set(['consent.emailed', 'receipt.emailed', 'sponsor.create', 'sponsor.update', 'sponsor.disable', 'sponsor.enable', 'sponsor.portal_invited', 'sponsor.portal_resent', 'sponsor.portal_revoked']);
 
 /** events: audit rows about this sponsor ({ id, at, action, details }); `actors` maps user id -> name. */
-export function buildTimeline({ sponsor, orphans = [], payments = [], notes = [], events = [], actors = new Map() }) {
+export function buildTimeline({ sponsor, orphans = [], payments = [], notes = [], renewals = [], events = [], actors = new Map() }) {
   const out = [];
   const mine = payments.filter(p => p.sponsorId === sponsor.id && !p.prepaid);
   mine.forEach(p => out.push({ id: `pay-${p.id}`, at: stamp(p.paidAt), kind: 'payment', title: `Bayaran ${rm(p.amount)} untuk ${p.month}`, detail: [p.orphanName, p.reference && `rujukan ${p.reference}`, p.proofPath && 'ada bukti bayaran'].filter(Boolean).join(' · ') }));
@@ -35,6 +36,13 @@ export function buildTimeline({ sponsor, orphans = [], payments = [], notes = []
       out.push({ id: `con-${c.requestId}`, at: stamp(c.createdAt), kind: 'consent', title: `Pautan tandatangan dijana untuk ${o.name}`, detail: c.status === 'revoked' ? 'kemudian dibatalkan' : '' });
       if (c.signedAt) out.push({ id: `sig-${c.requestId}`, at: stamp(c.signedAt), kind: 'consent', title: `Persetujuan untuk ${o.name} ditandatangani`, detail: c.signerName ? `oleh ${c.signerName}` : '' });
     });
+  });
+
+  renewals.filter(r => r.sponsorId === sponsor.id && r.status !== 'revoked').forEach(r => {
+    const names = r.children.map(c => c.name).join(', ');
+    out.push({ id: `ren-${r.id}`, at: stamp(r.createdAt), kind: 'renewal', title: 'Pautan jawapan sambung tajaan dijana', detail: names });
+    if (r.respondedAt) out.push({ id: `ren-a-${r.id}`, at: stamp(r.respondedAt), kind: 'renewal', title: r.status === 'agreed' ? 'Penaja bersetuju menyambung tajaan' : 'Penaja tidak menyambung tajaan', detail: [names, r.note && `catatan: ${short(r.note, 80)}`].filter(Boolean).join(' · ') });
+    if (r.handledAt) out.push({ id: `ren-h-${r.id}`, at: stamp(r.handledAt), kind: 'renewal', title: r.status === 'agreed' ? 'Tajaan dilanjutkan' : 'Jawapan diuruskan', detail: r.handledName ? `oleh ${r.handledName}` : '' });
   });
 
   notes.filter(n => n.sponsorId === sponsor.id).forEach(n => out.push({ id: `note-${n.id}`, at: stamp(n.createdAt), kind: 'note', title: `${kindLabel(n.kind)}: ${short(n.body)}`, detail: [n.authorName && `oleh ${n.authorName}`, n.followUpOn && `susulan ${n.followUpOn}${n.doneAt ? ' (selesai)' : ''}`].filter(Boolean).join(' · ') }));

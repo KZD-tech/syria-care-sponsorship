@@ -91,7 +91,7 @@ const clean = (v: unknown, max = 120) => String(v ?? '').replace(/[\r\n\t]+/g, '
 
 export type ReminderItem = { name: string; code: string; amount: number; state: 'due' | 'overdue' };
 export type ContractItem = { name: string; code: string; endDate: string; autoDebit?: boolean; ended?: boolean };
-export type ReminderData = { sponsorName: string; month: string; payments?: ReminderItem[]; contracts?: ContractItem[] };
+export type ReminderData = { sponsorName: string; month: string; payments?: ReminderItem[]; contracts?: ContractItem[]; renewalLink?: string };
 
 export function reminderEmail(d: ReminderData, brand: Brand = BRAND): Rendered {
   const payments = d.payments ?? [];
@@ -128,9 +128,16 @@ export function reminderEmail(d: ReminderData, brand: Brand = BRAND): Rendered {
     lines.push('', 'Tempoh tajaan telah tamat:', ...lapsed.map(c => `- ${clean(c.name)} (${clean(c.code, 30)}): tamat ${longDate(c.endDate)}`));
   }
   if (contracts.length) {
-    body += p('Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Tekan satu butang di bawah, atau balas emel ini.');
-    body += `<div style="margin:6px 0 14px;">${button({ label: 'Setuju, sambung tajaan', href: answer('SETUJU') })}${button({ label: 'Tidak menyambung', href: answer('TIDAK'), tone: 'quiet' })}</div>`;
-    lines.push('', 'Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Balas SETUJU atau TIDAK.', `WhatsApp: https://wa.me/${brand.whatsapp}`);
+    if (d.renewalLink) {
+      body += p('Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Tekan butang di bawah untuk menjawab. Ia mengambil masa kurang dari satu minit dan tidak perlu log masuk.');
+      body += `<div style="margin:6px 0 10px;">${button({ label: 'Jawab: sambung atau tidak', href: d.renewalLink })}</div>`;
+      body += `<p style="margin:0 0 14px;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">Lebih mudah melalui WhatsApp? <a href="${esc(answer('SETUJU'))}" style="color:${TEAL};">Balas SETUJU</a> atau <a href="${esc(answer('TIDAK'))}" style="color:${TEAL};">balas TIDAK</a>.</p>`;
+      lines.push('', 'Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Sila jawab (kurang dari satu minit, tanpa log masuk):', d.renewalLink, `Atau balas SETUJU atau TIDAK melalui WhatsApp: https://wa.me/${brand.whatsapp}`);
+    } else {
+      body += p('Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Tekan satu butang di bawah, atau balas emel ini.');
+      body += `<div style="margin:6px 0 14px;">${button({ label: 'Setuju, sambung tajaan', href: answer('SETUJU') })}${button({ label: 'Tidak menyambung', href: answer('TIDAK'), tone: 'quiet' })}</div>`;
+      lines.push('', 'Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Balas SETUJU atau TIDAK.', `WhatsApp: https://wa.me/${brand.whatsapp}`);
+    }
   }
   if (auto.length) {
     const first = auto.map(c => c.endDate).filter(Boolean).sort()[0];

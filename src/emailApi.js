@@ -18,8 +18,9 @@ async function call(body, fallback) {
 }
 
 /** What the reminder email for one sponsor says: unpaid months, and contracts about to end or ended (AutoInfaq / SI). */
-export function reminderEmailData(group, today = TODAY) {
+export function reminderEmailData(group, today = TODAY, { renewalLink } = {}) {
   return {
+    ...(renewalLink ? { renewalLink } : {}),
     month: group.month || today.slice(0, 7),
     payments: group.items.filter(r => r.payment === 'due' || r.payment === 'overdue').map(r => ({ name: r.orphan.name, code: r.orphan.id, amount: Number(r.amount || 0), state: r.payment })),
     contracts: group.items.filter(r => r.expiry && r.orphan.endDate).map(r => ({ name: r.orphan.name, code: r.orphan.id, endDate: r.orphan.endDate, autoDebit: Boolean(r.autoDebit), ended: Boolean(r.ended) })),

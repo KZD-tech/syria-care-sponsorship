@@ -150,3 +150,35 @@ describe('Peringatan: sambung tajaan sahaja', () => {
     expect(seen[0].payments.map(p => p.code)).toEqual(['AY-9']);
   });
 });
+
+describe('Peringatan: pautan jawapan sambung tajaan', () => {
+  const link = 'https://syria-care-sponsorship.vercel.app/sambung/' + 'd'.repeat(64);
+  const ending = [{ id: 'AY-9', name: 'Zain', sponsorId: 1, startDate: '2026-06-10', endDate: '2027-01-10', durationMonths: 12, monthlyAmount: 300, typeOfPayment: 'MANUAL', lastPaymentDate: '2026-11-02' }];
+
+  it('puts a private answer link in the WhatsApp message for a contract that is ending', async () => {
+    const onRenewalLink = vi.fn().mockResolvedValue(link);
+    render(<Reminders orphans={ending} sponsors={sponsors} payments={[]} onPay={() => {}} onSent={() => {}} onRenewalLink={onRenewalLink} today={T} />);
+    fireEvent.click(within(screen.getByLabelText('Jenis peringatan')).getByRole('button', { name: 'Kontrak hampir tamat' }));
+    fireEvent.click(screen.getByRole('button', { name: /WhatsApp/ }));
+    const box = await screen.findByLabelText('Mesej peringatan');
+    expect(box.value).toContain(link);
+    expect(onRenewalLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to asking for SETUJU or TIDAK when the link cannot be made', async () => {
+    render(<Reminders orphans={ending} sponsors={sponsors} payments={[]} onPay={() => {}} onSent={() => {}} onRenewalLink={vi.fn().mockRejectedValue(new Error('gagal'))} today={T} />);
+    fireEvent.click(within(screen.getByLabelText('Jenis peringatan')).getByRole('button', { name: 'Kontrak hampir tamat' }));
+    fireEvent.click(screen.getByRole('button', { name: /WhatsApp/ }));
+    expect((await screen.findByLabelText('Mesej peringatan')).value).toContain('SETUJU atau TIDAK');
+  });
+
+  it('makes the link for each sponsor only when their turn comes in the one-by-one queue', async () => {
+    const onRenewalLink = vi.fn().mockResolvedValue(link);
+    render(<Reminders orphans={ending} sponsors={sponsors} payments={[]} onPay={() => {}} onSent={() => {}} onRenewalLink={onRenewalLink} today={T} />);
+    fireEvent.click(within(screen.getByLabelText('Jenis peringatan')).getByRole('button', { name: 'Kontrak hampir tamat' }));
+    fireEvent.click(screen.getByRole('button', { name: /Ingatkan semua/ }));
+    const box = await screen.findByLabelText('Mesej peringatan');
+    await vi.waitFor(() => expect(box.value).toContain(link));
+    expect(onRenewalLink).toHaveBeenCalledTimes(1);
+  });
+});

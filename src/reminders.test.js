@@ -80,3 +80,14 @@ describe('AutoInfaq yang sudah tamat', () => {
     expect(text).toContain('tiada potongan automatik dibuat selepas tempoh tajaan tamat');
   });
 });
+
+describe('WhatsApp message with the renewal link', () => {
+  it('asks the sponsor to answer through the link instead of replying SETUJU or TIDAK', () => {
+    const orphan = { id: 'AY-1', name: 'Danish', sponsorId: 1, startDate: '2026-06-10', endDate: '2027-01-10', durationMonths: 12, monthlyAmount: 300, typeOfPayment: 'MANUAL', lastPaymentDate: '2026-11-02' };
+    const group = buildReminderGroups({ orphans: [orphan], sponsors: [sponsor], payments: [], month: '2026-11', today: T })[0];
+    const link = 'https://syria-care-sponsorship.vercel.app/sambung/' + 'c'.repeat(64);
+    expect(sponsorReminderMessage(group, T, { renewalLink: link })).toContain(link);
+    expect(sponsorReminderMessage(group, T, { renewalLink: link })).not.toContain('SETUJU atau TIDAK');
+    expect(sponsorReminderMessage(group, T)).toContain('SETUJU atau TIDAK');
+  });
+});

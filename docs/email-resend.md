@@ -4,7 +4,7 @@ Sistem boleh menghantar emel HTML berjenama terus kepada penaja, dengan rupa yan
 
 | Emel | Dihantar dari | Kandungan |
 |---|---|---|
-| **Peringatan bayaran dan sambungan kontrak** | Peringatan, "Emel" pada satu penaja, atau "Hantar emel berjenama" untuk penaja yang dipilih | Jadual anak dan jumlah, butang SETUJU atau TIDAK melalui WhatsApp, nota potongan automatik untuk AutoInfaq dan SI |
+| **Peringatan bayaran dan sambungan kontrak** | Peringatan, "Emel" pada satu penaja, atau "Hantar emel berjenama" untuk penaja yang dipilih | Jadual anak dan jumlah, butang "Jawab: sambung atau tidak" (pautan peribadi `/sambung/...`, jawapan direkod dalam sistem; WhatsApp sebagai alternatif), nota potongan automatik untuk AutoInfaq dan SI |
 | **Pautan surat persetujuan** | Surat Persetujuan, selepas pautan dijana, "Hantar emel berjenama" | Butang tandatangan, tarikh luput, nota pautan peribadi |
 | **Resit bayaran** | Bayaran Bulanan, butang emel pada baris bayaran | Ringkasan bayaran dan resit rasmi (PDF) sebagai lampiran |
 | **Jemputan dan set semula kata laluan** | Supabase Auth | Rupa yang sama, dipasang sebagai templat Supabase |

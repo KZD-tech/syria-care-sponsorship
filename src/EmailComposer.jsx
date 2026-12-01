@@ -4,6 +4,7 @@ import { previewEmail, reminderEmailData } from './emailApi';
 import { reminderSubject, sponsorReminderMessage } from './reminders';
 import { emailLink } from './whatsapp';
 import { TODAY } from './domain';
+import { PREVIEW_TOKEN, renewalLink } from './renewal';
 
 /**
  * The reminder as a branded email: shows exactly what the sponsor will receive, then sends it from the system.
@@ -17,7 +18,8 @@ export default function EmailComposer({ group, today = TODAY, emailEnabled = fal
 
   useEffect(() => {
     let alive = true;
-    load({ kind: 'reminder', sponsorId: group.sponsor.id, data: reminderEmailData(group, today) })
+    const asksRenewal = group.items.some(r => r.expiry && r.orphan.endDate);
+    load({ kind: 'reminder', sponsorId: group.sponsor.id, data: reminderEmailData(group, today, asksRenewal ? { renewalLink: renewalLink(PREVIEW_TOKEN, window.location.origin) } : {}) })
       .then(p => { if (alive) setPreview(p); })
       .catch(e => { if (alive) setError(e.message); });
     return () => { alive = false; };
@@ -45,6 +47,7 @@ export default function EmailComposer({ group, today = TODAY, emailEnabled = fal
         {preview && <iframe title="Pratonton emel" sandbox="" srcDoc={preview.html} className="h-[46vh] w-full bg-white" />}
       </div>
       {state.message && <p role={state.done ? 'status' : 'alert'} className={`mt-3 rounded-lg p-3 text-xs ${state.done ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>{state.message}</p>}
+      {group.items.some(r => r.expiry) && <p className="mt-3 text-[11px] leading-relaxed text-slate-400">Pautan jawapan dalam pratonton ialah contoh. Pautan peribadi yang sebenar dijana apabila emel dihantar.</p>}
       {!emailEnabled && <p className="mt-3 text-[11px] leading-relaxed text-slate-400">Penghantaran terus dari sistem akan aktif selepas Resend disambungkan. Buat masa ini, emel teks biasa boleh dibuka dalam aplikasi emel anda.</p>}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <button type="button" onClick={onClose} className="btn btn-light text-xs">{state.done ? 'Tutup' : 'Batal'}</button>

@@ -40,7 +40,12 @@ function build(kind: string, sponsor: Sponsor, data: Record<string, unknown>, or
     const payments = list(data.payments).map(r => ({ name: str(r.name), code: str(r.code, 30), amount: num(r.amount), state: r.state === 'overdue' ? 'overdue' as const : 'due' as const }));
     const contracts = list(data.contracts).map(c => { const endDate = str(c.endDate, 10); if (!DATE.test(endDate)) throw new Invalid('Tarikh tidak sah.'); return { name: str(c.name), code: str(c.code, 30), endDate, autoDebit: c.autoDebit === true, ended: c.ended === true }; });
     if (!payments.length && !contracts.length) throw new Invalid('Tiada apa untuk diingatkan.');
-    return { rendered: reminderEmail({ sponsorName: sponsor.name, month, payments, contracts }, brand), log: { kind, orphans: [...payments, ...contracts].map(r => r.code), kinds: [payments.length ? 'payment' : null, contracts.length ? 'contract' : null].filter(Boolean) } };
+    let renewalLink: string | undefined;
+    if (data.renewalLink != null) {
+      renewalLink = str(data.renewalLink, 200);
+      if (!ALLOWED_ORIGINS.some(o => renewalLink!.startsWith(`${o}/sambung/`)) || !/\/sambung\/[0-9a-f]{64}$/.test(renewalLink)) throw new Invalid('Pautan jawapan tidak sah.');
+    }
+    return { rendered: reminderEmail({ sponsorName: sponsor.name, month, payments, contracts, renewalLink }, brand), log: { kind, orphans: [...payments, ...contracts].map(r => r.code), kinds: [payments.length ? 'payment' : null, contracts.length ? 'contract' : null].filter(Boolean) } };
   }
   if (kind === 'consent') {
     const link = str(data.link, 200);
