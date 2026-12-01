@@ -4,6 +4,9 @@ import ExportMenu from './ExportMenu.jsx';
 import SegmentedControl from './ui/SegmentedControl.jsx';
 import Pagination from './ui/Pagination.jsx';
 import PageSizeSelect from './ui/PageSizeSelect.jsx';
+import FilterDisclosure from './ui/FilterDisclosure.jsx';
+import { usePersistentState } from './usePersistentState';
+import { modeLabel } from './orphanFilters';
 import EmptyState from './ui/EmptyState.jsx';
 import { paginate } from './masterlistStats';
 import { exportToCSV, exportToExcel, exportFilename, exportErrorText, SPONSOR_COLUMNS } from './export.js';
@@ -18,9 +21,9 @@ const formatDate = date => date ? new Date(`${date}T00:00:00`).toLocaleDateStrin
 const INITIAL = { search: '', status: 'all', children: 'all', ngo: 'all', mode: 'all', contact: 'all', type: 'all', paid: 'all', followUp: 'all', archived: false };
 
 export default function SponsorList({ sponsors, orphans, notes = [], onAdd, onEdit, onHistory, onNotify }) {
-  const [f, setF] = useState(INITIAL);
-  const [sortKey, setSortKey] = useState('name');
-  const [sortDir, setSortDir] = useState('asc');
+  const [f, setF] = usePersistentState('sponsors.filters', INITIAL);
+  const [sortKey, setSortKey] = usePersistentState('sponsors.sortKey', 'name');
+  const [sortDir, setSortDir] = usePersistentState('sponsors.sortDir', 'asc');
   const set = patch => setF(current => ({ ...current, ...patch }));
   const rows = useMemo(() => buildSponsorRows(sponsors, orphans, notes), [sponsors, orphans, notes]);
   const ngoOptions = useMemo(() => [...new Set(rows.flatMap(r => r.ngos))].sort(), [rows]);
@@ -28,9 +31,9 @@ export default function SponsorList({ sponsors, orphans, notes = [], onAdd, onEd
   const visible = useMemo(() => sortSponsorRows(filterSponsorRows(rows, f), sortKey, sortDir), [rows, f, sortKey, sortDir]);
   const filtered = JSON.stringify(f) !== JSON.stringify(INITIAL);
   const statusCounts = useMemo(() => rows.reduce((acc, r) => { acc[r.status] = (acc[r.status] || 0) + 1; return acc; }, {}), [rows]);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = usePersistentState('sponsors.pageSize', 25);
   const pageKey = JSON.stringify([f, sortKey, sortDir, pageSize]);
-  const [pageState, setPageState] = useState({ key: pageKey, page: 1 });
+  const [pageState, setPageState] = usePersistentState('sponsors.page', { key: pageKey, page: 1 });
   const view = paginate(visible, pageState.key === pageKey ? pageState.page : 1, pageSize);
 
   const exportRows = () => visible.map(({ sponsor, children, commitment }) => ({ ...sponsor, monthly: commitment || sponsor.monthly, childrenCount: children.length, childrenIds: children.map(o => o.id).join(' ') }));
@@ -45,7 +48,16 @@ export default function SponsorList({ sponsors, orphans, notes = [], onAdd, onEd
     <div className="card p-4"><div className="flex flex-col gap-3">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center"><div className="relative flex-1"><Search size={17} className="absolute left-3 top-3 text-slate-400" /><input aria-label="Cari penaja" value={f.search} onChange={e => set({ search: e.target.value })} className="input !pl-10" placeholder="Cari nama, emel, telefon, alamat atau anak ditaja..." /></div>
         <SegmentedControl label="Status tajaan penaja" value={f.status} onValueChange={status => set({ status })} options={STATUS_CHIPS.map(c => ({ ...c, count: c.value === 'all' ? rows.length : statusCounts[c.value] || 0 }))} /></div>
-      <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3">
+      <FilterDisclosure storageKey="sponsors.filtersOpen" chips={[
+        f.children !== 'all' && { id: 'children', label: `Anak ditaja: ${CHILD_OPTIONS.find(o => o.value === f.children)?.label}`, onClear: () => set({ children: 'all' }) },
+        f.ngo !== 'all' && { id: 'ngo', label: `NGO: ${f.ngo}`, onClear: () => set({ ngo: 'all' }) },
+        f.mode !== 'all' && { id: 'mode', label: `Mod bayaran: ${modeLabel(f.mode)}`, onClear: () => set({ mode: 'all' }) },
+        f.paid !== 'all' && { id: 'paid', label: `Bayaran bulan ini: ${f.paid === 'unpaid' ? 'ada yang belum dibayar' : 'lengkap'}`, onClear: () => set({ paid: 'all' }) },
+        f.followUp !== 'all' && { id: 'followUp', label: 'Ada susulan terbuka', onClear: () => set({ followUp: 'all' }) },
+        f.type !== 'all' && { id: 'type', label: `Jenis: ${f.type}`, onClear: () => set({ type: 'all' }) },
+        f.contact !== 'all' && { id: 'contact', label: `Hubungan: ${CONTACT_OPTIONS.find(o => o.value === f.contact)?.label}`, onClear: () => set({ contact: 'all' }) },
+        f.archived && { id: 'archived', label: 'Termasuk dinyahaktif', onClear: () => set({ archived: false }) },
+      ].filter(Boolean)}>
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">Anak ditaja<select aria-label="Tapis bilangan anak" value={f.children} onChange={e => set({ children: e.target.value })} className="input !w-auto !py-2 text-xs">{CHILD_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">NGO<select aria-label="Tapis NGO penaja" value={f.ngo} onChange={e => set({ ngo: e.target.value })} className="input !w-auto !py-2 text-xs"><option value="all">Semua NGO</option>{ngoOptions.map(v => <option key={v} value={v}>{v}</option>)}</select></label>
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">Mod bayaran<select aria-label="Tapis mod bayaran penaja" value={f.mode} onChange={e => set({ mode: e.target.value })} className="input !w-auto !py-2 text-xs"><option value="all">Semua mod</option>{modeOptions.map(v => <option key={v} value={v}>{v}</option>)}</select></label>
@@ -54,8 +66,8 @@ export default function SponsorList({ sponsors, orphans, notes = [], onAdd, onEd
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">Jenis penaja<select aria-label="Tapis jenis penaja" value={f.type} onChange={e => set({ type: e.target.value })} className="input !w-auto !py-2 text-xs"><option value="all">Semua</option><option value="Individu">Individu</option><option value="Berkumpulan">Berkumpulan</option></select></label>
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500">Hubungan<select aria-label="Tapis maklumat hubungan" value={f.contact} onChange={e => set({ contact: e.target.value })} className="input !w-auto !py-2 text-xs">{CONTACT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
         <label className="flex items-center gap-2 text-xs font-medium text-slate-500"><input type="checkbox" checked={f.archived} onChange={e => set({ archived: e.target.checked })} />Tunjuk penaja dinyahaktifkan</label>
-        {filtered && <button onClick={() => setF(INITIAL)} className="text-xs font-semibold text-teal-600 hover:text-teal-800">Set semula penapis</button>}
-      </div></div></div>
+      </FilterDisclosure>
+      {filtered && <div className="flex justify-end"><button onClick={() => setF(INITIAL)} className="text-xs font-semibold text-teal-600 hover:text-teal-800">Set semula penapis</button></div>}</div></div>
 
     <div className="card overflow-hidden">
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><p className="text-sm font-semibold">Senarai penaja <span className="ml-1 font-normal text-slate-400">({visible.length})</span></p>

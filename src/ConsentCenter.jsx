@@ -1,3 +1,4 @@
+import ConfirmDialog from './ui/ConfirmDialog.jsx';
 import { useMemo, useState } from 'react';
 import { Check, Copy, ExternalLink, FileSignature, Link2, Mail, MessageCircle, Search, X } from 'lucide-react';
 import { CONSENT_LABEL, activeConsent, consentLink, consentMessage, consentStatus, consentSubject, longDate, signedConsent } from './consent';
@@ -46,6 +47,7 @@ export default function ConsentCenter({ orphans, sponsors, focusId = '', onCreat
   const [query, setQuery] = useState(focusId);
   const [page, setPage] = useState({ key: '', n: 1 });
   const [busy, setBusy] = useState('');
+  const [again, setAgain] = useState(null); // the row being asked to sign again, while the confirmation is open
   const [created, setCreated] = useState(null);
 
   const count = status => rows.filter(r => r.status === status).length;
@@ -64,7 +66,7 @@ export default function ConsentCenter({ orphans, sponsors, focusId = '', onCreat
   };
   const revoke = async row => { setBusy(row.orphan.id); await onRevoke(row.orphan); setBusy(''); };
   const open = async (row, consent) => { setBusy(row.orphan.id); await onViewPdf(row.orphan, consent); setBusy(''); };
-  const askAgain = row => { if (window.confirm('Minta penaja menandatangan semula?\n\nRekod bertandatangan sedia ada kekal tersimpan dan boleh dibuka semula. Pautan baharu akan dijana.')) create(row); };
+  const askAgain = row => setAgain(row);
 
   const filters = [{ value: 'all', label: 'Semua', count: rows.length }, { value: 'none', label: 'Belum dihantar', count: count('none') }, { value: 'pending', label: 'Menunggu', count: count('pending') }, { value: 'signed', label: 'Ditandatangani', count: count('signed') }, { value: 'closed', label: 'Tamat / batal', count: count('expired') + count('revoked') }];
 
@@ -97,5 +99,6 @@ export default function ConsentCenter({ orphans, sponsors, focusId = '', onCreat
       {visible.length > PAGE && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3"><p className="text-[11px] text-slate-400">Menunjukkan {view.from}–{view.to} daripada {visible.length}</p><Pagination page={view.page} pageCount={view.pages} onPageChange={n => setPage({ key, n })} label="Halaman persetujuan" /></div>}
     </div>
     {created && <LinkDialog orphan={created.orphan} sponsor={created.sponsor} created={created.result} onClose={() => setCreated(null)} />}
+    {again && <ConfirmDialog title="Minta penaja menandatangan semula?" message="Rekod bertandatangan sedia ada kekal tersimpan dan boleh dibuka semula. Pautan baharu akan dijana." confirmLabel="Jana pautan baharu" onConfirm={() => { const row = again; setAgain(null); create(row); }} onCancel={() => setAgain(null)} />}
   </div>;
 }

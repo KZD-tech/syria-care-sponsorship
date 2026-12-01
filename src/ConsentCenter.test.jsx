@@ -83,14 +83,15 @@ describe('pusat surat persetujuan', () => {
   });
 
   it('minta tandatangan semula perlu pengesahan, kemudian menjana pautan baharu', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     const { onCreate } = setup();
     const ask = () => fireEvent.click(within(row('Yusuf')).getByRole('button', { name: 'Minta semula' }));
     ask();
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Batal' }));
     expect(onCreate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     ask();
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Jana pautan baharu' }));
     await vi.waitFor(() => expect(onCreate).toHaveBeenCalledWith(orphans[2], sponsors[1]));
-    confirm.mockRestore();
   });
 
   it('penapis status dan carian (termasuk fokus daripada profil anak)', () => {

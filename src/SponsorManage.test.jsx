@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import SponsorManage, { usageText } from './SponsorManage.jsx';
 import { buildSponsorRows, filterSponsorRows } from './sponsorRows';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const sponsor = { id: 's1', name: 'Ahmad', active: true };
 const setup = (usage, props = {}) => {
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
   const onSetActive = vi.fn().mockResolvedValue();
   const onDelete = vi.fn().mockResolvedValue();
   render(<SponsorManage sponsor={sponsor} canDelete onSetActive={onSetActive} onDelete={onDelete} loadUsage={vi.fn().mockResolvedValue(usage)} {...props} />);
@@ -26,7 +25,18 @@ describe('SponsorManage', () => {
     const del = await screen.findByRole('button', { name: /Padam penaja/ });
     await waitFor(() => expect(del.disabled).toBe(false));
     fireEvent.click(del);
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Padam penaja' }));
     await waitFor(() => expect(onDelete).toHaveBeenCalledWith(sponsor));
+  });
+
+  it('asks first and does nothing when the confirmation is cancelled', async () => {
+    const { onDelete } = setup({ children: 0, payments: 0, history: 0, consents: 0 });
+    const del = await screen.findByRole('button', { name: /Padam penaja/ });
+    await waitFor(() => expect(del.disabled).toBe(false));
+    fireEvent.click(del);
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Batal' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onDelete).not.toHaveBeenCalled();
   });
 
   it('keeps delete off when records exist and offers disable instead', async () => {
@@ -34,6 +44,7 @@ describe('SponsorManage', () => {
     await screen.findByText(/1 anak tajaan, 12 rekod bayaran/);
     expect(screen.getByRole('button', { name: /Padam penaja/ }).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: /Nyahaktifkan penaja/ }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Nyahaktifkan' }));
     await waitFor(() => expect(onSetActive).toHaveBeenCalledWith(sponsor, false));
   });
 
@@ -48,6 +59,7 @@ describe('SponsorManage', () => {
     const del = await screen.findByRole('button', { name: /Padam penaja/ });
     await waitFor(() => expect(del.disabled).toBe(false));
     fireEvent.click(del);
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Padam penaja' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/admin utama/));
   });
 });

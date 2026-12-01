@@ -33,4 +33,4 @@ h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; letter-spacing: -.025em; 
 .fade-in { animation: fade-in .25s ease-out; }
 @keyframes fade-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 
-@media (max-height: 760px) { .nav-item { padding-top: 7px; padding-bottom: 7px; } }
+@media (max-height: 860px) { .nav-item { padding-top: 6px; padding-bottom: 6px; } }
