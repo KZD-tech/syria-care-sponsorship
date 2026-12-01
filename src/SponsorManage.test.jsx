@@ -89,3 +89,30 @@ describe('status penaja', () => {
     expect(sponsorStanding({ id: 1, active: false }, [kid()], T)).toMatchObject({ key: 'disabled', label: 'Dinyahaktifkan' });
   });
 });
+
+import { sortSponsorRows } from './sponsorRows';
+import { mapNote } from './sponsorNotes';
+
+describe('senarai penaja: bayaran bulan ini dan susulan', () => {
+  const T = '2026-12-01';
+  const kid = (sponsorId, extra = {}) => ({ id: `AY-${sponsorId}${extra.n || ''}`, sponsorId, startDate: '2026-06-10', endDate: '2027-06-09', ...extra });
+  const sponsors = ['a', 'b', 'c'].map(id => ({ id, name: id.toUpperCase(), email: '', phone: '', address: '' }));
+  const orphans = [kid('a'), kid('a', { n: 2 }), kid('b', { lastPaymentDate: '2026-12-01' }), kid('c', { lastPaymentDate: '2026-12-01' })];
+  const notes = [mapNote({ id: 'n1', sponsor_id: 'c', kind: 'call', body: 'x', follow_up_on: '2026-11-28', created_at: '2026-11-25T00:00:00Z' })];
+  const rows = buildSponsorRows(sponsors, orphans, notes, T);
+  const base = { search: '', status: 'all', children: 'all', ngo: 'all', mode: 'all', contact: 'all', type: 'all', paid: 'all', followUp: 'all', archived: false };
+
+  it('counts unpaid children and open follow-ups per sponsor', () => {
+    const byId = Object.fromEntries(rows.map(r => [r.sponsor.id, r]));
+    expect(byId.a.unpaid).toBe(2);
+    expect(byId.b.unpaid).toBe(0);
+    expect(byId.c).toMatchObject({ followUps: 1, followUpsLate: 1 });
+    expect(byId.a.standing.payment.label).toBe('2 belum dibayar bulan ini');
+  });
+  it('filters and sorts on them', () => {
+    expect(filterSponsorRows(rows, { ...base, paid: 'unpaid' }).map(r => r.sponsor.id)).toEqual(['a']);
+    expect(filterSponsorRows(rows, { ...base, paid: 'complete' }).map(r => r.sponsor.id)).toEqual(['b', 'c']);
+    expect(filterSponsorRows(rows, { ...base, followUp: 'open' }).map(r => r.sponsor.id)).toEqual(['c']);
+    expect(sortSponsorRows(rows, 'unpaid', 'desc').map(r => r.sponsor.id)[0]).toBe('a');
+  });
+});

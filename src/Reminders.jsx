@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bell, Check, Copy, ExternalLink, Mail, MessageCircle, Search, Send, X } from 'lucide-react';
 import { buildReminderGroups, reminderSubject, sponsorReminderMessage } from './reminders';
 import { emailLink, formatPhone, normalizePhone, whatsappLink } from './whatsapp';
@@ -26,16 +26,17 @@ function narrow(group, keep) {
 }
 const actionable = g => g.items.some(r => UNPAID.has(r.payment) || r.expiry);
 
-export default function Reminders({ orphans, sponsors, payments = [], reminderLog = {}, onPay, onSent, onMarkMany, onSendApi, apiEnabled = false, today = TODAY }) {
+export default function Reminders({ orphans, sponsors, payments = [], reminderLog = {}, onPay, onSent, onMarkMany, onSendApi, apiEnabled = false, preset = null, onPresetUsed, today = TODAY }) {
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
-  const [kind, setKind] = useState('all');
-  const [payState, setPayState] = useState('unpaid');
-  const [filter, setFilter] = useState('all');
+  const [kind, setKind] = useState(preset?.kind || 'all');
+  const [payState, setPayState] = useState(preset?.payState || 'unpaid');
+  const [filter, setFilter] = useState(preset?.pending ? 'pending' : 'all');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState({ key: '', n: 1 });
   const [compose, setCompose] = useState(null);
   const [bulk, setBulk] = useState(null);
+  useEffect(() => { if (preset) onPresetUsed?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [selected, setSelected] = useState(() => new Set());
   const [markDialog, setMarkDialog] = useState(false);
   const [apiResult, setApiResult] = useState(null);

@@ -322,3 +322,27 @@ export async function deleteSponsorRecord(id) {
 export async function setSponsorActiveRecord(id, active) {
   await rpcMessage('set_sponsor_active', { p_id: id, p_active: Boolean(active) });
 }
+
+const NOTE_COLUMNS = 'id, sponsor_id, kind, body, follow_up_on, follow_up_done_at, assigned_to, assigned_name, author_id, author_name, created_at';
+
+/** Add a note (and optionally a follow-up) to a sponsor. The text can never be edited afterwards. */
+export async function insertNoteRecord({ sponsorId, kind, body, followUpOn, assignee, author }) {
+  const saved = await run(supabase.from('sponsor_notes').insert({
+    sponsor_id: sponsorId, kind: kind || 'note', body: String(body).trim(), follow_up_on: followUpOn || null,
+    assigned_to: assignee?.id || null, assigned_name: assignee?.name || null, author_id: author?.id || undefined, author_name: author?.name || null,
+  }).select(NOTE_COLUMNS).single());
+  audit('note.create', 'sponsor_notes', saved.id, { sponsor: sponsorId, followUp: !!followUpOn });
+  return saved;
+}
+
+/** Mark a follow-up as done (or open it again). */
+export async function setFollowUpDone(id, done) {
+  const saved = await run(supabase.from('sponsor_notes').update({ follow_up_done_at: done ? new Date().toISOString() : null }).eq('id', id).select(NOTE_COLUMNS).single());
+  audit(done ? 'followup.done' : 'followup.reopen', 'sponsor_notes', id);
+  return saved;
+}
+
+/** Everything recorded in the audit trail about one sponsor (reminders, invitations, status changes), newest first. */
+export async function fetchSponsorEvents(sponsorId, limit = 100) {
+  return run(supabase.from('audit_events').select('id, at, actor, action, details').eq('table_name', 'sponsors').eq('row_id', String(sponsorId)).order('at', { ascending: false }).limit(limit));
+}

@@ -1,10 +1,12 @@
 import { getSponsorshipStatus, TODAY } from './domain';
 import { monthPaid } from './orphanFilters';
+import { followUpState, notesBySponsor, openFollowUps } from './sponsorNotes';
 
 export const sponsorCode = id => /^\d+$/.test(String(id)) ? `P-${String(id).padStart(3, '0')}` : `P-${String(id).slice(0, 6).toUpperCase()}`;
 
 /** Gabungkan penaja dengan anak ditaja dan kira ringkasan setiap baris. */
-export function buildSponsorRows(sponsors, orphans) {
+export function buildSponsorRows(sponsors, orphans, notes = [], today = TODAY) {
+  const noteMap = notesBySponsor(notes);
   const byChild = new Map();
   orphans.forEach(o => { if (o.sponsorId != null) (byChild.get(o.sponsorId) || byChild.set(o.sponsorId, []).get(o.sponsorId)).push(o); });
   return sponsors.map(sponsor => {
@@ -13,8 +15,11 @@ export function buildSponsorRows(sponsors, orphans) {
     const status = statuses.includes('active') ? 'active' : statuses.includes('expiring') ? 'expiring' : 'inactive';
     const nextEnd = children.filter(o => o.endDate && getSponsorshipStatus(o) !== 'inactive').map(o => o.endDate).sort()[0] || '';
     const commitment = children.length ? children.reduce((sum, o) => sum + (Number(o.monthlyAmount) || 0), 0) : 0;
+    const standing = sponsorStanding(sponsor, children, today);
+    const unpaid = children.filter(o => monthPaid(o, today) === 'unpaid').length;
+    const open = openFollowUps(noteMap.get(sponsor.id) || [], today);
     return {
-      sponsor, children, status, nextEnd, commitment,
+      sponsor, children, status, nextEnd, commitment, standing, unpaid, followUps: open.length, followUpsLate: open.filter(n => followUpState(n, today) === 'overdue').length,
       ngos: [...new Set(children.map(o => o.ngo).filter(Boolean))],
       modes: [...new Set(children.map(o => o.modeOfPayment).filter(Boolean))],
     };
@@ -23,8 +28,11 @@ export function buildSponsorRows(sponsors, orphans) {
 
 export function filterSponsorRows(rows, f) {
   const q = f.search.trim().toLowerCase();
-  return rows.filter(({ sponsor: s, children, status, ngos, modes }) => {
+  return rows.filter(({ sponsor: s, children, status, ngos, modes, standing, unpaid, followUps }) => {
     if (s.active === false && !f.archived) return false;
+    if (f.paid === 'unpaid' && !unpaid) return false;
+    if (f.paid === 'complete' && !(standing?.payment && !unpaid)) return false;
+    if (f.followUp === 'open' && !followUps) return false;
     if (f.type && f.type !== 'all' && (s.type || 'Individu') !== f.type) return false;
     if (f.status !== 'all' && status !== f.status) return false;
     if (f.children === 'none' && children.length) return false;
@@ -49,6 +57,7 @@ export function sortSponsorRows(rows, key, dir) {
       if (a.nextEnd && !b.nextEnd) return -1;
       return a.nextEnd.localeCompare(b.nextEnd) * sign;
     }
+    if (key === 'unpaid') return (a.unpaid - b.unpaid) * sign || a.sponsor.name.localeCompare(b.sponsor.name, 'ms');
     if (key === 'children') return (a.children.length - b.children.length) * sign;
     if (key === 'commitment') return (a.commitment - b.commitment) * sign;
     return a.sponsor.name.localeCompare(b.sponsor.name, 'ms') * sign;

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Archive, Loader2, Trash2, UserCheck } from 'lucide-react';
 import { fetchSponsorUsage } from './dbWrite';
 
-const LABELS = { children: 'anak tajaan', payments: 'rekod bayaran', history: 'rekod sejarah tajaan', consents: 'surat persetujuan' };
+const LABELS = { children: 'anak tajaan', payments: 'rekod bayaran', history: 'rekod sejarah tajaan', consents: 'surat persetujuan', notes: 'catatan' };
 
 /** What still refers to a sponsor, as a sentence ('' when nothing does). */
 export function usageText(usage) {
@@ -43,7 +43,7 @@ export default function SponsorManage({ sponsor, canDelete, onSetActive, onDelet
       <button type="button" disabled={Boolean(busy)} onClick={toggle} className="btn btn-light text-xs">{busy === 'toggle' ? <Loader2 size={14} className="animate-spin" /> : active ? <Archive size={14} /> : <UserCheck size={14} />}{active ? 'Nyahaktifkan penaja' : 'Aktifkan semula'}</button>
       {canDelete && <button type="button" disabled={!empty || Boolean(busy)} onClick={remove} title={empty ? undefined : 'Hanya penaja tanpa sebarang rekod boleh dipadam'} className="btn btn-light text-xs text-rose-600 disabled:cursor-not-allowed disabled:opacity-40">{busy === 'delete' ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}Padam penaja</button>}
     </div>
-    {canDelete && !empty && usage !== null && <p className="mt-2 text-[11px] text-slate-400">Padam hanya tersedia untuk penaja tanpa anak, bayaran, sejarah atau surat persetujuan.</p>}
+    {canDelete && !empty && usage !== null && <p className="mt-2 text-[11px] text-slate-400">Padam hanya tersedia untuk penaja tanpa anak, bayaran, sejarah, surat persetujuan atau catatan.</p>}
     {!canDelete && <p className="mt-2 text-[11px] text-slate-400">Hanya admin utama boleh memadam penaja.</p>}
   </section>;
 }
