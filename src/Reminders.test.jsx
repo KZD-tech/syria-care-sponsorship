@@ -99,3 +99,17 @@ describe('Peringatan pukal', () => {
     expect(within(screen.getByRole('dialog', { name: 'Ingatkan semua penaja' })).getByText(/Penaja 1 daripada 1/)).toBeTruthy();
   });
 });
+
+describe('Peringatan: bilangan penaja sehalaman', () => {
+  const many = Array.from({ length: 40 }, (_, i) => ({ id: 100 + i, name: `Penaja ${String(i).padStart(2, '0')}`, phone: '012-3456789', email: '', monthly: 300 }));
+  const kids = many.map((s, i) => ({ ...kid(`AY-${i}`, `Anak ${i}`), sponsorId: s.id }));
+
+  it('shows 15 at first and lets the admin expand to 50, 100 or 500', () => {
+    sessionStorage.clear();
+    render(<Reminders orphans={kids} sponsors={many} payments={[]} onPay={() => {}} onSent={() => {}} today={T} />);
+    expect(screen.getAllByRole('checkbox', { name: /^Pilih Penaja/ })).toHaveLength(15);
+    fireEvent.change(screen.getByLabelText('Bilangan penaja sehalaman'), { target: { value: '50' } });
+    expect(screen.getAllByRole('checkbox', { name: /^Pilih Penaja/ })).toHaveLength(40);
+    expect([...screen.getByLabelText('Bilangan penaja sehalaman').options].map(o => o.value)).toEqual(['15', '50', '100', '500']);
+  });
+});

@@ -6,11 +6,14 @@ import { paginate } from './masterlistStats';
 import { monthLabel } from './payments';
 import { TODAY } from './domain';
 import Pagination from './ui/Pagination.jsx';
+import PageSizeSelect from './ui/PageSizeSelect.jsx';
+import { usePersistentState } from './usePersistentState';
 import SegmentedControl from './ui/SegmentedControl.jsx';
 
 const shortDate = d => (d ? new Date(d.length > 10 ? d : `${d}T00:00:00`).toLocaleDateString('ms-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const rm = n => `RM ${Number(n || 0).toLocaleString('ms-MY')}`;
-const PAGE_SIZE = 15;
+const PAGE_SIZES = [15, 50, 100, 500]; // sponsors per page; the first is the default
+const MIN_PAGE = PAGE_SIZES[0];
 
 /** Payment reminders, one row per sponsor. "WhatsApp" opens WhatsApp with the number and a ready message; the admin presses Send. */
 const KINDS = [{ value: 'all', label: 'Semua' }, { value: 'payment', label: 'Bayaran' }, { value: 'contract', label: 'Kontrak hampir tamat' }];
@@ -34,6 +37,7 @@ export default function Reminders({ orphans, sponsors, payments = [], reminderLo
   const [filter, setFilter] = useState(preset?.pending ? 'pending' : 'all');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState({ key: '', n: 1 });
+  const [pageSize, setPageSize] = usePersistentState('reminders.pageSize', MIN_PAGE);
   const [compose, setCompose] = useState(null);
   const [bulk, setBulk] = useState(null);
   useEffect(() => { if (preset) onPresetUsed?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -58,8 +62,8 @@ export default function Reminders({ orphans, sponsors, payments = [], reminderLo
   const q = query.trim().toLowerCase();
   const visible = groups.filter(g => (filter === 'all' || (filter === 'pending') === !remindedThisMonth(g))
     && (!q || `${g.sponsor.name} ${g.sponsor.phone || ''} ${g.items.map(r => `${r.orphan.name} ${r.orphan.id}`).join(' ')}`.toLowerCase().includes(q)));
-  const key = `${filter}|${q}|${chosenMonth}|${kind}|${payState}`;
-  const view = paginate(visible, page.key === key ? page.n : 1, PAGE_SIZE);
+  const key = `${filter}|${q}|${chosenMonth}|${kind}|${payState}|${pageSize}`;
+  const view = paginate(visible, page.key === key ? page.n : 1, pageSize);
   const queue = visible.filter(g => actionable(g) && normalizePhone(g.sponsor.phone));
   const selectable = visible.filter(actionable);
   const chosen = selectable.filter(g => selected.has(g.sponsor.id));
@@ -131,7 +135,7 @@ export default function Reminders({ orphans, sponsors, payments = [], reminderLo
         </div>;
       })}</div>
       {!visible.length && <div className="p-12 text-center"><Check className="mx-auto text-emerald-500" /><p className="mt-3 text-sm font-semibold">{base.length ? 'Tiada penaja untuk penapis ini' : 'Tiada peringatan untuk bulan ini'}</p></div>}
-      {visible.length > PAGE_SIZE && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3"><p className="text-[11px] text-slate-400">Menunjukkan {view.from}–{view.to} daripada {visible.length} penaja</p><Pagination page={view.page} pageCount={view.pages} onPageChange={n => setPage({ key, n })} label="Halaman peringatan" /></div>}
+      {visible.length > MIN_PAGE && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3"><p className="text-[11px] text-slate-400">Menunjukkan {view.from}–{view.to} daripada {visible.length} penaja</p><div className="flex flex-wrap items-center gap-4"><PageSizeSelect value={pageSize} onChange={setPageSize} sizes={PAGE_SIZES} label="Bilangan penaja sehalaman" /><Pagination page={view.page} pageCount={view.pages} onPageChange={n => setPage({ key, n })} label="Halaman peringatan" /></div></div>}
     </div>
     {bulk && <BulkReminder groups={(bulk.only || visible).filter(g => actionable(g) && normalizePhone(g.sponsor.phone))} skipReminded={bulk.skipReminded} wasReminded={remindedThisMonth} today={today} onSent={g => onSent?.(g, 'whatsapp')} onClose={() => setBulk(null)} />}
     {markDialog && <MarkRemindedDialog count={chosen.length} busy={busy} onConfirm={markMany} onClose={() => setMarkDialog(false)} />}
