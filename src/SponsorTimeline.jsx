@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bell, FileSignature, HeartHandshake, History, MessageSquare, UserCog, WalletCards } from 'lucide-react';
+import { Bell, FileSignature, HeartHandshake, History, MessageSquare, RefreshCw, UserCog, WalletCards } from 'lucide-react';
 import { TIMELINE_FILTERS, buildTimeline, filterTimeline } from './timeline';
 import { fetchSponsorEvents } from './dbWrite';
 import { formatEventTime } from './activityLog';
 
-const ICONS = { payment: WalletCards, reminder: Bell, sponsorship: HeartHandshake, consent: FileSignature, note: MessageSquare, account: UserCog };
-const TONES = { payment: 'bg-emerald-50 text-emerald-700', reminder: 'bg-amber-50 text-amber-700', sponsorship: 'bg-teal-50 text-teal-700', consent: 'bg-violet-50 text-violet-700', note: 'bg-sky-50 text-sky-700', account: 'bg-slate-100 text-slate-600' };
+const ICONS = { renewal: RefreshCw, payment: WalletCards, reminder: Bell, sponsorship: HeartHandshake, consent: FileSignature, note: MessageSquare, account: UserCog };
+const TONES = { renewal: 'bg-violet-50 text-violet-700', payment: 'bg-emerald-50 text-emerald-700', reminder: 'bg-amber-50 text-amber-700', sponsorship: 'bg-teal-50 text-teal-700', consent: 'bg-violet-50 text-violet-700', note: 'bg-sky-50 text-sky-700', account: 'bg-slate-100 text-slate-600' };
 const STEP = 15;
 
 /** Everything about one sponsor in one list. Payments, tajaan, consents and notes come from the loaded workspace; reminders and account events are fetched from the audit trail. */
-export default function SponsorTimeline({ sponsor, orphans, payments, notes, actors, load = fetchSponsorEvents }) {
+export default function SponsorTimeline({ sponsor, orphans, payments, notes, renewals = [], actors, load = fetchSponsorEvents }) {
   const [events, setEvents] = useState(null);
   const [filter, setFilter] = useState('all');
   const [count, setCount] = useState(STEP);
 
   useEffect(() => { let alive = true; load(sponsor.id).then(rows => { if (alive) setEvents(rows || []); }).catch(() => { if (alive) setEvents([]); }); return () => { alive = false; }; }, [sponsor.id, load]);
 
-  const items = useMemo(() => buildTimeline({ sponsor, orphans, payments, notes, events: events || [], actors }), [sponsor, orphans, payments, notes, events, actors]);
+  const items = useMemo(() => buildTimeline({ sponsor, orphans, payments, notes, renewals, events: events || [], actors }), [sponsor, orphans, payments, notes, renewals, events, actors]);
   const visible = filterTimeline(items, filter);
   const shown = visible.slice(0, count);
 

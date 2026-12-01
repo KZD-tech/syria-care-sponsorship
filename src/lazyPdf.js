@@ -4,3 +4,4 @@ export const sendReceiptEmail = async (...args) => (await import('./receipt.js')
 export const downloadProfilePDF = async (...args) => (await import('./profilePdf.js')).downloadProfilePDF(...args);
 export const previewProfilePDF = async (...args) => (await import('./profilePdf.js')).previewProfilePDF(...args);
 export const receiptBlobUrl = async (...args) => (await import('./receipt.js')).receiptBlobUrl(...args);
+export const receiptAttachment = async (...args) => (await import('./receipt.js')).receiptAttachment(...args);

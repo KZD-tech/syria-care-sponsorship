@@ -16,7 +16,8 @@ function StatusBadge({ status }) {
 }
 
 /** Shown once after a link is created: copy it or send it by WhatsApp / email. The plain link is not stored anywhere. */
-export function LinkDialog({ orphan, sponsor, created, onClose }) {
+export function LinkDialog({ orphan, sponsor, created, emailEnabled = false, onEmail, onClose }) {
+  const [mail, setMail] = useState({ busy: false, message: '', ok: false });
   const link = consentLink(created.token, window.location.origin);
   const message = consentMessage({ sponsor, orphan, link, expiresAt: created.expires_at });
   const phone = normalizePhone(sponsor.phone);
@@ -28,8 +29,10 @@ export function LinkDialog({ orphan, sponsor, created, onClose }) {
       <p className="mt-4 rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">Pautan ini hanya dipaparkan <strong>sekali</strong> dan sah sehingga <strong>{day(created.expires_at)}</strong>. Jika hilang, jana pautan baharu (pautan lama dibatalkan).</p>
       <label className="mt-4 block text-xs font-semibold text-slate-600">Pautan<div className="mt-1.5 flex gap-2"><input readOnly aria-label="Pautan tandatangan" value={link} onFocus={e => e.target.select()} className="input !py-2 text-xs" /><button type="button" onClick={() => copy('link', link)} className="btn btn-light shrink-0 !px-3 text-xs"><Copy size={14} />{copied === 'link' ? 'Disalin' : 'Salin'}</button></div></label>
       <label className="mt-4 block text-xs font-semibold text-slate-600">Mesej<textarea readOnly aria-label="Mesej kepada penaja" value={message} rows={9} className="input mt-1.5 bg-white text-[12px] font-normal leading-relaxed" /></label>
+      {mail.message && <p role={mail.ok ? 'status' : 'alert'} className={`mt-3 rounded-lg p-3 text-xs ${mail.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>{mail.message}</p>}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <button type="button" onClick={() => copy('msg', message)} className="btn btn-light text-xs"><Copy size={14} />{copied === 'msg' ? 'Disalin' : 'Salin mesej'}</button>
+        {sponsor.email && emailEnabled && onEmail && <button type="button" disabled={mail.busy || mail.ok} onClick={async () => { setMail({ busy: true, message: '', ok: false }); try { const r = await onEmail({ sponsor, orphan, link, expiresAt: created.expires_at }); const one = r?.results?.[0]; setMail(r?.configured === false ? { busy: false, message: 'Penghantaran emel belum disambungkan di pelayan.', ok: false } : one?.ok ? { busy: false, message: `Emel dihantar kepada ${sponsor.email}.`, ok: true } : { busy: false, message: one?.error || 'Emel tidak dapat dihantar.', ok: false }); } catch (e) { setMail({ busy: false, message: e.message, ok: false }); } }} className="btn btn-primary text-xs disabled:opacity-60"><Mail size={14} />{mail.ok ? 'Emel dihantar' : 'Hantar emel berjenama'}</button>}
         {sponsor.email && <a href={emailLink(sponsor.email, consentSubject(orphan), message)} target="_blank" rel="noopener noreferrer" className="btn btn-light text-xs"><Mail size={14} />Emel</a>}
         {phone
           ? <a href={whatsappLink(phone, message)} target="_blank" rel="noopener noreferrer" className="btn btn-primary text-xs"><MessageCircle size={14} />WhatsApp {formatPhone(phone)}<ExternalLink size={12} /></a>
@@ -40,7 +43,7 @@ export function LinkDialog({ orphan, sponsor, created, onClose }) {
 }
 
 /** Digital sponsor consent: create a signing link per child, watch who has signed, open the signed PDF. */
-export default function ConsentCenter({ orphans, sponsors, focusId = '', onCreate, onRevoke, onViewPdf, now = Date.now() }) {
+export default function ConsentCenter({ orphans, sponsors, focusId = '', onCreate, onRevoke, onViewPdf, onEmail, emailEnabled = false, now = Date.now() }) {
   const sponsorsById = useMemo(() => new Map(sponsors.map(s => [s.id, s])), [sponsors]);
   const rows = useMemo(() => orphans.filter(o => o.sponsorId && sponsorsById.has(o.sponsorId)).map(o => ({ orphan: o, sponsor: sponsorsById.get(o.sponsorId), consent: activeConsent(o), status: consentStatus(activeConsent(o), now), previous: signedConsent(o) })), [orphans, sponsorsById, now]);
   const [filter, setFilter] = useState('all');
@@ -98,7 +101,7 @@ export default function ConsentCenter({ orphans, sponsors, focusId = '', onCreat
       {!visible.length && <p className="p-10 text-center text-sm text-slate-400">{rows.length ? 'Tiada rekod untuk penapis ini.' : 'Belum ada anak yang dipadankan dengan penaja.'}</p>}
       {visible.length > PAGE && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3"><p className="text-[11px] text-slate-400">Menunjukkan {view.from}–{view.to} daripada {visible.length}</p><Pagination page={view.page} pageCount={view.pages} onPageChange={n => setPage({ key, n })} label="Halaman persetujuan" /></div>}
     </div>
-    {created && <LinkDialog orphan={created.orphan} sponsor={created.sponsor} created={created.result} onClose={() => setCreated(null)} />}
+    {created && <LinkDialog orphan={created.orphan} sponsor={created.sponsor} created={created.result} emailEnabled={emailEnabled} onEmail={onEmail} onClose={() => setCreated(null)} />}
     {again && <ConfirmDialog title="Minta penaja menandatangan semula?" message="Rekod bertandatangan sedia ada kekal tersimpan dan boleh dibuka semula. Pautan baharu akan dijana." confirmLabel="Jana pautan baharu" onConfirm={() => { const row = again; setAgain(null); create(row); }} onCancel={() => setAgain(null)} />}
   </div>;
 }

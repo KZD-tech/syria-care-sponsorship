@@ -351,6 +351,15 @@ export async function downloadReceipt(payment, orphan, sponsor, options = {}) {
   return filename;
 }
 
+/** The receipt as a base64 PDF for an email attachment. */
+export async function receiptAttachment(payment, orphan, sponsor, options = {}) {
+  const doc = await generateReceiptPDF(payment, orphan, sponsor, options);
+  const bytes = new Uint8Array(doc.output('arraybuffer'));
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { filename: receiptFilename(payment, orphan), base64: btoa(binary), receiptNo: receiptNumber(payment, options.payments) };
+}
+
 /* ------------------------------------------------------------------ *
  * Hantar emel — simulasi kerana tiada backend.
  * PDF tetap dijana & disimpan, kemudian toast dipaparkan.
