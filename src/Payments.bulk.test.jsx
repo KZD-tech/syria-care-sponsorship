@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import Payments from './Payments.jsx';
 import { removeProof, uploadProof } from './dbWrite';
 
+// The page defaults to the current month, so pin "today" or these tests break when the calendar month changes.
+vi.mock('./domain', async importOriginal => ({ ...(await importOriginal()), TODAY: '2026-11-18' }));
+
 vi.mock('./dbWrite', () => ({
   uploadProof: vi.fn(async () => 'proofs/11111111-2222-4333-8444-555555555555.jpg'),
   removeProof: vi.fn(async () => {}),

@@ -24,6 +24,7 @@ export function filterSponsorRows(rows, f) {
   const q = f.search.trim().toLowerCase();
   return rows.filter(({ sponsor: s, children, status, ngos, modes }) => {
     if (s.active === false && !f.archived) return false;
+    if (f.type && f.type !== 'all' && (s.type || 'Individu') !== f.type) return false;
     if (f.status !== 'all' && status !== f.status) return false;
     if (f.children === 'none' && children.length) return false;
     if (f.children === '1' && children.length !== 1) return false;

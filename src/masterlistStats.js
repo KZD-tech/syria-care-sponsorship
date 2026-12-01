@@ -54,6 +54,7 @@ export function summarize(rows, { locationLimit = 8 } = {}) {
 }
 
 export function paginate(rows, page, size = 25) {
+  if (size === 'all' || !(size > 0)) size = Math.max(1, rows.length); // "Semua": one page with everything
   const pages = Math.max(1, Math.ceil(rows.length / size));
   const current = Math.min(Math.max(1, page), pages);
   const start = (current - 1) * size;

@@ -60,3 +60,13 @@ describe('sponsor list', () => {
     expect(filterSponsorRows(rows, { ...base, archived: true }).map(r => r.sponsor.id)).toEqual(['a', 'b']);
   });
 });
+
+describe('jenis penaja dan saiz halaman', () => {
+  it('filters sponsors by individual or group', () => {
+    const rows = buildSponsorRows([{ id: 'a', name: 'A', type: 'Individu', email: '', phone: '', address: '' }, { id: 'b', name: 'B', type: 'Berkumpulan', email: '', phone: '', address: '' }, { id: 'c', name: 'C', email: '', phone: '', address: '' }], []);
+    const base = { search: '', status: 'all', children: 'all', ngo: 'all', mode: 'all', contact: 'all', archived: false };
+    expect(filterSponsorRows(rows, { ...base, type: 'Berkumpulan' }).map(r => r.sponsor.id)).toEqual(['b']);
+    expect(filterSponsorRows(rows, { ...base, type: 'Individu' }).map(r => r.sponsor.id)).toEqual(['a', 'c']); // no type = individual
+    expect(filterSponsorRows(rows, { ...base, type: 'all' })).toHaveLength(3);
+  });
+});

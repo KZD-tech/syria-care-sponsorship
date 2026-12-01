@@ -3,6 +3,7 @@
 import { supabase } from './supabase';
 import { TODAY, addMonths } from './domain';
 import { attachConsents } from './consent';
+import { canonicalMode } from './orphanFilters';
 
 export const LEDGER_MONTHS = [
   'JAN (2025)', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JULAI', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
@@ -36,7 +37,7 @@ const statusFromDb = value => {
 };
 
 export function mapSponsor(row) {
-  return { id: row.id, name: row.name, email: row.email || '', phone: row.phone || '', address: row.address || '', type: 'Individu', monthly: Number(row.monthly_amount) || 300, active: !row.status || row.status === 'active' };
+  return { id: row.id, name: row.name, email: row.email || '', phone: row.phone || '', address: row.address || '', type: row.sponsor_type === 'group' ? 'Berkumpulan' : 'Individu', monthly: Number(row.monthly_amount) || 300, active: !row.status || row.status === 'active' };
 }
 
 const ym = (year, month) => `${year}-${String(month).padStart(2, '0')}`;
@@ -96,7 +97,7 @@ export function mapReport(row) {
 }
 
 export function mapNgo(row) {
-  return { id: row.id, code: row.code, name: row.name, fullName: row.full_name || '', country: row.country || '', contactPerson: row.contact_person || '', phone: row.phone || '', email: row.email || '', notes: row.notes || '', active: row.active !== false };
+  return { id: row.id, code: row.code, name: row.name, fullName: row.full_name || '', country: row.country || '', area: row.area || '', contactPerson: row.contact_person || '', phone: row.phone || '', email: row.email || '', notes: row.notes || '', active: row.active !== false };
 }
 
 export function mapOrphan(row, sponsorsById, ledgerRows = [], ngosById = new Map()) {
@@ -118,7 +119,8 @@ export function mapOrphan(row, sponsorsById, ledgerRows = [], ngosById = new Map
     if (key <= TODAY.slice(0, 7) && key > lastPaid.slice(0, 7)) lastPaid = `${key}-01`;
   });
   const endDate = row.sponsorship_end ? String(row.sponsorship_end).slice(0, 10) : '';
-  const durationMonths = row.payment_mode === '6 MONTHS' ? 6 : 12;
+  const mode = canonicalMode(row.payment_mode);
+  const durationMonths = mode === '6 MONTHS' ? 6 : 12;
   const startDate = row.sponsorship_start ? String(row.sponsorship_start).slice(0, 10)
     : endDate && sponsor ? `${addMonths(endDate, -durationMonths).slice(0, 8)}01` : '';
   const source = String(row.source_status || '').toUpperCase();
@@ -133,7 +135,7 @@ export function mapOrphan(row, sponsorsById, ledgerRows = [], ngosById = new Map
     fatherName: row.father_name || '', motherName: row.mother_name || '', location: row.location || '',
     ...(sponsor ? { sponsorId: sponsor.id } : {}),
     sponsorName: sponsor?.name || '', sponsorTel: sponsor?.phone || '', sponsorEmail: sponsor?.email || '', sponsorAddress: sponsor?.address || '',
-    typeOfPayment: row.payment_type || '', modeOfPayment: row.payment_mode || '', toSend: row.documents_to_send || '',
+    typeOfPayment: row.payment_type || '', modeOfPayment: mode, toSend: row.documents_to_send || '',
     notes: row.import_notes || '', endOfContract: endMonth ? MONTH_NAMES[endMonth - 1] : '', contractYear: endDate ? Number(endDate.slice(0, 4)) : '',
     endDate, startDate, durationMonths, lastPaymentDate: lastPaid, ledger, received,
     image: row.photo_url || null,
@@ -197,7 +199,7 @@ export function latestReminders(rows) {
 export async function loadWorkspace(session) {
   // Everything is requested at once; Row Level Security decides what each user receives (staff-only tables come back empty for sponsors).
   const [sponsorRows, orphanRows, paymentRows, staffAll, reportRows, historyRows, ngoRows, countRows, reminderRows, proofById, consentRows] = await Promise.all([
-    fetchAll('sponsors', 'id, user_id, name, phone, email, address, monthly_amount, status', 'id'),
+    fetchAll('sponsors', 'id, user_id, name, phone, email, address, monthly_amount, status, sponsor_type', 'id'),
     fetchAll('orphans', ORPHAN_COLUMNS, 'id'),
     loadLedger(),
     fetchAll('staff_profiles', 'user_id, full_name, role, active', 'user_id'),
