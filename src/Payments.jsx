@@ -4,7 +4,8 @@ import { createPayment, getMonthPayment, getOrphanLedger, getMonthlyAmount, mont
 import { TODAY } from './domain';
 import ExportMenu from './ExportMenu.jsx';
 import { exportToCSV, exportToExcel, exportFilename, exportErrorText, PAYMENT_COLUMNS } from './export.js';
-import { downloadReceipt, receiptBlobUrl, sendReceiptEmail } from './lazyPdf.js';
+import { downloadReceipt, receiptAttachment, receiptBlobUrl, sendReceiptEmail } from './lazyPdf.js';
+import { emailApiEnabled, sendEmails } from './emailApi';
 import { openPdfInNewTab } from './openPdf.js';
 import ProofPicker from './ProofPicker.jsx';
 import ProofLink from './ProofLink.jsx';
@@ -98,7 +99,16 @@ export default function Payments({ orphans, sponsors, payments, onAdd, actor, on
     if (!source) { onNotify?.('Tiada bayaran asal direkod untuk bulan ini.'); return; }
     setEmailBusy(payment.id);
     try {
-      await sendReceiptEmail(source, orphan, sponsor, { payments, notify: onNotify });
+      if (emailApiEnabled()) {
+        // Real email: the official receipt (PDF) is attached to a branded email sent from the system.
+        const file = await receiptAttachment(source, orphan, sponsor, { payments });
+        const { configured, results } = await sendEmails([{ kind: 'receipt', sponsorId: sponsor.id, attachment: { filename: file.filename, base64: file.base64 },
+          data: { receiptNo: file.receiptNo, orphanName: orphan.name, month: source.month, amount: Number(source.amount), paidAt: source.paidAt, method: source.method, reference: source.reference } }]);
+        const sent = results[0];
+        onNotify?.(configured === false ? 'Penghantaran emel belum disambungkan di pelayan.' : sent?.ok ? `Resit dihantar kepada ${sponsor.email}.` : `Resit tidak dihantar: ${sent?.error || 'ralat tidak diketahui'}`);
+      } else {
+        await sendReceiptEmail(source, orphan, sponsor, { payments, notify: onNotify });
+      }
     } catch {
       onNotify?.('Resit tidak dapat dijana. Sila cuba lagi.');
     } finally {
