@@ -45,7 +45,12 @@ function build(kind: string, sponsor: Sponsor, data: Record<string, unknown>, or
       renewalLink = str(data.renewalLink, 200);
       if (!ALLOWED_ORIGINS.some(o => renewalLink!.startsWith(`${o}/sambung/`)) || !/\/sambung\/[0-9a-f]{64}$/.test(renewalLink)) throw new Invalid('Pautan jawapan tidak sah.');
     }
-    return { rendered: reminderEmail({ sponsorName: sponsor.name, month, payments, contracts, renewalLink }, brand), log: { kind, orphans: [...payments, ...contracts].map(r => r.code), kinds: [payments.length ? 'payment' : null, contracts.length ? 'contract' : null].filter(Boolean) } };
+    let payLink: string | undefined;
+    if (data.payLink != null) {
+      payLink = str(data.payLink, 200);
+      if (!payments.length || !ALLOWED_ORIGINS.some(o => payLink!.startsWith(`${o}/bayar/`)) || !/\/bayar\/[0-9a-f]{64}$/.test(payLink)) throw new Invalid('Pautan bayaran tidak sah.');
+    }
+    return { rendered: reminderEmail({ sponsorName: sponsor.name, month, payments, contracts, renewalLink, payLink }, brand), log: { kind, orphans: [...payments, ...contracts].map(r => r.code), kinds: [payments.length ? 'payment' : null, contracts.length ? 'contract' : null].filter(Boolean) } };
   }
   if (kind === 'consent') {
     const link = str(data.link, 200);

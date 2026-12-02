@@ -10,8 +10,8 @@ const TONES = {
 };
 
 /** Admin dashboard block: today's work, each card opening the sponsor or the Peringatan page already filtered. */
-export default function TodayActions({ orphans, sponsors, payments, notes, renewals = [], reminderLog, me, onOpenSponsor, onOpenReminders, today = TODAY }) {
-  const cards = useMemo(() => buildTodayActions({ orphans, sponsors, payments, notes, renewals, reminderLog, me, today }), [orphans, sponsors, payments, notes, renewals, reminderLog, me, today]);
+export default function TodayActions({ orphans, sponsors, payments, notes, renewals = [], onlinePayments = [], reminderLog, me, onOpenSponsor, onOpenReminders, today = TODAY }) {
+  const cards = useMemo(() => buildTodayActions({ orphans, sponsors, payments, notes, renewals, onlinePayments, reminderLog, me, today }), [orphans, sponsors, payments, notes, renewals, onlinePayments, reminderLog, me, today]);
   const byId = useMemo(() => new Map(sponsors.map(s => [s.id, s])), [sponsors]);
 
   return <section aria-label="Tindakan hari ini" className="space-y-3">

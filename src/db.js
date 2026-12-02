@@ -200,7 +200,7 @@ export function latestReminders(rows) {
 
 export async function loadWorkspace(session) {
   // Everything is requested at once; Row Level Security decides what each user receives (staff-only tables come back empty for sponsors).
-  const [sponsorRows, orphanRows, paymentRows, staffAll, reportRows, historyRows, ngoRows, countRows, reminderRows, proofById, consentRows, renewalRows, noteRows] = await Promise.all([
+  const [sponsorRows, orphanRows, paymentRows, staffAll, reportRows, historyRows, ngoRows, countRows, reminderRows, proofById, consentRows, renewalRows, noteRows, onlineRows] = await Promise.all([
     fetchAll('sponsors', 'id, user_id, name, phone, email, address, monthly_amount, status, sponsor_type', 'id'),
     fetchAll('orphans', ORPHAN_COLUMNS, 'id'),
     loadLedger(),
@@ -214,6 +214,7 @@ export async function loadWorkspace(session) {
     fetchAll('consent_requests', 'id, orphan_id, sponsor_id, status, expires_at, created_at, signed_at, signer_name', 'created_at'),
     fetchAll('renewal_requests', 'id, sponsor_id, status, snapshot, expires_at, created_at, responded_at, note, handled_at, handled_name', 'created_at'),
     fetchAll('sponsor_notes', 'id, sponsor_id, kind, body, follow_up_on, follow_up_done_at, assigned_to, assigned_name, author_id, author_name, created_at', 'created_at'),
+    fetchAll('online_payments', 'id, sponsor_id, order_number, amount, status, last_error, created_at, paid_at', 'created_at'),
   ]);
   const user = identify(session, staffAll, sponsorRows);
   if (!user) return { user: null };
@@ -258,5 +259,5 @@ export async function loadWorkspace(session) {
   const staff = staffRows.length
     ? staffRows.map(s => ({ id: s.user_id, name: s.full_name, email: '', role: STAFF_ROLE_MAP[s.role] || 'viewer', active: s.active }))
     : user.role === 'sponsor' ? [] : [{ id: user.id, name: user.name, email: user.email, role: user.role, active: true }];
-  return { user, orphans, sponsors, payments, ledgerCells, staff, ngos, monthlyCounts, reminderLog: latestReminders(reminderRows), notes: noteRows.map(mapNote), renewals: renewalRows.map(mapRenewal) };
+  return { user, orphans, sponsors, payments, ledgerCells, staff, ngos, monthlyCounts, reminderLog: latestReminders(reminderRows), notes: noteRows.map(mapNote), onlinePayments: onlineRows.map(r => ({ id: r.id, sponsorId: r.sponsor_id, order: r.order_number, amount: Number(r.amount), status: r.status, error: r.last_error || '', createdAt: r.created_at, paidAt: r.paid_at })), renewals: renewalRows.map(mapRenewal) };
 }

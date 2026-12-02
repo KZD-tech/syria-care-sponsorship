@@ -90,7 +90,7 @@ export function groupRemindersBySponsor(reminders) {
 }
 
 /** Ready-to-send message for one sponsor: unpaid months, and a request to confirm renewal for contracts about to end. */
-export function sponsorReminderMessage(group, today = TODAY, { renewalLink = '' } = {}) {
+export function sponsorReminderMessage(group, today = TODAY, { renewalLink = '', payLink = '' } = {}) {
   const when = group.month || today.slice(0, 7);
   const month = `${MONTHS_MS[Number(when.slice(5, 7)) - 1]} ${when.slice(0, 4)}`;
   const unpaid = group.items.filter(r => r.payment === 'due' || r.payment === 'overdue');
@@ -100,6 +100,7 @@ export function sponsorReminderMessage(group, today = TODAY, { renewalLink = '' 
     lines.push('', `Ini peringatan mesra untuk sumbangan tajaan bulan ${month}:`);
     unpaid.forEach(r => lines.push(`• ${r.orphan.name} (${r.orphan.id}): ${rm(r.amount)}`));
     if (unpaid.length > 1) lines.push(`Jumlah: ${rm(unpaid.reduce((s, r) => s + Number(r.amount || 0), 0))}`);
+    if (payLink) lines.push('', `Bayar dalam talian (FPX, DuitNow atau kad): ${payLink}`);
     lines.push('', `Jika sudah membuat pembayaran, mohon kongsikan bukti pembayaran melalui WhatsApp ${REMINDER_CONTACT.whatsapp} atau emel ${REMINDER_CONTACT.email}. Abaikan mesej ini jika bayaran telah dimaklumkan.`);
   }
   const upcoming = ending.filter(r => !r.ended);

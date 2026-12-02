@@ -91,7 +91,7 @@ const clean = (v: unknown, max = 120) => String(v ?? '').replace(/[\r\n\t]+/g, '
 
 export type ReminderItem = { name: string; code: string; amount: number; state: 'due' | 'overdue' };
 export type ContractItem = { name: string; code: string; endDate: string; autoDebit?: boolean; ended?: boolean };
-export type ReminderData = { sponsorName: string; month: string; payments?: ReminderItem[]; contracts?: ContractItem[]; renewalLink?: string };
+export type ReminderData = { sponsorName: string; month: string; payments?: ReminderItem[]; contracts?: ContractItem[]; renewalLink?: string; payLink?: string };
 
 export function reminderEmail(d: ReminderData, brand: Brand = BRAND): Rendered {
   const payments = d.payments ?? [];
@@ -112,9 +112,11 @@ export function reminderEmail(d: ReminderData, brand: Brand = BRAND): Rendered {
 
   if (payments.length) {
     body += h2(`Sumbangan tajaan ${month}`) + table(['Anak tajaan', 'Jumlah'], payments.map(r => [`${esc(clean(r.name))} <span style="color:${MUTED};font-size:12px;">${esc(clean(r.code, 30))}</span>${r.state === 'overdue' ? ` <span style="color:#b42318;font-size:11px;font-weight:700;">TERTUNGGAK</span>` : ''}`, esc(rm(r.amount))]), { total: payments.length > 1 ? ['Jumlah', rm(total)] : undefined });
+    if (d.payLink) body += `<div style="margin:6px 0 10px;">${button({ label: 'Bayar dalam talian', href: d.payLink })}</div>` + `<p style="margin:0 0 14px;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">Bayar melalui FPX, DuitNow atau kad. Selamat, dan tidak perlu log masuk.</p>`;
     body += p(`Jika sudah membuat pembayaran, mohon kongsikan bukti pembayaran melalui WhatsApp ${esc(brand.phone)} atau balas emel ini. Abaikan peringatan ini jika bayaran telah dimaklumkan.`);
     lines.push('', `Sumbangan tajaan ${month}:`, ...payments.map(r => `- ${clean(r.name)} (${clean(r.code, 30)}): ${rm(r.amount)}${r.state === 'overdue' ? ' [tertunggak]' : ''}`));
     if (payments.length > 1) lines.push(`Jumlah: ${rm(total)}`);
+    if (d.payLink) lines.push('', `Bayar dalam talian (FPX, DuitNow atau kad): ${d.payLink}`);
     lines.push('', `Jika sudah membuat pembayaran, mohon kongsikan bukti melalui WhatsApp ${brand.phone} atau balas emel ini.`);
   }
 
