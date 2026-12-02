@@ -14,7 +14,7 @@ const actionable = g => g.items.some(r => r.payment === 'due' || r.payment === '
  * Cards in the order they should be tackled. Each card: { id, title, tone, count, items: [{ sponsorId, name, detail }], more, action }.
  * `action.preset` tells the Peringatan page which filter to open; cards without a preset only link to sponsor profiles.
  */
-export function buildTodayActions({ orphans = [], sponsors = [], payments = [], notes = [], renewals = [], reminderLog = {}, me = null, today = TODAY }) {
+export function buildTodayActions({ orphans = [], sponsors = [], payments = [], notes = [], renewals = [], onlinePayments = [], reminderLog = {}, me = null, today = TODAY }) {
   const month = today.slice(0, 7);
   const groups = buildReminderGroups({ orphans, sponsors, payments, month, today });
   const reminded = g => String(reminderLog[g.sponsor.id]?.at || '').slice(0, 7) === month;
@@ -34,6 +34,9 @@ export function buildTodayActions({ orphans = [], sponsors = [], payments = [], 
   const declined = waiting.filter(r => r.status === 'declined');
   add('renewal-agreed', 'Penaja bersetuju menyambung: lanjutkan tajaan', 'amber', agreed.map(r => ({ sponsorId: r.sponsorId, name: nameOf.get(r.sponsorId) || 'Penaja', detail: `${r.children.length} anak` })), null);
   add('renewal-declined', 'Penaja tidak menyambung', declined.some(r => r.children.some(c => c.auto_debit)) ? 'rose' : 'slate', declined.map(r => ({ sponsorId: r.sponsorId, name: nameOf.get(r.sponsorId) || 'Penaja', detail: r.children.some(c => c.auto_debit) ? 'hentikan potongan' : 'tutup rekod' })), null);
+
+  // Money arrived through Bayarcash but something needs a human look (amount differs, or staff had already recorded the month).
+  add('payment-review', 'Bayaran dalam talian perlu disemak', 'rose', onlinePayments.filter(p => p.status === 'review').map(p => ({ sponsorId: p.sponsorId, name: nameOf.get(p.sponsorId) || 'Penaja', detail: `${rm(p.amount)} · ${p.order}` })), null);
 
   add('overdue', 'Bayaran tertunggak', 'rose', groups.filter(g => g.items.some(r => r.payment === 'overdue'))
     .map(g => ({ sponsorId: g.sponsor.id, name: g.sponsor.name, detail: `${unpaidItems(g).length} anak · ${rm(g.total)}` })), { label: 'Buka peringatan', preset: { kind: 'payment', payState: 'unpaid' } });

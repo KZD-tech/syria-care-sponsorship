@@ -33,7 +33,7 @@ function narrow(group, keep, kind = 'all') {
 }
 const actionable = g => g.items.some(r => UNPAID.has(r.payment) || r.expiry);
 
-export default function Reminders({ orphans, sponsors, payments = [], reminderLog = {}, onPay, onSent, onMarkMany, onSendApi, onSendEmail, onRenewalLink, renewals = [], emailEnabled = false, onOpenSponsor, apiEnabled = false, preset = null, onPresetUsed, today = TODAY }) {
+export default function Reminders({ orphans, sponsors, payments = [], reminderLog = {}, onPay, onSent, onMarkMany, onSendApi, onSendEmail, onRenewalLink, onPayLink, renewals = [], emailEnabled = false, onOpenSponsor, apiEnabled = false, preset = null, onPresetUsed, today = TODAY }) {
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
   const [kind, setKind] = useState(preset?.kind || 'all');
@@ -47,12 +47,16 @@ export default function Reminders({ orphans, sponsors, payments = [], reminderLo
   // A reminder that asks about renewal carries a private link the sponsor answers through; it is made as the message is prepared.
   const openCompose = async (group, channel) => {
     let renewalLink = '';
-    if (channel === 'whatsapp' && onRenewalLink && group.items.some(r => r.expiry)) {
+    let payLink = '';
+    const wantsRenewal = channel === 'whatsapp' && onRenewalLink && group.items.some(r => r.expiry);
+    const wantsPay = channel === 'whatsapp' && onPayLink && group.items.some(r => r.payment === 'due' || r.payment === 'overdue');
+    if (wantsRenewal || wantsPay) {
       setOpening(group.sponsor.id);
-      try { renewalLink = (await onRenewalLink(group)) || ''; } catch { /* fall back to asking for SETUJU or TIDAK */ }
+      if (wantsRenewal) { try { renewalLink = (await onRenewalLink(group)) || ''; } catch { /* fall back to asking for SETUJU or TIDAK */ } }
+      if (wantsPay) { try { payLink = (await onPayLink(group)) || ''; } catch { /* message goes without a pay link */ } }
       setOpening('');
     }
-    setCompose({ group, channel, renewalLink });
+    setCompose({ group, channel, renewalLink, payLink });
   };
   const [bulk, setBulk] = useState(null);
   useEffect(() => { if (preset) onPresetUsed?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -154,18 +158,18 @@ export default function Reminders({ orphans, sponsors, payments = [], reminderLo
       {!visible.length && <div className="p-12 text-center"><Check className="mx-auto text-emerald-500" /><p className="mt-3 text-sm font-semibold">{base.length ? 'Tiada penaja untuk penapis ini' : 'Tiada peringatan untuk bulan ini'}</p></div>}
       {visible.length > MIN_PAGE && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3"><p className="text-[11px] text-slate-400">Menunjukkan {view.from}–{view.to} daripada {visible.length} penaja</p><div className="flex flex-wrap items-center gap-4"><PageSizeSelect value={pageSize} onChange={setPageSize} sizes={PAGE_SIZES} label="Bilangan penaja sehalaman" /><Pagination page={view.page} pageCount={view.pages} onPageChange={n => setPage({ key, n })} label="Halaman peringatan" /></div></div>}
     </div>
-    {bulk && <BulkReminder getRenewalLink={onRenewalLink} groups={(bulk.only || visible).filter(g => actionable(g) && normalizePhone(g.sponsor.phone))} skipReminded={bulk.skipReminded} wasReminded={remindedThisMonth} today={today} onSent={g => onSent?.(g, 'whatsapp')} onClose={() => setBulk(null)} />}
+    {bulk && <BulkReminder getRenewalLink={onRenewalLink} getPayLink={onPayLink} groups={(bulk.only || visible).filter(g => actionable(g) && normalizePhone(g.sponsor.phone))} skipReminded={bulk.skipReminded} wasReminded={remindedThisMonth} today={today} onSent={g => onSent?.(g, 'whatsapp')} onClose={() => setBulk(null)} />}
     {markDialog && <MarkRemindedDialog count={chosen.length} busy={busy} onConfirm={markMany} onClose={() => setMarkDialog(false)} />}
     {apiResult && <ApiResultDialog result={apiResult} chosen={chosen} channel={apiResult.channel} onClose={() => { if (!apiResult.error && apiResult.configured !== false) setSelected(new Set()); setApiResult(null); }} />}
     {compose && (compose.channel === 'email'
       ? <EmailComposer key={`${compose.group.sponsor.id}-email`} group={compose.group} today={today} emailEnabled={emailEnabled} onSend={onSendEmail} onFallbackSent={() => { onSent?.(compose.group, 'email'); setCompose(null); }} onClose={() => setCompose(null)} />
-      : <ReminderComposer key={`${compose.group.sponsor.id}-${compose.channel}`} group={compose.group} channel={compose.channel} renewalLink={compose.renewalLink} today={today} onClose={() => setCompose(null)} onSent={() => { onSent?.(compose.group, compose.channel); setCompose(null); }} />)}
+      : <ReminderComposer key={`${compose.group.sponsor.id}-${compose.channel}`} group={compose.group} channel={compose.channel} renewalLink={compose.renewalLink} payLink={compose.payLink} today={today} onClose={() => setCompose(null)} onSent={() => { onSent?.(compose.group, compose.channel); setCompose(null); }} />)}
   </div>;
 }
 
 /** Review/edit the message, then open WhatsApp (or the email app) with it filled in. */
-export function ReminderComposer({ group, channel, renewalLink = '', today = TODAY, onClose, onSent }) {
-  const [text, setText] = useState(() => sponsorReminderMessage(group, today, { renewalLink }));
+export function ReminderComposer({ group, channel, renewalLink = '', payLink = '', today = TODAY, onClose, onSent }) {
+  const [text, setText] = useState(() => sponsorReminderMessage(group, today, { renewalLink, payLink }));
   const [copied, setCopied] = useState(false);
   const phone = normalizePhone(group.sponsor.phone);
   const isWa = channel === 'whatsapp';
@@ -186,7 +190,7 @@ export function ReminderComposer({ group, channel, renewalLink = '', today = TOD
 }
 
 /** "Ingatkan semua": go through the sponsors one by one. Each press of the button opens WhatsApp for one sponsor, so the browser never blocks it. */
-export function BulkReminder({ groups, skipReminded = true, wasReminded = () => false, today = TODAY, getRenewalLink, onSent, onClose }) {
+export function BulkReminder({ groups, skipReminded = true, wasReminded = () => false, today = TODAY, getRenewalLink, getPayLink, onSent, onClose }) {
   const [skip, setSkip] = useState(skipReminded);
   const queue = useMemo(() => groups.filter(g => !(skip && wasReminded(g))), [groups, skip, wasReminded]);
   const [index, setIndex] = useState(0);
@@ -194,16 +198,19 @@ export function BulkReminder({ groups, skipReminded = true, wasReminded = () => 
   const [edits, setEdits] = useState({});
   const current = queue[index];
   const finished = !current;
-  const needsLink = Boolean(current && getRenewalLink && current.items.some(r => r.expiry));
+  const needsRenewal = Boolean(current && getRenewalLink && current.items.some(r => r.expiry));
+  const needsPay = Boolean(current && getPayLink && current.items.some(r => r.payment === 'due' || r.payment === 'overdue'));
+  const needsLink = needsRenewal || needsPay;
   const [links, setLinks] = useState({}); // sponsor id -> link ('' = could not be made)
   useEffect(() => {
     if (!needsLink || links[current.sponsor.id] !== undefined) return undefined;
     let alive = true;
-    Promise.resolve(getRenewalLink(current)).then(link => { if (alive) setLinks(l => ({ ...l, [current.sponsor.id]: link || '' })); }).catch(() => { if (alive) setLinks(l => ({ ...l, [current.sponsor.id]: '' })); });
+    const safe = fn => Promise.resolve(fn(current)).then(link => link || '', () => '');
+    Promise.all([needsRenewal ? safe(getRenewalLink) : '', needsPay ? safe(getPayLink) : '']).then(([renewal, pay]) => { if (alive) setLinks(l => ({ ...l, [current.sponsor.id]: { renewal, pay } })); });
     return () => { alive = false; };
-  }, [current, needsLink, links, getRenewalLink]);
+  }, [current, needsLink, needsRenewal, needsPay, links, getRenewalLink, getPayLink]);
   const waiting = needsLink && links[current.sponsor.id] === undefined;
-  const text = current ? edits[current.sponsor.id] ?? sponsorReminderMessage(current, today, { renewalLink: links[current.sponsor.id] || '' }) : '';
+  const text = current ? edits[current.sponsor.id] ?? sponsorReminderMessage(current, today, { renewalLink: links[current.sponsor.id]?.renewal || '', payLink: links[current.sponsor.id]?.pay || '' }) : '';
   const phone = current ? normalizePhone(current.sponsor.phone) : '';
   const next = kind => { setDone(d => ({ ...d, [kind]: d[kind] + 1 })); setIndex(i => i + 1); };
 

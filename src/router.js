@@ -56,3 +56,17 @@ export function renewalTokenFrom(pathname) {
   if (!m) return null;
   return /^[0-9a-f]{64}$/.test(m[1]) ? m[1] : '';
 }
+
+/** The sponsor's pay page: '/bayar/<64-char token>' -> token ('' when malformed), or null for any other path. '/bayar/selesai' is the result page, not a token. */
+export function payTokenFrom(pathname) {
+  const m = String(pathname || '').match(/^\/bayar\/([^/]*)\/?$/);
+  if (!m || m[1] === 'selesai') return null;
+  return /^[0-9a-f]{64}$/.test(m[1]) ? m[1] : '';
+}
+
+/** Where Bayarcash returns the payer: '/bayar/selesai?order=SCP...' -> the order number ('' when missing or malformed), or null for any other path. */
+export function payResultFrom(pathname, search = '') {
+  if (!/^\/bayar\/selesai\/?$/.test(String(pathname || ''))) return null;
+  const order = new URLSearchParams(search).get('order') || '';
+  return /^SCP[0-9A-F]{14}$/.test(order) ? order : '';
+}

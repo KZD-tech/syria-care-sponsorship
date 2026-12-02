@@ -5,6 +5,8 @@ import { reminderSubject, sponsorReminderMessage } from './reminders';
 import { emailLink } from './whatsapp';
 import { TODAY } from './domain';
 import { PREVIEW_TOKEN, renewalLink } from './renewal';
+import { onlinePaymentsEnabled } from './payApi';
+import { payLink } from './pay';
 
 /**
  * The reminder as a branded email: shows exactly what the sponsor will receive, then sends it from the system.
@@ -19,7 +21,8 @@ export default function EmailComposer({ group, today = TODAY, emailEnabled = fal
   useEffect(() => {
     let alive = true;
     const asksRenewal = group.items.some(r => r.expiry && r.orphan.endDate);
-    load({ kind: 'reminder', sponsorId: group.sponsor.id, data: reminderEmailData(group, today, asksRenewal ? { renewalLink: renewalLink(PREVIEW_TOKEN, window.location.origin) } : {}) })
+    const asksPay = onlinePaymentsEnabled() && group.items.some(r => (r.payment === 'due' || r.payment === 'overdue') && !r.autoDebit);
+    load({ kind: 'reminder', sponsorId: group.sponsor.id, data: reminderEmailData(group, today, { ...(asksRenewal ? { renewalLink: renewalLink(PREVIEW_TOKEN, window.location.origin) } : {}), ...(asksPay ? { payLink: payLink(PREVIEW_TOKEN, window.location.origin) } : {}) }) })
       .then(p => { if (alive) setPreview(p); })
       .catch(e => { if (alive) setError(e.message); });
     return () => { alive = false; };
