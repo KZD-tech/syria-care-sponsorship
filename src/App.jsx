@@ -815,7 +815,14 @@ function Workspace({ data, onLogout }) {
     } catch (error) { fail(error); throw error; }
   };
   const sendRemindersApi = async groups => {
-    const result = await sendRemindersViaApi(groups);
+    const links = {};
+    for (const g of groups) {
+      let renewal = null; let pay = null;
+      if (g.items.some(r => r.expiry && r.orphan.endDate)) { try { renewal = await ensureRenewalLink(g); } catch { renewal = null; } }
+      try { pay = await ensurePayLink(g); } catch { pay = null; }
+      links[g.sponsor.id] = { renewal, pay };
+    }
+    const result = await sendRemindersViaApi(groups, undefined, links);
     const ok = new Set((result.results || []).filter(r => r.ok).map(r => r.sponsorId));
     if (ok.size) setReminderLog(current => ({ ...current, ...Object.fromEntries([...ok].map(id => [id, { at: new Date().toISOString(), channel: 'whatsapp', by: currentUser.name }])) }));
     return result;

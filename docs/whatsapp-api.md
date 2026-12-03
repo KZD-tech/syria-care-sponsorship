@@ -52,3 +52,14 @@ Hanya `provider.ts` perlu diubah: fungsi `configured()` dan `sendTemplate({ to, 
 
 - **Balasan penaja** (SETUJU atau TIDAK) masuk ke nombor perniagaan, bukan ke aplikasi ini. Untuk menerimanya dalam sistem, perlukan webhook masuk dan rekod persetujuan sambung. Ini ciri berasingan.
 - **Status penghantaran** (dibaca, gagal kemudian) belum direkod. Hanya penerimaan oleh API yang direkod.
+
+## Murpati (WhatsApp melalui nombor sendiri)
+
+Fungsi `send-reminders` menggunakan Murpati apabila dua secret ini ada (Supabase, Edge Functions, Secrets; jangan letak di Vercel):
+
+- `MURPATI_API_KEY` (bermula `sk_`, kebenaran `messages:send` dan `sessions:read`)
+- `MURPATI_SESSION_ID` (bermula `sess_`, status "connected" di murpati.com/devices)
+
+Murpati mengutamakan mesej teks biasa, jadi tiada templat Meta diperlukan. Teks dibina di pelayan daripada medan yang disahkan (sama seperti templat), dengan pautan bayar atau pautan sambung pada baris sendiri. Dihantar satu demi satu dengan jeda 2 hingga 5.5 saat (nombor peribadi; elak disekat WhatsApp), 40 mesej sekali panggil (klien memecahkan senarai besar secara automatik). Had Murpati: 500 permintaan sejam (Pro). Sesi diperiksa dahulu dan cuba disambung semula jika terputus.
+
+Untuk hidupkan butang "Hantar melalui API WhatsApp", tetapkan `VITE_WHATSAPP_API=true` di Vercel dan deploy semula. Jika secret Murpati tiada, fungsi kembali menggunakan Meta Cloud API (jika `WA_PROVIDER=cloud`), atau menjawab `configured: false`.

@@ -74,7 +74,7 @@ export function detailText(action, details) {
   if (d.proof) parts.push('dengan bukti');
   if (d.role) parts.push(`peranan ${ROLE_LABELS[d.role] || d.role}`);
   if (typeof d.active === 'boolean' && action === 'staff.update') parts.push(d.active ? 'akaun aktif' : 'akaun dinyahaktifkan');
-  if (d.channel) parts.push(`melalui ${({ email_api: 'emel (sistem)', whatsapp_api: 'WhatsApp (API)' })[d.channel] || d.channel}`);
+  if (d.channel) parts.push(`melalui ${({ email_api: 'emel (sistem)', whatsapp_api: 'WhatsApp (API)', whatsapp_murpati: 'WhatsApp (sistem)' })[d.channel] || d.channel}`);
   return parts.join(', ');
 }
 
