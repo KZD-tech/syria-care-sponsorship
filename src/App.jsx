@@ -841,7 +841,7 @@ function Workspace({ data, onLogout }) {
     return link;
   };
   const ensurePayLink = async group => {
-    if (!onlinePaymentsEnabled() || !group.items.some(r => (r.payment === 'due' || r.payment === 'overdue') && !r.autoDebit)) return null;
+    if (!onlinePaymentsEnabled() || !group.items.some(r => (r.payment === 'due' || r.payment === 'overdue'))) return null;
     const cached = payLinks.current.get(group.sponsor.id);
     if (cached && Date.now() - cached.at < 30 * 60 * 1000) return cached.link;
     const created = await createPayLink(group.sponsor.id);

@@ -64,7 +64,7 @@ export default function PayPage({ token }) {
     <div className="mt-6">
       <p className="eyebrow mb-2 text-teal-600">Tajaan anak yatim</p>
       <h1 className="text-2xl font-bold">Bayar tajaan</h1>
-      <p className="mt-1.5 text-sm leading-relaxed text-slate-500">Assalamualaikum {data?.sponsor?.name}. Pilih bulan yang ingin dibayar. Tajaan AutoInfaq dan Arahan Tetap dipotong secara automatik dan tidak disenaraikan di sini.</p>
+      <p className="mt-1.5 text-sm leading-relaxed text-slate-500">Assalamualaikum {data?.sponsor?.name}. Pilih bulan yang ingin dibayar.</p>
     </div>
     <div className="mt-5"><PayPanel key={view.key || 'first'} due={data?.due || []} onPay={pay} /></div>
   </Shell>;

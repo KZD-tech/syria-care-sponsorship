@@ -9,7 +9,7 @@ Penaja boleh membayar bulan tajaan yang belum dijelaskan secara dalam talian mel
 3. Selepas bayaran, penaja dihantar semula ke `/bayar/selesai`. Halaman itu bertanya pelayan, dan pelayan bertanya terus kepada Bayarcash. Bayaran direkodkan hanya selepas Bayarcash sendiri mengesahkan transaksi berjaya dengan jumlah yang tepat.
 4. Bayarcash juga menghubungi fungsi `bayarcash` (callback). Jika penaja menutup pelayar sebelum kembali, bayaran tetap direkodkan.
 
-**Tidak ditawarkan dalam talian:** anak AutoInfaq dan SI (dipotong automatik), dan anak Tabung Yatim.
+**Semua jenis bayaran (Manual, ONPAY, AutoInfaq, SI, Emel) boleh membayar dalam talian.** Hanya anak Tabung Yatim tidak ditawarkan (dibayar daripada tabung).
 
 ## Keselamatan
 

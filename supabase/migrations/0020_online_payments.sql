@@ -64,14 +64,19 @@ set search_path = ''
 as $$
   with today as (select (now() at time zone 'Asia/Kuala_Lumpur')::date as d),
   o as (
-    select c.id, c.sc_code, c.name, c.sponsorship_start as s, c.sponsorship_end as e,
+    -- Most imported children have no sponsorship_start. The app derives it from the end date and the payment mode (6 months, otherwise 12),
+    -- landing on the first of that month, with the same day overflow as JavaScript's Date. Mirror it here so both agree.
+    select c.id, c.sc_code, c.name, c.sponsorship_end as e,
+           date_trunc('month', coalesce(c.sponsorship_start::timestamp,
+             ((make_date(extract(year from c.sponsorship_end)::int, extract(month from c.sponsorship_end)::int, 1)
+               - make_interval(months => case when upper(btrim(coalesce(c.payment_mode, ''))) in ('6 MONTHS', '6 BULAN', '6 MONTH') then 6 else 12 end))::date
+              + (extract(day from c.sponsorship_end)::int - 1))::timestamp))::date as s,
            coalesce(nullif(c.monthly_amount, 0), (select min(p.amount) from public.payments p where p.orphan_id = c.id and p.amount > 0), 300) as amt
       from public.orphans c
      where c.sponsor_id = p_sponsor
        and c.status is distinct from 'tabung_yatim'
        and upper(coalesce(c.source_status, '')) not like '%TABUNG%'   -- the app treats these as Tabung Yatim (paid from the fund)
-       and c.sponsorship_start is not null and c.sponsorship_end is not null
-       and upper(btrim(coalesce(c.payment_type, ''))) not in ('AUTOINFAQ', 'SI')
+       and c.sponsorship_end is not null
   ), m as (
     select o.*, gs::date as mstart
       from o cross join today
