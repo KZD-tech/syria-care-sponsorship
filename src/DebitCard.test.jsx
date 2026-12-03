@@ -40,4 +40,9 @@ describe('DebitCard', () => {
     render(<DebitCard debit={{ ...debit, mandate: { status: 'active', amount: 450 } }} onStart={vi.fn()} />);
     expect(screen.getByText('Potongan bulanan aktif')).toBeTruthy();
   });
+
+  it('explains when there is nothing to enrol, if asked to', () => {
+    render(<DebitCard debit={{ ...debit, amount: 0, children: [] }} onStart={vi.fn()} showEmpty />);
+    expect(screen.getByText('Tiada tajaan aktif untuk didaftarkan')).toBeTruthy();
+  });
 });

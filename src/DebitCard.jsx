@@ -11,14 +11,17 @@ const STATUS = {
  * Monthly Direct Debit (FPX e-mandate) offer. `debit` comes from pay_view / pay_due_mine: { amount, children, has_id, mandate }.
  * `onStart({ idType, idNumber })` starts the enrolment (throws an Error with a readable message on failure).
  */
-export default function DebitCard({ debit, onStart }) {
+export default function DebitCard({ debit, onStart, showEmpty = false }) {
   const [open, setOpen] = useState(false);
   const [idType, setIdType] = useState(1);
   const [idNumber, setIdNumber] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  if (!debit || !(Number(debit.amount) > 0)) return null;
+  if (!debit || !(Number(debit.amount) > 0)) {
+    if (!showEmpty || debit?.mandate?.status === 'waiting' || debit?.mandate?.status === 'active') return null;
+    return <section className="card p-6 text-center" aria-label="Potongan bulanan automatik"><p className="text-sm font-semibold text-slate-700">Tiada tajaan aktif untuk didaftarkan</p><p className="mt-1.5 text-xs leading-relaxed text-slate-500">Potongan bulanan hanya boleh didaftarkan untuk anak yang tajaannya masih berjalan. Sila hubungi Syria Care jika anda rasa ini tidak betul.</p></section>;
+  }
   const live = STATUS[debit.mandate?.status];
   if (live) {
     const [title, text, Icon, tone] = live;
