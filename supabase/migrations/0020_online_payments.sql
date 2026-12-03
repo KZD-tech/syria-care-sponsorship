@@ -77,7 +77,6 @@ as $$
        and c.status is distinct from 'tabung_yatim'
        and upper(coalesce(c.source_status, '')) not like '%TABUNG%'   -- the app treats these as Tabung Yatim (paid from the fund)
        and c.sponsorship_end is not null
-       and upper(btrim(coalesce(c.payment_type, ''))) not in ('AUTOINFAQ', 'SI')
   ), m as (
     select o.*, gs::date as mstart
       from o cross join today
