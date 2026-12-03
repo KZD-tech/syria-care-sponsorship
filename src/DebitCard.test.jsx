@@ -16,6 +16,7 @@ describe('DebitCard', () => {
     render(<DebitCard debit={debit} onStart={onStart} />);
     fireEvent.click(screen.getByRole('button', { name: 'Daftar' }));
     expect(screen.getByText(/RM1.00/)).toBeTruthy();
+    expect(screen.getByTestId('debit-date-note').textContent).toMatch(/tidak boleh dipilih/);
     const submit = screen.getByRole('button', { name: /Daftar potongan/ });
     expect(submit.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Nombor kad pengenalan'), { target: { value: '900101145678' } });

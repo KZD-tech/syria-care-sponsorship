@@ -60,9 +60,11 @@ export default function DebitCard({ debit, onStart, showEmpty = false }) {
       <ul className="list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-slate-500">
         <li>Anda akan dibawa ke bank anda untuk memberi kebenaran (e-mandat FPX).</li>
         <li>Caj pendaftaran RM1.00 oleh bank dikenakan sekali dan tidak dikembalikan.</li>
-        <li>Kelulusan bank mengambil 3 hingga 5 hari bekerja. Potongan pertama dibuat selepas itu, pada awal bulan.</li>
+        <li>Kelulusan bank mengambil 3 hingga 5 hari bekerja. Potongan pertama dibuat selepas itu.</li>
+        <li>Potongan dibuat secara automatik pada awal setiap bulan dan tarikhnya tidak boleh dipilih. Pastikan baki akaun mencukupi pada waktu itu.</li>
         <li>Jika potongan gagal, bank akan mencuba sekali lagi pada 25 hingga 28 haribulan.</li>
       </ul>
+      <p className="rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-800" data-testid="debit-date-note"><strong>Perhatian:</strong> tarikh potongan ditetapkan oleh sistem bank pada awal bulan dan tidak boleh dipilih. Jika gaji anda masuk lewat, kami cadangkan terus membayar secara manual.</p>
       {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs leading-relaxed text-rose-600">{error}</p>}
       <button type="button" onClick={submit} disabled={busy || (!debit.has_id && !idNumber.trim())} className="btn btn-primary w-full justify-center">{busy ? <><Loader2 size={16} className="animate-spin" />Memproses…</> : `Daftar potongan ${rm(debit.amount)} sebulan`}</button>
     </div>}
