@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import PayLinkCard from './PayLinkCard.jsx';
 
-const flag = vi.hoisted(() => ({ on: true }));
-vi.mock('./payApi', () => ({ onlinePaymentsEnabled: () => flag.on }));
-afterEach(() => { cleanup(); flag.on = true; });
+const flag = vi.hoisted(() => ({ on: true, mandate: null }));
+vi.mock('./payApi', () => ({ onlinePaymentsEnabled: () => flag.on, latestMandate: async () => flag.mandate }));
+afterEach(() => { cleanup(); flag.on = true; flag.mandate = null; });
 const sponsor = { id: 's1', name: 'Ahmad', phone: '0123456789' };
 
 describe('PayLinkCard', () => {
@@ -33,5 +33,11 @@ describe('PayLinkCard', () => {
   it('is hidden for viewers', () => {
     const { container } = render(<PayLinkCard sponsor={sponsor} canWrite={false} onCreate={vi.fn()} />);
     expect(container.innerHTML).toBe('');
+  });
+
+  it('shows the Direct Debit mandate status to staff', async () => {
+    flag.mandate = { status: 'waiting', amount: 450 };
+    render(<PayLinkCard sponsor={sponsor} canWrite onCreate={vi.fn()} />);
+    expect((await screen.findByTestId('mandate-status')).textContent).toMatch(/menunggu kelulusan bank/);
   });
 });

@@ -72,3 +72,14 @@ describe('Tindakan Hari Ini: online payments', () => {
     expect(card.items[0].detail).toContain('SCP1');
   });
 });
+
+import { mandateResultFrom } from './router';
+describe('mandateResultFrom', () => {
+  it('reads the mandate order from the return address', () => {
+    expect(mandateResultFrom('/bayar/mandat', '?order=SCD0123456789ABCD&status=3')).toBe('SCD0123456789ABCD');
+    expect(mandateResultFrom('/bayar/mandat', '?order=SCP0123456789ABCD')).toBe('');
+    expect(mandateResultFrom('/bayar/mandat', '')).toBe('');
+    expect(mandateResultFrom('/bayar/selesai', '?order=SCD0123456789ABCD')).toBeNull();
+    expect(payTokenFrom('/bayar/mandat')).toBeNull();
+  });
+});

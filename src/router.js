@@ -60,7 +60,7 @@ export function renewalTokenFrom(pathname) {
 /** The sponsor's pay page: '/bayar/<64-char token>' -> token ('' when malformed), or null for any other path. '/bayar/selesai' is the result page, not a token. */
 export function payTokenFrom(pathname) {
   const m = String(pathname || '').match(/^\/bayar\/([^/]*)\/?$/);
-  if (!m || m[1] === 'selesai') return null;
+  if (!m || m[1] === 'selesai' || m[1] === 'mandat') return null;
   return /^[0-9a-f]{64}$/.test(m[1]) ? m[1] : '';
 }
 
@@ -71,4 +71,12 @@ export function payResultFrom(pathname, search = '') {
   const params = new URLSearchParams(String(search || '').replace(/^\?/, '').replace(/\?/g, '&'));
   const order = params.get('order') || params.get('order_number') || '';
   return /^SCP[0-9A-F]{14}$/.test(order) ? order : '';
+}
+
+/** Where Bayarcash returns the payer after a Direct Debit enrolment: '/bayar/mandat?order=SCD...' -> the order number ('' when missing or malformed), or null for any other path. */
+export function mandateResultFrom(pathname, search = '') {
+  if (!/^\/bayar\/mandat\/?$/.test(String(pathname || ''))) return null;
+  const params = new URLSearchParams(String(search || '').replace(/^\?/, '').replace(/\?/g, '&'));
+  const order = params.get('order') || params.get('order_number') || '';
+  return /^SCD[0-9A-F]{14}$/.test(order) ? order : '';
 }
