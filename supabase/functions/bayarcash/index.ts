@@ -120,7 +120,9 @@ async function create(body: Record<string, unknown>, authHeader: string) {
   catch { res = null; }
   const checkout = res?.ok ? String(res.body.url ?? '') : '';
   if (!res?.ok || !checkout.startsWith('https://')) {
-    const reason = res ? String(res.body.message ?? `Ralat ${res.status}`) : 'Tiada sambungan';
+    // Laravel style: { message, errors: { field: [text] } }. Keep every field's reason (never the values we sent) so the cause is visible in online_payments.last_error.
+    const fieldErrors = res && res.body.errors && typeof res.body.errors === 'object' ? Object.entries(res.body.errors as Record<string, unknown>).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : String(v)}`).join(' | ') : '';
+    const reason = (res ? `${String(res.body.message ?? `Ralat ${res.status}`)}${fieldErrors ? ` [${fieldErrors}]` : ''}` : 'Tiada sambungan').slice(0, 600);
     console.error('bayarcash create failed', order, res?.status, reason);
     await admin.rpc('online_payment_mark', { p_order: order, p_status: 'failed', p_error: reason });
     throw new Refuse('Pintu bayaran tidak dapat dihubungi sekarang. Cuba sebentar lagi.', 502);
