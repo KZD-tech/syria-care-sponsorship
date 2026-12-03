@@ -123,8 +123,18 @@ async function create(body: Record<string, unknown>, authHeader: string) {
     // Laravel style: { message, errors: { field: [text] } }. Keep every field's reason (never the values we sent) so the cause is visible in online_payments.last_error.
     const fieldErrors = res && res.body.errors && typeof res.body.errors === 'object' ? Object.entries(res.body.errors as Record<string, unknown>).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : String(v)}`).join(' | ') : '';
     const reason = (res ? `${String(res.body.message ?? `Ralat ${res.status}`)}${fieldErrors ? ` [${fieldErrors}]` : ''}` : 'Tiada sambungan').slice(0, 600);
+    // A refused portal key is the commonest set-up mistake: say which portals this token can see and which channels each has, without revealing any key.
+    let hint = '';
+    if (/portal/i.test(reason)) {
+      try {
+        const list = await bayarcash('/portals');
+        const rows = ((list.body.data ?? []) as Record<string, unknown>[]);
+        const mine = bcPortal();
+        hint = ` {env=${Deno.env.get('BAYARCASH_ENV') ?? 'sandbox'}; key length=${mine.length}${mine !== mine.trim() ? ' (has spaces)' : ''}; portals seen=${list.ok ? rows.length : `error ${list.status}`}: ${rows.map(r => `${String(r.portal_name ?? r.name ?? r.id)}[match=${String(r.portal_key) === mine.trim()}; len=${String(r.portal_key ?? '').length}; channels=${((r.payment_channels ?? []) as { id: number }[]).map(c => c.id).join(',')}]`).join(' ')}}`;
+      } catch { hint = ' {portal lookup failed}'; }
+    }
     console.error('bayarcash create failed', order, res?.status, reason);
-    await admin.rpc('online_payment_mark', { p_order: order, p_status: 'failed', p_error: reason });
+    await admin.rpc('online_payment_mark', { p_order: order, p_status: 'failed', p_error: (reason + hint).slice(0, 900) });
     throw new Refuse('Pintu bayaran tidak dapat dihubungi sekarang. Cuba sebentar lagi.', 502);
   }
   await admin.rpc('online_payment_mark', { p_order: order, p_status: 'pending', p_intent: String(res.body.id ?? ''), p_url: checkout });

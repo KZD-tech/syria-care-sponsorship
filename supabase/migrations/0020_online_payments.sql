@@ -230,7 +230,7 @@ set search_path = ''
 as $$
   update public.online_payments
      set status = case when p_status in ('pending', 'failed', 'cancelled') then p_status else status end,
-         intent_id = coalesce(p_intent, intent_id), checkout_url = coalesce(p_url, checkout_url), last_error = left(p_error, 300), updated_at = now()
+         intent_id = coalesce(p_intent, intent_id), checkout_url = coalesce(p_url, checkout_url), last_error = left(p_error, 900), updated_at = now()
    where order_number = p_order and status in ('created', 'pending', 'failed', 'cancelled')
 $$;
 revoke all on function public.online_payment_mark(text, text, text, text, text) from public, anon, authenticated;
