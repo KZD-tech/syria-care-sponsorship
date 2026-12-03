@@ -42,6 +42,9 @@ async function bayarcash(path: string, init: RequestInit = {}) {
   return { ok: res.ok, status: res.status, body: body as Record<string, unknown> };
 }
 
+/** How many characters two strings share from the start (used only to tell a typo from a wrong value; never shows any character). */
+const commonLen = (a: string, b: string) => { let n = 0; while (n < a.length && n < b.length && a[n] === b[n]) n++; return n; };
+
 async function transactionsFor(order: string): Promise<Tx[]> {
   const r = await bayarcash(`/transactions?order_number=${encodeURIComponent(order)}`);
   if (!r.ok) throw new Error(`Bayarcash ${r.status}`);
@@ -130,7 +133,7 @@ async function create(body: Record<string, unknown>, authHeader: string) {
         const list = await bayarcash('/portals');
         const rows = ((list.body.data ?? []) as Record<string, unknown>[]);
         const mine = bcPortal();
-        hint = ` {env=${Deno.env.get('BAYARCASH_ENV') ?? 'sandbox'}; key length=${mine.length}${mine !== mine.trim() ? ' (has spaces)' : ''}; portals seen=${list.ok ? rows.length : `error ${list.status}`}: ${rows.map(r => `${String(r.portal_name ?? r.name ?? r.id)}[match=${String(r.portal_key) === mine.trim()}; len=${String(r.portal_key ?? '').length}; channels=${((r.payment_channels ?? []) as { id: number }[]).map(c => c.id).join(',')}]`).join(' ')}}`;
+        hint = ` {env=${Deno.env.get('BAYARCASH_ENV') ?? 'sandbox'}; key length=${mine.length}${mine !== mine.trim() ? ' (has spaces)' : ''}; portals seen=${list.ok ? rows.length : `error ${list.status}`}: ${rows.map(r => `${String(r.portal_name ?? r.name ?? r.id)}[match=${String(r.portal_key) === mine.trim()}; len=${String(r.portal_key ?? '').length}; channels=${((r.payment_channels ?? []) as { id: number }[]).map(c => c.id).join(',')}; sameAsSecret=${String(r.portal_key) === bcSecret().trim()}; sameAsToken=${String(r.portal_key) === bcToken().trim()}; commonPrefix=${commonLen(String(r.portal_key ?? ''), mine.trim())}; commonSuffix=${commonLen([...String(r.portal_key ?? '')].reverse().join(''), [...mine.trim()].reverse().join(''))}]`).join(' ')}; secretLen=${bcSecret().length}; tokenLen=${bcToken().length}}`;
       } catch { hint = ' {portal lookup failed}'; }
     }
     console.error('bayarcash create failed', order, res?.status, reason);
