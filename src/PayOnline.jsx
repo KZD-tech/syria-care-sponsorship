@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CreditCard, Loader2 } from 'lucide-react';
-import { loadMyDue, onlinePaymentsEnabled, startDebit, startPayment } from './payApi';
+import { loadMyDue, oneOffEnabled, onlinePaymentsEnabled, startDebit, startPayment } from './payApi';
 import DebitCard from './DebitCard.jsx';
 import PayPanel from './PayPanel.jsx';
 import { rm } from './pay';
@@ -36,6 +36,7 @@ export default function PayOnline() {
   if (state.phase === 'error') return <div className="card p-4 text-xs text-slate-500">Bayaran dalam talian tidak dapat dimuatkan sekarang. {state.error}</div>;
 
   const total = state.due.reduce((s, d) => s + Number(d.amount), 0);
+  if (!oneOffEnabled()) return <DebitCard debit={state.debit} onStart={startMandate} />;
   const debitCard = <DebitCard debit={state.debit} onStart={startMandate} />;
   if (!state.due.length) return <div className="space-y-4"><div className="card flex items-center gap-3 p-4"><CreditCard size={20} className="text-emerald-600" /><p className="text-sm text-slate-600">Tiada bayaran tertunggak. Jazakallahu khairan atas sokongan anda.</p></div>{debitCard}</div>;
   return <div className="space-y-4"><section className="card p-4 sm:p-5" aria-label="Bayar dalam talian">

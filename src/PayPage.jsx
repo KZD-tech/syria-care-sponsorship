@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Loader2, XCircle } from 'lucide-react';
-import { debitStatus, paymentStatus, startDebit, startPayment, viewPay } from './payApi';
+import { debitStatus, oneOffEnabled, paymentStatus, startDebit, startPayment, viewPay } from './payApi';
 import DebitCard from './DebitCard.jsx';
 import PayPanel from './PayPanel.jsx';
 import { rm } from './pay';
@@ -73,10 +73,10 @@ export default function PayPage({ token }) {
     <div className="mt-6">
       <p className="eyebrow mb-2 text-teal-600">Tajaan anak yatim</p>
       <h1 className="text-2xl font-bold">Bayar tajaan</h1>
-      <p className="mt-1.5 text-sm leading-relaxed text-slate-500">Assalamualaikum {data?.sponsor?.name}. Pilih bulan yang ingin dibayar.</p>
+      <p className="mt-1.5 text-sm leading-relaxed text-slate-500">Assalamualaikum {data?.sponsor?.name}. {oneOffEnabled() ? 'Pilih bulan yang ingin dibayar.' : 'Daftar potongan bulanan automatik daripada akaun bank anda.'}</p>
     </div>
     <div className="mt-5 space-y-4">
-      <PayPanel key={view.key || 'first'} due={data?.due || []} onPay={pay} />
+      {oneOffEnabled() && <PayPanel key={view.key || 'first'} due={data?.due || []} onPay={pay} />}
       <DebitCard debit={data?.debit} onStart={startMandate} />
     </div>
   </Shell>;

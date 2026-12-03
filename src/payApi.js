@@ -4,6 +4,9 @@ import { supabase } from './supabase';
 /** The portal button and the pay link in reminders appear only once Bayarcash is connected on the server and VITE_ONLINE_PAYMENTS=true is set for the build. */
 export const onlinePaymentsEnabled = () => import.meta.env?.VITE_ONLINE_PAYMENTS === 'true';
 
+/** One-off payments (FPX, DuitNow/QR, card) are hidden unless VITE_ONE_OFF_PAYMENTS=true; Direct Debit stays available. */
+export const oneOffEnabled = () => import.meta.env?.VITE_ONE_OFF_PAYMENTS === 'true';
+
 const fail = (error, fallback = 'Sambungan gagal. Sila cuba lagi.') => { throw new Error(error?.message || fallback); };
 
 async function invoke(body) {

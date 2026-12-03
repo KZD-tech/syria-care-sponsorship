@@ -65,3 +65,5 @@ Penaja mendaftar satu e-mandat FPX; Bayarcash sendiri menolak wang setiap bulan 
 - **Tetapan di portal Bayarcash**: letakkan URL panggilan balik mandat/transaksi `https://wbgcclrhocrgmwumkqgs.supabase.co/functions/v1/bayarcash`, dan pastikan saluran Direct Debit (3) diaktifkan pada portal.
 - **Jadual**: `direct_debits`, `direct_debit_charges` (migrasi 0021). Status mandat dipaparkan pada profil penaja (kad pautan bayaran).
 - **Belum disahkan dengan Bayarcash sebenar**: bentuk jawapan POST /mandates, perkataan status mandat dan medan transaksi. Kod berhati-hati (status tidak dikenali tidak dikira aktif); uji pendaftaran di sandbox dan semak `direct_debits.last_error`.
+
+**Bayaran sekali bayar (FPX, DuitNow/QR, kad)** disembunyikan secara lalai; hanya Direct Debit dipaparkan. Untuk menghidupkannya semula, tetapkan `VITE_ONE_OFF_PAYMENTS=true` di Vercel dan deploy semula.
