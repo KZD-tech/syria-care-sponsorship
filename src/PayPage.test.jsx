@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import PayPage, { PayResultPage } from './PayPage.jsx';
 
-vi.mock('./payApi', () => ({ viewPay: vi.fn(), startPayment: vi.fn(), paymentStatus: vi.fn(), onlinePaymentsEnabled: () => true }));
+const flag = vi.hoisted(() => ({ oneOff: true }));
+vi.mock('./payApi', () => ({ viewPay: vi.fn(), startPayment: vi.fn(), paymentStatus: vi.fn(), onlinePaymentsEnabled: () => true, oneOffEnabled: () => flag.oneOff, startDebit: vi.fn(), debitStatus: vi.fn() }));
 import { paymentStatus, startPayment, viewPay } from './payApi';
 
 const token = 'c'.repeat(64);
@@ -96,5 +97,17 @@ describe('PayResultPage', () => {
     render(<PayResultPage order="" />);
     expect(screen.getByText('Pesanan tidak dijumpai')).toBeTruthy();
     expect(paymentStatus).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('PayPage with one-off payments switched off', () => {
+  it('offers only the Direct Debit card', async () => {
+    flag.oneOff = false;
+    viewPay.mockResolvedValue(view({ debit: { amount: 300, has_id: true, children: [{ name: 'Danish', code: 'AY-1', amount: 300 }], mandate: null } }));
+    render(<PayPage token={token} />);
+    expect(await screen.findByRole('button', { name: 'Daftar' })).toBeTruthy();
+    expect(screen.queryByRole('radiogroup', { name: 'Kaedah bayaran' })).toBeNull();
+    flag.oneOff = true;
   });
 });

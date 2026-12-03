@@ -96,3 +96,57 @@ export function klToIso(value: unknown, fallback = new Date()): string {
 
 export const ORDER = /^SCP[0-9A-F]{14}$/;
 export const TOKEN = /^[0-9a-f]{64}$/;
+
+// ── Direct Debit (FPX e-mandate) ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export const MANDATE_ORDER = /^SCD[0-9A-F]{14}$/;
+
+/** Payer ID as Bayarcash wants it: 1 = new IC (12 digits), 3 = passport. Returns null when the number does not fit its type. */
+export function payerId(type: unknown, value: unknown): { type: 1 | 3; id: string } | null {
+  const raw = String(value ?? '').trim();
+  if (Number(type) === 3) return /^[A-Za-z0-9]{6,20}$/.test(raw) ? { type: 3, id: raw.toUpperCase() } : null;
+  const digits = raw.replace(/\D/g, '');
+  return digits.length === 12 ? { type: 1, id: digits } : null;
+}
+
+export type MandateInput = { portalKey: string; orderNumber: string; amount: number | string; payerName: string; payerEmail: string; payerPhone: string; idType: 1 | 3; idNumber: string; effectiveDate: string; returnUrl: string };
+export const MANDATE_REASON = 'Tajaan anak yatim bulanan - Syria Care';
+
+/** Body of POST /v3/mandates (monthly), with the checksum over the fields Bayarcash's own example signs. */
+export async function buildMandate(i: MandateInput, secret: string): Promise<Record<string, unknown>> {
+  const signed = {
+    order_number: i.orderNumber, amount: money(i.amount), payer_name: clean(i.payerName, 100), payer_email: clean(i.payerEmail, 120),
+    payer_telephone_number: clean(i.payerPhone, 20).replace(/[^\d+]/g, ''), payer_id_type: i.idType, payer_id: i.idNumber, frequency_mode: 'MT', application_reason: MANDATE_REASON,
+  };
+  return { ...signed, portal_key: i.portalKey, max_frequency: 9, effective_date: i.effectiveDate, return_url: i.returnUrl, success_url: i.returnUrl, failed_url: i.returnUrl, metadata: `order:${i.orderNumber}`, checksum: await checksum(secret, signed) };
+}
+
+/** Tomorrow in Kuala Lumpur as YYYY-MM-DD (Bayarcash starts a mandate the day after by default). */
+export function tomorrowKl(now = new Date()): string {
+  const kl = new Date(now.getTime() + 8 * 3600_000 + 24 * 3600_000);
+  return kl.toISOString().slice(0, 10);
+}
+
+/** Reads "is this mandate live?" from whatever status text Bayarcash gives. Unknown wording never counts as active. */
+export function mandateState(m: Record<string, unknown> | null | undefined): 'active' | 'ended' | 'unknown' {
+  const text = [m?.status_description, m?.status, m?.approval_status].map(v => String(v ?? '')).join(' ').toLowerCase();
+  if (/inactive|terminat|reject|declin|cancel|unsuccess|fail|ended|expired/.test(text)) return 'ended';
+  if (/\b(active|approved|success(ful)?)\b/.test(text)) return 'active';
+  return 'unknown';
+}
+
+export type MandateTx = { id?: unknown; status?: unknown; amount?: unknown; datetime?: unknown; created_at?: unknown; exchange_reference_number?: unknown; payer_bank_name?: unknown; mandate?: unknown; mandate_id?: unknown };
+
+/** Which mandate a transaction object says it belongs to (id string, nested object or plain field); '' when it does not say. */
+export function txMandateId(t: MandateTx): string {
+  const m = t.mandate_id ?? (typeof t.mandate === 'object' && t.mandate ? (t.mandate as Record<string, unknown>).id : t.mandate);
+  return m == null ? '' : String(m);
+}
+
+/** 'success' | 'failed' | 'pending' for a Bayarcash transaction status code. */
+export const txOutcome = (status: unknown): 'success' | 'failed' | 'pending' => {
+  const n = Number(status);
+  if (n === TX.success) return 'success';
+  if ([TX.failed, TX.cancelled, TX.abandoned].includes(n as 2 | 4 | 5)) return 'failed';
+  return 'pending';
+};

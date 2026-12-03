@@ -55,3 +55,15 @@ Dokumentasi Bayarcash dibaca dari rujukan API v3, tetapi belum diuji dengan akau
 1. Cipta pesanan berjaya dan mendapat `url` checkout (jika "checksum tidak sepadan", medan yang ditandatangani dalam `supabase/functions/bayarcash/core.ts` `buildIntent` perlu diselaraskan).
 2. Senarai `GET /v3/transactions?order_number=` memulangkan transaksi dengan `status`, `amount`, `order_number` (digunakan untuk pengesahan).
 3. Pesanan bertukar kepada `paid` dan baris `payments` dicipta.
+
+## Direct Debit (potongan bulanan automatik)
+
+Penaja mendaftar satu e-mandat FPX; Bayarcash sendiri menolak wang setiap bulan (awal bulan, cuba semula sekali pada 25–28 jika gagal). Sistem tidak mencetuskan potongan, hanya merekodkannya.
+
+- **Daftar**: kad "Potongan bulanan automatik" di halaman `/bayar/<token>` dan portal penaja. Jumlah = jumlah bulanan semua anak aktif (bukan Tabung Yatim), dikira di pelayan. No. KP/pasport diminta jika tiada pada rekod dan hanya dihantar kepada Bayarcash. Caj pendaftaran RM1.00 oleh bank; kelulusan bank 3–5 hari bekerja.
+- **Fungsi Edge `bayarcash`**: `dd_create` (POST /mandates), `dd_status`, dan panggilan balik `authorization`, `bank_approval`, `transaction`. Mandat dan potongan sentiasa disahkan melalui API Bayarcash sebelum direkodkan; potongan yang jumlahnya tidak sepadan masuk status `review` (kad Tindakan Hari Ini).
+- **Tetapan di portal Bayarcash**: letakkan URL panggilan balik mandat/transaksi `https://wbgcclrhocrgmwumkqgs.supabase.co/functions/v1/bayarcash`, dan pastikan saluran Direct Debit (3) diaktifkan pada portal.
+- **Jadual**: `direct_debits`, `direct_debit_charges` (migrasi 0021). Status mandat dipaparkan pada profil penaja (kad pautan bayaran).
+- **Belum disahkan dengan Bayarcash sebenar**: bentuk jawapan POST /mandates, perkataan status mandat dan medan transaksi. Kod berhati-hati (status tidak dikenali tidak dikira aktif); uji pendaftaran di sandbox dan semak `direct_debits.last_error`.
+
+**Bayaran sekali bayar (FPX, DuitNow/QR, kad)** disembunyikan secara lalai; hanya Direct Debit dipaparkan. Untuk menghidupkannya semula, tetapkan `VITE_ONE_OFF_PAYMENTS=true` di Vercel dan deploy semula.

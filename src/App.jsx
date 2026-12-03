@@ -12,7 +12,7 @@ import DateRangeFilter from './ui/DateRangeFilter.jsx';
 import { ALL_DATES, inDateRange, isRangeActive } from './dateRange';
 import { useSidebarCollapsed, SIDEBAR_WIDTH } from './sidebarState';
 import { paginate } from './masterlistStats';
-import { canOpen, pathFor, routeFrom, signTokenFrom, isPasswordSetupPath, isPortalEntry, renewalTokenFrom, payTokenFrom, payResultFrom } from './router';
+import { canOpen, pathFor, routeFrom, signTokenFrom, isPasswordSetupPath, isPortalEntry, renewalTokenFrom, payTokenFrom, payResultFrom, mandateResultFrom } from './router';
 import { HeartHandshake, Users, Bell, Search, Plus, ChevronDown, ChevronUp, Menu, X, LogOut, CalendarDays, ArrowUpRight, Pencil, Check, Clock3, HandHeart, Camera, Trash2, BarChart3, MapPin, Upload } from 'lucide-react';
 import { getSponsorshipStatus, sortOrphans, TODAY } from './domain';
 import { addMonths, getReminders } from './reminders';
@@ -31,7 +31,7 @@ import { openPdfInNewTab } from './openPdf.js';
 import ConsentSignPage from './ConsentSignPage.jsx';
 import SetPasswordPage from './SetPasswordPage.jsx';
 import RenewalPage from './RenewalPage.jsx';
-import PayPage, { PayResultPage } from './PayPage.jsx';
+import PayPage, { PayResultPage, MandateResultPage } from './PayPage.jsx';
 import PayOnline from './PayOnline.jsx';
 import { createPayLink, onlinePaymentsEnabled } from './payApi';
 import { payLink } from './pay';
@@ -505,6 +505,8 @@ export default function App() {
   if (payToken !== null) return <PayPage token={payToken} />;
   const payOrder = payResultFrom(window.location.pathname, window.location.search);
   if (payOrder !== null) return <PayResultPage order={payOrder} />;
+  const mandateOrder = mandateResultFrom(window.location.pathname, window.location.search);
+  if (mandateOrder !== null) return <MandateResultPage order={mandateOrder} />;
   return signToken === null ? <StaffApp /> : <ConsentSignPage token={signToken} />;
 }
 
