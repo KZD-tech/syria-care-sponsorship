@@ -1,0 +1,37 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import PayLinkCard from './PayLinkCard.jsx';
+
+const flag = vi.hoisted(() => ({ on: true }));
+vi.mock('./payApi', () => ({ onlinePaymentsEnabled: () => flag.on }));
+afterEach(() => { cleanup(); flag.on = true; });
+const sponsor = { id: 's1', name: 'Ahmad', phone: '0123456789' };
+
+describe('PayLinkCard', () => {
+  it('makes a link and offers copy and WhatsApp', async () => {
+    const onCreate = vi.fn().mockResolvedValue('https://app/bayar/' + 'a'.repeat(64));
+    render(<PayLinkCard sponsor={sponsor} canWrite onCreate={onCreate} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Jana pautan' }));
+    expect((await screen.findByLabelText('Pautan bayaran')).value).toContain('/bayar/');
+    expect(onCreate).toHaveBeenCalledWith(sponsor);
+    expect(screen.getByRole('link', { name: /WhatsApp/ }).href).toContain('wa.me');
+  });
+
+  it('says why when online payments are not switched on, and cannot be used', () => {
+    flag.on = false;
+    render(<PayLinkCard sponsor={sponsor} canWrite onCreate={vi.fn()} />);
+    expect(screen.getByText(/VITE_ONLINE_PAYMENTS/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Jana pautan' }).disabled).toBe(true);
+  });
+
+  it('shows the error when the link cannot be made', async () => {
+    render(<PayLinkCard sponsor={sponsor} canWrite onCreate={vi.fn().mockRejectedValue(new Error('Tiada kebenaran'))} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Jana pautan' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Tiada kebenaran'));
+  });
+
+  it('is hidden for viewers', () => {
+    const { container } = render(<PayLinkCard sponsor={sponsor} canWrite={false} onCreate={vi.fn()} />);
+    expect(container.innerHTML).toBe('');
+  });
+});
