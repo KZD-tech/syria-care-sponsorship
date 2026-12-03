@@ -67,6 +67,8 @@ export function payTokenFrom(pathname) {
 /** Where Bayarcash returns the payer: '/bayar/selesai?order=SCP...' -> the order number ('' when missing or malformed), or null for any other path. */
 export function payResultFrom(pathname, search = '') {
   if (!/^\/bayar\/selesai\/?$/.test(String(pathname || ''))) return null;
-  const order = new URLSearchParams(search).get('order') || '';
+  // Bayarcash appends its own parameters (including order_number) to the return address.
+  const params = new URLSearchParams(String(search || '').replace(/^\?/, '').replace(/\?/g, '&'));
+  const order = params.get('order') || params.get('order_number') || '';
   return /^SCP[0-9A-F]{14}$/.test(order) ? order : '';
 }
