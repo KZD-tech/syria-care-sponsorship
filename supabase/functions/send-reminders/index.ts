@@ -4,12 +4,15 @@
 // and the answer is { configured: false }.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { configured, sendTemplate } from './provider.ts';
+import { murpatiConfigured, murpatiReady, murpatiSend } from './murpati.ts';
+import { LINK_PATTERN, renderText } from './text.ts';
 
 const ALLOWED_ORIGINS = ['https://syria-care-sponsorship.vercel.app', 'http://localhost:5173', 'http://localhost:4173'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // template name -> number of variables (must match what was approved by Meta; see src/reminderPayload.js)
 const TEMPLATES: Record<string, number> = { payment_reminder: 4, contract_renewal: 3, autodebit_renewal: 3 };
 const MAX_MESSAGES = 200;
+const MAX_MURPATI = 40; // sent one by one with a pause, so a call must finish within the function's time limit
 
 const cors = (origin: string | null) => ({
   'Access-Control-Allow-Origin': origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
@@ -44,17 +47,20 @@ Deno.serve(async req => {
   const { data: role } = await asCaller.rpc('staff_role');
   if (role !== 'admin' && role !== 'staff') return reply({ error: 'Anda tiada kebenaran.' }, 403, origin);
 
-  if (!configured()) return reply({ configured: false, results: [] }, 200, origin);
+  const useMurpati = murpatiConfigured();
+  if (!useMurpati && !configured()) return reply({ configured: false, results: [] }, 200, origin);
 
-  let payload: { messages?: { sponsor_id?: string; template?: string; params?: unknown }[] };
+  let payload: { messages?: { sponsor_id?: string; template?: string; params?: unknown; link?: unknown }[] };
   try { payload = await req.json(); } catch { return reply({ error: 'Permintaan tidak sah.' }, 400, origin); }
   const messages = Array.isArray(payload.messages) ? payload.messages : [];
-  if (!messages.length || messages.length > MAX_MESSAGES) return reply({ error: `Hantar 1 hingga ${MAX_MESSAGES} mesej sekali.` }, 400, origin);
+  const max = useMurpati ? MAX_MURPATI : MAX_MESSAGES;
+  if (!messages.length || messages.length > max) return reply({ error: `Hantar 1 hingga ${max} mesej sekali.` }, 400, origin);
   for (const m of messages) {
     const count = TEMPLATES[String(m.template)];
     const params = m.params;
     if (!UUID.test(String(m.sponsor_id)) || count === undefined || !Array.isArray(params) || params.length !== count
-      || params.some(p => typeof p !== 'string' || p.length > 200 || /[\r\n]/.test(p))) return reply({ error: 'Mesej tidak sah.' }, 400, origin);
+      || params.some(p => typeof p !== 'string' || p.length > 200 || /[\r\n]/.test(p))
+      || (m.link != null && !(typeof m.link === 'string' && LINK_PATTERN[String(m.template)]?.test(m.link) && ALLOWED_ORIGINS.some(o => (m.link as string).startsWith(`${o}/`))))) return reply({ error: 'Mesej tidak sah.' }, 400, origin);
   }
 
   const admin = createClient(url, service, { auth: { persistSession: false } });
@@ -62,23 +68,28 @@ Deno.serve(async req => {
   const { data: sponsors } = await admin.from('sponsors').select('id, phone').in('id', ids);
   const phoneOf = new Map((sponsors ?? []).map(s => [s.id as string, normalizePhone(s.phone)]));
 
+  if (useMurpati) {
+    const problem = await murpatiReady();
+    if (problem) return reply({ error: problem }, 502, origin);
+  }
+
   const results: { sponsor_id: string; ok: boolean; error?: string }[] = [];
   const sentTo = new Set<string>();
   for (const m of messages) {
     const sponsorId = String(m.sponsor_id);
     const to = phoneOf.get(sponsorId);
     if (!to) { results.push({ sponsor_id: sponsorId, ok: false, error: 'Tiada nombor telefon yang sah.' }); continue; }
-    const sent = await sendTemplate({ to, template: String(m.template), params: m.params as string[] }).catch(e => ({ ok: false, error: String(e?.message ?? e).slice(0, 200) }));
+    const sent = await (useMurpati ? murpatiSend(to, renderText(String(m.template), m.params as string[], typeof m.link === 'string' ? m.link : undefined)) : sendTemplate({ to, template: String(m.template), params: m.params as string[] })).catch(e => ({ ok: false, error: String(e?.message ?? e).slice(0, 200) }));
     results.push({ sponsor_id: sponsorId, ok: sent.ok, error: sent.ok ? undefined : sent.error });
     if (sent.ok) sentTo.add(sponsorId);
-    await new Promise(r => setTimeout(r, 120)); // stay well under the provider's rate limit
+    await new Promise(r => setTimeout(r, useMurpati ? 2000 + Math.random() * 1500 : 120)); // a human-like pace on a personal number, and well under the provider's rate limit
   }
 
   // One audit row per sponsor that received something, so the reminder shows as done on the Peringatan page.
   if (sentTo.size) {
     const { data: profile } = await admin.from('staff_profiles').select('full_name').eq('user_id', who.user!.id).maybeSingle();
     await admin.from('audit_events').insert([...sentTo].map(id => ({
-      actor: who.user!.id, action: 'reminder.sent', table_name: 'sponsors', row_id: id, details: { channel: 'whatsapp_api', bulk: true, by: profile?.full_name ?? null },
+      actor: who.user!.id, action: 'reminder.sent', table_name: 'sponsors', row_id: id, details: { channel: useMurpati ? 'whatsapp_murpati' : 'whatsapp_api', bulk: true, by: profile?.full_name ?? null },
     }))).then(() => {}, () => {});
   }
   return reply({ configured: true, results }, 200, origin);

@@ -11,14 +11,17 @@ const STATUS = {
  * Monthly Direct Debit (FPX e-mandate) offer. `debit` comes from pay_view / pay_due_mine: { amount, children, has_id, mandate }.
  * `onStart({ idType, idNumber })` starts the enrolment (throws an Error with a readable message on failure).
  */
-export default function DebitCard({ debit, onStart }) {
+export default function DebitCard({ debit, onStart, showEmpty = false }) {
   const [open, setOpen] = useState(false);
   const [idType, setIdType] = useState(1);
   const [idNumber, setIdNumber] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  if (!debit || !(Number(debit.amount) > 0)) return null;
+  if (!debit || !(Number(debit.amount) > 0)) {
+    if (!showEmpty || debit?.mandate?.status === 'waiting' || debit?.mandate?.status === 'active') return null;
+    return <section className="card p-6 text-center" aria-label="Potongan bulanan automatik"><p className="text-sm font-semibold text-slate-700">Tiada tajaan aktif untuk didaftarkan</p><p className="mt-1.5 text-xs leading-relaxed text-slate-500">Potongan bulanan hanya boleh didaftarkan untuk anak yang tajaannya masih berjalan. Sila hubungi Syria Care jika anda rasa ini tidak betul.</p></section>;
+  }
   const live = STATUS[debit.mandate?.status];
   if (live) {
     const [title, text, Icon, tone] = live;
@@ -57,9 +60,11 @@ export default function DebitCard({ debit, onStart }) {
       <ul className="list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-slate-500">
         <li>Anda akan dibawa ke bank anda untuk memberi kebenaran (e-mandat FPX).</li>
         <li>Caj pendaftaran RM1.00 oleh bank dikenakan sekali dan tidak dikembalikan.</li>
-        <li>Kelulusan bank mengambil 3 hingga 5 hari bekerja. Potongan pertama dibuat selepas itu, pada awal bulan.</li>
+        <li>Kelulusan bank mengambil 3 hingga 5 hari bekerja. Potongan pertama dibuat selepas itu.</li>
+        <li>Potongan dibuat secara automatik pada awal setiap bulan dan tarikhnya tidak boleh dipilih. Pastikan baki akaun mencukupi pada waktu itu.</li>
         <li>Jika potongan gagal, bank akan mencuba sekali lagi pada 25 hingga 28 haribulan.</li>
       </ul>
+      <p className="rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-800" data-testid="debit-date-note"><strong>Perhatian:</strong> tarikh potongan ditetapkan oleh sistem bank pada awal bulan dan tidak boleh dipilih. Jika gaji anda masuk lewat, kami cadangkan terus membayar secara manual.</p>
       {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs leading-relaxed text-rose-600">{error}</p>}
       <button type="button" onClick={submit} disabled={busy || (!debit.has_id && !idNumber.trim())} className="btn btn-primary w-full justify-center">{busy ? <><Loader2 size={16} className="animate-spin" />Memproses…</> : `Daftar potongan ${rm(debit.amount)} sebulan`}</button>
     </div>}

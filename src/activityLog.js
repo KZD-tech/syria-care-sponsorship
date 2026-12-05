@@ -45,6 +45,9 @@ const ACTIONS = {
   'renewal.handled': 'Menguruskan jawapan sambung tajaan',
   'consent.emailed': 'Menghantar pautan tandatangan melalui emel',
   'receipt.emailed': 'Menghantar resit melalui emel',
+  'consent.whatsapped': 'Menghantar pautan tandatangan melalui WhatsApp',
+  'receipt.whatsapped': 'Menghantar resit melalui WhatsApp',
+  'paylink.whatsapped': 'Menghantar pautan bayaran melalui WhatsApp',
   'report.create': 'Menulis laporan perkembangan',
   'reminder.sent': 'Menghantar peringatan bayaran',
   'ngo.create': 'Menambah rakan NGO',
@@ -74,7 +77,7 @@ export function detailText(action, details) {
   if (d.proof) parts.push('dengan bukti');
   if (d.role) parts.push(`peranan ${ROLE_LABELS[d.role] || d.role}`);
   if (typeof d.active === 'boolean' && action === 'staff.update') parts.push(d.active ? 'akaun aktif' : 'akaun dinyahaktifkan');
-  if (d.channel) parts.push(`melalui ${({ email_api: 'emel (sistem)', whatsapp_api: 'WhatsApp (API)' })[d.channel] || d.channel}`);
+  if (d.channel) parts.push(`melalui ${({ email_api: 'emel (sistem)', whatsapp_api: 'WhatsApp (API)', whatsapp_murpati: 'WhatsApp (sistem)' })[d.channel] || d.channel}`);
   return parts.join(', ');
 }
 

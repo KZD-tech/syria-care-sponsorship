@@ -17,8 +17,8 @@ export const TIMELINE_FILTERS = [
 const rm = n => `RM ${Number(n || 0).toLocaleString('ms-MY')}`;
 const stamp = value => { const v = String(value || ''); return v.length === 10 ? `${v}T12:00:00` : v; }; // a date without a time sorts at midday
 const short = (text, n = 140) => (String(text).length > n ? `${String(text).slice(0, n - 1)}…` : String(text));
-const CHANNELS = { whatsapp: 'WhatsApp', whatsapp_api: 'WhatsApp (API)', email: 'emel', email_api: 'emel (sistem)', phone: 'telefon' };
-const ACCOUNT_ACTIONS = new Set(['consent.emailed', 'receipt.emailed', 'sponsor.create', 'sponsor.update', 'sponsor.disable', 'sponsor.enable', 'sponsor.portal_invited', 'sponsor.portal_resent', 'sponsor.portal_revoked']);
+const CHANNELS = { whatsapp: 'WhatsApp', whatsapp_api: 'WhatsApp (API)', whatsapp_murpati: 'WhatsApp (sistem)', email: 'emel', email_api: 'emel (sistem)', phone: 'telefon' };
+const ACCOUNT_ACTIONS = new Set(['consent.emailed', 'receipt.emailed', 'consent.whatsapped', 'receipt.whatsapped', 'paylink.whatsapped', 'sponsor.create', 'sponsor.update', 'sponsor.disable', 'sponsor.enable', 'sponsor.portal_invited', 'sponsor.portal_resent', 'sponsor.portal_revoked']);
 
 /** events: audit rows about this sponsor ({ id, at, action, details }); `actors` maps user id -> name. */
 export function buildTimeline({ sponsor, orphans = [], payments = [], notes = [], renewals = [], events = [], actors = new Map() }) {

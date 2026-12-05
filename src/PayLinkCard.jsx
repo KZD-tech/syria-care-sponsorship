@@ -5,9 +5,10 @@ import { rm } from './pay';
 import { normalizePhone, whatsappLink } from './whatsapp';
 
 /** Admin: make a private pay link for this sponsor from the profile (no need to go through Peringatan), copy it or open it in WhatsApp. */
-export default function PayLinkCard({ sponsor, canWrite, onCreate }) {
+export default function PayLinkCard({ sponsor, canWrite, onCreate, onWhatsapp, whatsappEnabled = false }) {
   const [state, setState] = useState({ busy: false, link: '', error: '', copied: false });
   const [mandate, setMandate] = useState(null);
+  const [wa, setWa] = useState({ busy: false, message: '', ok: false });
   useEffect(() => {
     if (!canWrite || !sponsor?.id) return undefined;
     let stop = false;
@@ -36,8 +37,10 @@ export default function PayLinkCard({ sponsor, canWrite, onCreate }) {
       <input readOnly aria-label="Pautan bayaran" value={state.link} onFocus={e => e.target.select()} className="input w-full text-xs" />
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={copy} className="btn btn-light"><Copy size={14} />{state.copied ? 'Disalin' : 'Salin pautan'}</button>
+        {phone && whatsappEnabled && onWhatsapp && ['bayar', 'daftar'].map(purpose => <button key={purpose} type="button" disabled={wa.busy} onClick={async () => { setWa({ busy: true, message: '', ok: false }); try { const r = await onWhatsapp({ sponsor, link: state.link, purpose }); setWa({ busy: false, message: r.configured === false ? 'Penghantaran WhatsApp belum disambungkan di pelayan.' : r.ok ? 'Mesej WhatsApp dihantar.' : (r.error || 'Mesej tidak dapat dihantar.'), ok: Boolean(r.ok) }); } catch (e) { setWa({ busy: false, message: e.message, ok: false }); } }} className="btn btn-primary"><MessageCircle size={14} />{purpose === 'daftar' ? 'Hantar jemputan potongan bulanan' : 'Hantar pautan bayar'}</button>)}
         {phone && <a href={whatsappLink(phone, message)} target="_blank" rel="noreferrer" className="btn btn-light"><MessageCircle size={14} />Hantar melalui WhatsApp</a>}
       </div>
+      {wa.message && <p role={wa.ok ? 'status' : 'alert'} className={`rounded-lg p-3 text-xs ${wa.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}`}>{wa.message}</p>}
     </div>}
   </section>;
 }

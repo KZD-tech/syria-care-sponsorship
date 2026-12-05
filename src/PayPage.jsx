@@ -77,7 +77,7 @@ export default function PayPage({ token }) {
     </div>
     <div className="mt-5 space-y-4">
       {oneOffEnabled() && <PayPanel key={view.key || 'first'} due={data?.due || []} onPay={pay} />}
-      <DebitCard debit={data?.debit} onStart={startMandate} />
+      <DebitCard debit={data?.debit} onStart={startMandate} showEmpty={!oneOffEnabled()} />
     </div>
   </Shell>;
 }

@@ -40,4 +40,14 @@ describe('PayLinkCard', () => {
     render(<PayLinkCard sponsor={sponsor} canWrite onCreate={vi.fn()} />);
     expect((await screen.findByTestId('mandate-status')).textContent).toMatch(/menunggu kelulusan bank/);
   });
+
+  it('sends the pay link or the Direct Debit invitation through the system when WhatsApp sending is on', async () => {
+    const onCreate = vi.fn().mockResolvedValue('https://app/bayar/' + 'a'.repeat(64));
+    const onWhatsapp = vi.fn().mockResolvedValue({ configured: true, ok: true });
+    render(<PayLinkCard sponsor={sponsor} canWrite onCreate={onCreate} onWhatsapp={onWhatsapp} whatsappEnabled />);
+    fireEvent.click(screen.getByRole('button', { name: 'Jana pautan' }));
+    fireEvent.click(await screen.findByRole('button', { name: /jemputan potongan bulanan/ }));
+    await waitFor(() => expect(onWhatsapp).toHaveBeenCalledWith({ sponsor, link: 'https://app/bayar/' + 'a'.repeat(64), purpose: 'daftar' }));
+    expect((await screen.findByRole('status')).textContent).toMatch(/dihantar/);
+  });
 });

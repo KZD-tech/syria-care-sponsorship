@@ -16,6 +16,7 @@ describe('DebitCard', () => {
     render(<DebitCard debit={debit} onStart={onStart} />);
     fireEvent.click(screen.getByRole('button', { name: 'Daftar' }));
     expect(screen.getByText(/RM1.00/)).toBeTruthy();
+    expect(screen.getByTestId('debit-date-note').textContent).toMatch(/tidak boleh dipilih/);
     const submit = screen.getByRole('button', { name: /Daftar potongan/ });
     expect(submit.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Nombor kad pengenalan'), { target: { value: '900101145678' } });
@@ -39,5 +40,10 @@ describe('DebitCard', () => {
     cleanup();
     render(<DebitCard debit={{ ...debit, mandate: { status: 'active', amount: 450 } }} onStart={vi.fn()} />);
     expect(screen.getByText('Potongan bulanan aktif')).toBeTruthy();
+  });
+
+  it('explains when there is nothing to enrol, if asked to', () => {
+    render(<DebitCard debit={{ ...debit, amount: 0, children: [] }} onStart={vi.fn()} showEmpty />);
+    expect(screen.getByText('Tiada tajaan aktif untuk didaftarkan')).toBeTruthy();
   });
 });
