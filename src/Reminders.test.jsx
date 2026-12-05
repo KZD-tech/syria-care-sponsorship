@@ -182,3 +182,26 @@ describe('Peringatan: pautan jawapan sambung tajaan', () => {
     expect(onRenewalLink).toHaveBeenCalledTimes(1);
   });
 });
+
+import { ReminderComposer } from './Reminders.jsx';
+describe('ReminderComposer: send through the system', () => {
+  const group = { sponsor: sponsors[1], month: '2026-11', items: [{ orphan: orphans[1], payment: 'due', amount: 300 }] };
+
+  it('offers the system send button only when API sending is on, and shows the result', async () => {
+    const onSendApi = vi.fn().mockResolvedValue({ configured: true, results: [{ sponsorId: 2, ok: true }] });
+    render(<ReminderComposer group={group} channel="whatsapp" today={T} apiEnabled onSendApi={onSendApi} onClose={() => {}} onSent={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /Hantar melalui sistem/ }));
+    expect((await screen.findByRole('status')).textContent).toMatch(/dihantar/);
+    expect(onSendApi).toHaveBeenCalledWith([group]);
+    cleanup();
+    render(<ReminderComposer group={group} channel="whatsapp" today={T} onClose={() => {}} onSent={() => {}} />);
+    expect(screen.queryByRole('button', { name: /Hantar melalui sistem/ })).toBeNull();
+  });
+
+  it('shows the error when the system cannot send', async () => {
+    const onSendApi = vi.fn().mockResolvedValue({ configured: true, results: [{ sponsorId: 2, ok: false, error: 'Sesi WhatsApp Murpati tidak bersambung.' }] });
+    render(<ReminderComposer group={group} channel="whatsapp" today={T} apiEnabled onSendApi={onSendApi} onClose={() => {}} onSent={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /Hantar melalui sistem/ }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/tidak bersambung/);
+  });
+});

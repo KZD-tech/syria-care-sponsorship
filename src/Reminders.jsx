@@ -163,16 +163,25 @@ export default function Reminders({ orphans, sponsors, payments = [], reminderLo
     {apiResult && <ApiResultDialog result={apiResult} chosen={chosen} channel={apiResult.channel} onClose={() => { if (!apiResult.error && apiResult.configured !== false) setSelected(new Set()); setApiResult(null); }} />}
     {compose && (compose.channel === 'email'
       ? <EmailComposer key={`${compose.group.sponsor.id}-email`} group={compose.group} today={today} emailEnabled={emailEnabled} onSend={onSendEmail} onFallbackSent={() => { onSent?.(compose.group, 'email'); setCompose(null); }} onClose={() => setCompose(null)} />
-      : <ReminderComposer key={`${compose.group.sponsor.id}-${compose.channel}`} group={compose.group} channel={compose.channel} renewalLink={compose.renewalLink} payLink={compose.payLink} today={today} onClose={() => setCompose(null)} onSent={() => { onSent?.(compose.group, compose.channel); setCompose(null); }} />)}
+      : <ReminderComposer key={`${compose.group.sponsor.id}-${compose.channel}`} group={compose.group} channel={compose.channel} renewalLink={compose.renewalLink} payLink={compose.payLink} today={today} apiEnabled={apiEnabled} onSendApi={onSendApi} onClose={() => setCompose(null)} onSent={() => { onSent?.(compose.group, compose.channel); setCompose(null); }} />)}
   </div>;
 }
 
 /** Review/edit the message, then open WhatsApp (or the email app) with it filled in. */
-export function ReminderComposer({ group, channel, renewalLink = '', payLink = '', today = TODAY, onClose, onSent }) {
+export function ReminderComposer({ group, channel, renewalLink = '', payLink = '', today = TODAY, apiEnabled = false, onSendApi, onClose, onSent }) {
   const [text, setText] = useState(() => sponsorReminderMessage(group, today, { renewalLink, payLink }));
   const [copied, setCopied] = useState(false);
+  const [api, setApi] = useState({ busy: false, message: '', ok: false });
   const phone = normalizePhone(group.sponsor.phone);
   const isWa = channel === 'whatsapp';
+  const sendViaSystem = async () => {
+    setApi({ busy: true, message: '', ok: false });
+    try {
+      const r = await onSendApi([group]);
+      const one = r?.results?.[0];
+      setApi(r?.configured === false ? { busy: false, message: 'Penghantaran WhatsApp belum disambungkan di pelayan.', ok: false } : one?.ok ? { busy: false, message: 'Mesej WhatsApp dihantar.', ok: true } : { busy: false, message: one?.error || 'Mesej tidak dapat dihantar.', ok: false });
+    } catch (e) { setApi({ busy: false, message: e.message, ok: false }); }
+  };
   const href = isWa ? whatsappLink(phone, text) : emailLink(group.sponsor.email, reminderSubject(group, today), text);
   const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ } };
   return <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={isWa ? 'Hantar WhatsApp' : 'Hantar emel'} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -181,8 +190,10 @@ export function ReminderComposer({ group, channel, renewalLink = '', payLink = '
       <div className="mt-4 rounded-xl bg-slate-50 p-4"><p className="eyebrow">Kepada</p><p className="mt-1 text-sm font-semibold">{group.sponsor.name}</p><p className="mt-1 text-xs text-slate-500">{isWa ? formatPhone(phone) : group.sponsor.email}</p></div>
       <label className="mt-4 block text-xs font-semibold text-slate-600">Mesej<textarea aria-label="Mesej peringatan" className="input mt-2 min-h-56 bg-white text-[13px] font-normal leading-relaxed" value={text} onChange={e => setText(e.target.value)} /></label>
       <p className="mt-2 text-[11px] text-slate-400">{isWa ? 'WhatsApp akan dibuka dalam tab baharu (WhatsApp Web atau aplikasi). Tekan Hantar di sana untuk menghantar.' : 'Aplikasi emel anda akan dibuka dengan mesej ini.'}</p>
+      {api.message && <p role={api.ok ? 'status' : 'alert'} className={`mt-3 rounded-lg p-3 text-xs ${api.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>{api.message}</p>}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <button type="button" onClick={copy} className="btn btn-light text-xs"><Copy size={15} />{copied ? 'Disalin' : 'Salin mesej'}</button>
+        {isWa && apiEnabled && onSendApi && phone && <button type="button" disabled={api.busy || api.ok} onClick={sendViaSystem} title="Dihantar terus oleh sistem dengan teks piawai (pautan bayar atau jawapan disertakan). Pengubahsuaian dalam kotak di atas tidak digunakan." className="btn btn-primary text-xs disabled:opacity-60"><MessageCircle size={15} />{api.ok ? 'Dihantar' : api.busy ? 'Menghantar…' : 'Hantar melalui sistem'}</button>}
         <a href={href} target="_blank" rel="noopener noreferrer" onClick={() => onSent()} aria-disabled={!text.trim()} className={`btn btn-primary text-xs ${text.trim() ? '' : 'pointer-events-none opacity-40'}`}>{isWa ? <MessageCircle size={15} /> : <Mail size={15} />}{isWa ? 'Buka WhatsApp' : 'Buka emel'}<ExternalLink size={13} /></a>
       </div>
     </div>
