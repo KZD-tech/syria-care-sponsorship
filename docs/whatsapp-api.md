@@ -63,3 +63,7 @@ Fungsi `send-reminders` menggunakan Murpati apabila dua secret ini ada (Supabase
 Murpati mengutamakan mesej teks biasa, jadi tiada templat Meta diperlukan. Teks dibina di pelayan daripada medan yang disahkan (sama seperti templat), dengan pautan bayar atau pautan sambung pada baris sendiri. Dihantar satu demi satu dengan jeda 2 hingga 5.5 saat (nombor peribadi; elak disekat WhatsApp), 40 mesej sekali panggil (klien memecahkan senarai besar secara automatik). Had Murpati: 500 permintaan sejam (Pro). Sesi diperiksa dahulu dan cuba disambung semula jika terputus.
 
 Untuk hidupkan butang "Hantar melalui API WhatsApp", tetapkan `VITE_WHATSAPP_API=true` di Vercel dan deploy semula. Jika secret Murpati tiada, fungsi kembali menggunakan Meta Cloud API (jika `WA_PROVIDER=cloud`), atau menjawab `configured: false`.
+
+### Mesej sistem lain (fungsi `send-whatsapp`)
+
+Selain peringatan, staf boleh menghantar melalui Murpati: pautan tandatangan persetujuan (dialog pautan), pautan bayar atau jemputan potongan bulanan (kad "Pautan bayaran dalam talian" di profil penaja), dan resit PDF (butang WhatsApp pada jadual Bayaran Bulanan). Teks dibina di pelayan, pautan mesti menuju ke aplikasi ini, dan nombor diambil daripada pangkalan data. Setiap penghantaran direkod dalam garis masa penaja. Butang hanya muncul jika `VITE_WHATSAPP_API=true`. Resit dihantar sebagai dokumen PDF dengan kapsyen; format ini belum diuji dengan akaun Murpati sebenar, jadi cuba satu resit kepada diri sendiri dahulu.
