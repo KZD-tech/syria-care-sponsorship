@@ -1,12 +1,12 @@
 // Sending reminders through the WhatsApp Business API. The call goes to the `send-reminders` server function, which holds the API secrets,
 // looks up each sponsor's number in the database, sends the template and records the reminder. See docs/whatsapp-api.md.
-import { supabase } from './supabase';
+import { callFunction } from './functionsApi';
 import { reminderMessages } from './reminderPayload';
 
 /** The button is only live once the API has been connected and VITE_WHATSAPP_API=true is set for the build. */
 export const whatsappApiEnabled = () => import.meta.env?.VITE_WHATSAPP_API === 'true';
 
-const CHUNK = 40; // the server sends one message at a time with a pause, so each call is kept short
+const CHUNK = 12; // the server sends one message at a time with a pause (about 3.5 s each), so each call stays under the 60 s function limit
 
 /**
  * Sends in batches. `links` (optional) maps sponsor id -> { pay, renewal }: the private pay link goes with the payment reminder and the
@@ -20,7 +20,7 @@ export async function sendRemindersViaApi(groups, today, links = {}) {
   if (!messages.length) return { configured: true, results: [] };
   const results = [];
   for (let i = 0; i < messages.length; i += CHUNK) {
-    const { data, error } = await supabase.functions.invoke('send-reminders', { body: { messages: messages.slice(i, i + CHUNK) } });
+    const { data, error } = await callFunction('send-reminders', { messages: messages.slice(i, i + CHUNK) });
     if (error) {
       let message = '';
       try { message = (await error.context?.json?.())?.error || ''; } catch { /* body is not JSON */ }

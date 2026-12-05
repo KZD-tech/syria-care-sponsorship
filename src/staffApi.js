@@ -1,10 +1,11 @@
 // Staff invitations, sent by the `invite-staff` server function (super admin only).
+import { callFunction } from './functionsApi';
 import { supabase } from './supabase';
 
 const ERRORS = { invite: 'Jemputan tidak dapat dihantar.', resend: 'Emel tidak dapat dihantar.' };
 
 async function call(action, body) {
-  const { data, error } = await supabase.functions.invoke('invite-staff', { body: { action, ...body } });
+  const { data, error } = await callFunction('invite-staff', { action, ...body });
   if (error) {
     let message = '';
     try { message = (await error.context?.json?.())?.error || ''; } catch { /* body is not JSON */ }
