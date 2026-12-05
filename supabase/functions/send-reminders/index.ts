@@ -12,7 +12,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // template name -> number of variables (must match what was approved by Meta; see src/reminderPayload.js)
 const TEMPLATES: Record<string, number> = { payment_reminder: 4, contract_renewal: 3, autodebit_renewal: 3 };
 const MAX_MESSAGES = 200;
-const MAX_MURPATI = 40; // sent one by one with a pause, so a call must finish within the function's time limit
+const MAX_MURPATI = 12; // sent one by one with a pause, so a call must finish within the function's time limit
 
 const cors = (origin: string | null) => ({
   'Access-Control-Allow-Origin': origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],

@@ -1,10 +1,10 @@
 // System WhatsApp messages (consent link, pay link, receipt) sent through the `send-whatsapp` server function (Murpati).
 // The number and the wording are decided on the server; the browser only says which kind of message and for whom.
-import { supabase } from './supabase';
+import { callFunction } from './functionsApi';
 
 /** Resolves to { configured, ok, error }. Throws a readable error when the call itself fails. */
 export async function sendWhatsapp({ kind, sponsorId, data, attachment }) {
-  const { data: out, error } = await supabase.functions.invoke('send-whatsapp', { body: { kind, sponsor_id: sponsorId, data, ...(attachment ? { attachment } : {}) } });
+  const { data: out, error } = await callFunction('send-whatsapp', { kind, sponsor_id: sponsorId, data, ...(attachment ? { attachment } : {}) });
   if (error) {
     let message = '';
     try { message = (await error.context?.json?.())?.error || ''; } catch { /* body is not JSON */ }

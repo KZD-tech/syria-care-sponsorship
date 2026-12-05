@@ -1,4 +1,5 @@
 // Online payments. The sponsor's pages use pay_view / pay_due_mine and the `bayarcash` function; staff create pay links.
+import { callFunction } from './functionsApi';
 import { supabase } from './supabase';
 
 /** The portal button and the pay link in reminders appear only once Bayarcash is connected on the server and VITE_ONLINE_PAYMENTS=true is set for the build. */
@@ -10,7 +11,7 @@ export const oneOffEnabled = () => import.meta.env?.VITE_ONE_OFF_PAYMENTS === 't
 const fail = (error, fallback = 'Sambungan gagal. Sila cuba lagi.') => { throw new Error(error?.message || fallback); };
 
 async function invoke(body) {
-  const { data, error } = await supabase.functions.invoke('bayarcash', { body });
+  const { data, error } = await callFunction('bayarcash', body);
   if (error) {
     let message = '';
     try { message = (await error.context?.json?.())?.error || ''; } catch { /* body not JSON */ }

@@ -124,7 +124,7 @@ async function create(body: Record<string, unknown>, authHeader: string) {
     throw new Refuse('Bayaran tidak dapat disediakan. Cuba lagi.', 400);
   }
   const order = String(prepared.order_number);
-  const intent = await buildIntent({ portalKey: bcPortal(), channel, orderNumber: order, amount: Number(prepared.amount), payerName: String(sponsor.name), payerEmail: String(sponsor.email).trim(), payerPhone: sponsor.phone, returnUrl: `${APP_ORIGIN}/bayar/selesai?order=${order}`, callbackUrl: `${url}/functions/v1/bayarcash` }, bcSecret());
+  const intent = await buildIntent({ portalKey: bcPortal(), channel, orderNumber: order, amount: Number(prepared.amount), payerName: String(sponsor.name), payerEmail: String(sponsor.email).trim(), payerPhone: sponsor.phone, returnUrl: `${APP_ORIGIN}/bayar/selesai?order=${order}`, callbackUrl: Deno.env.get('BAYARCASH_CALLBACK_URL') ?? `${url}/functions/v1/bayarcash` }, bcSecret());
 
   let res;
   try { res = await bayarcash('/payment-intents', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': order }, body: JSON.stringify(intent) }); }
