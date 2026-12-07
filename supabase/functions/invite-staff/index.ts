@@ -63,7 +63,8 @@ Deno.serve(async req => {
     const email = user.user.email.toLowerCase();
     if (!user.user.last_sign_in_at) {
       // Never accepted: replace the invitation with a fresh one (a set-password mail only works for confirmed accounts).
-      await admin.auth.admin.deleteUser(profile.user_id); // the staff profile goes with it (cascade)
+      const { error: removeError } = await admin.auth.admin.deleteUser(profile.user_id); // the staff profile goes with it (cascade)
+      if (removeError) return reply({ error: 'Jemputan lama tidak dapat diganti. Hubungi pembangun.' }, 409, origin);
       return await invite(admin, asCaller, { email, fullName: profile.full_name, role: profile.role, redirectTo, audit, origin, resent: true });
     }
     const { error } = await createClient(url, anon, { auth: { persistSession: false } }).auth.resetPasswordForEmail(email, { redirectTo });
@@ -96,6 +97,14 @@ async function invite(admin: ReturnType<typeof createClient>, asCaller: ReturnTy
     created = false;
   } else {
     userId = data.user.id;
+    // Supabase re-sends the invitation for an account that was never confirmed instead of reporting "already registered", so check again:
+    // an email that is a sponsor's login must never become a staff login.
+    const [{ data: staff }, { data: sponsor }] = await Promise.all([
+      admin.from('staff_profiles').select('user_id').eq('user_id', userId).maybeSingle(),
+      admin.from('sponsors').select('id').eq('user_id', userId).maybeSingle(),
+    ]);
+    if (staff) return reply({ error: 'Emel ini sudah ada dalam pasukan.' }, 409, c.origin);
+    if (sponsor) return reply({ error: 'Emel ini milik seorang penaja. Gunakan emel lain untuk staf.' }, 409, c.origin);
   }
 
   const { error: insertError } = await admin.from('staff_profiles').insert({ user_id: userId, full_name: c.fullName, role: c.role, active: true });

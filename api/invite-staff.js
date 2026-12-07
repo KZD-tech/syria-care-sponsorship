@@ -70,7 +70,8 @@ Deno.serve(async (req) => {
     if (!user?.user?.email) return reply({ error: "Akaun staf tidak dijumpai." }, 404, origin);
     const email = user.user.email.toLowerCase();
     if (!user.user.last_sign_in_at) {
-      await admin.auth.admin.deleteUser(profile.user_id);
+      const { error: removeError } = await admin.auth.admin.deleteUser(profile.user_id);
+      if (removeError) return reply({ error: "Jemputan lama tidak dapat diganti. Hubungi pembangun." }, 409, origin);
       return await invite(admin, asCaller, { email, fullName: profile.full_name, role: profile.role, redirectTo, audit, origin, resent: true });
     }
     const { error } = await createClient(url, anon, { auth: { persistSession: false } }).auth.resetPasswordForEmail(email, { redirectTo });
@@ -98,6 +99,12 @@ async function invite(admin, asCaller, c) {
     created = false;
   } else {
     userId = data.user.id;
+    const [{ data: staff }, { data: sponsor }] = await Promise.all([
+      admin.from("staff_profiles").select("user_id").eq("user_id", userId).maybeSingle(),
+      admin.from("sponsors").select("id").eq("user_id", userId).maybeSingle()
+    ]);
+    if (staff) return reply({ error: "Emel ini sudah ada dalam pasukan." }, 409, c.origin);
+    if (sponsor) return reply({ error: "Emel ini milik seorang penaja. Gunakan emel lain untuk staf." }, 409, c.origin);
   }
   const { error: insertError } = await admin.from("staff_profiles").insert({ user_id: userId, full_name: c.fullName, role: c.role, active: true });
   if (insertError) {
