@@ -38,3 +38,9 @@ Selepas menukar pembolehubah, **deploy semula** (Redeploy) supaya ia berkesan.
 Tetapan **SMTP Resend untuk emel Auth** (jemputan dan set semula kata laluan) disimpan di Supabase, Authentication, SMTP Settings, kerana emel itu dihantar oleh Supabase Auth sendiri. Ia tidak boleh dipindahkan ke Vercel.
 
 Kunci service role kini berada di Vercel; sesiapa yang boleh melihat pembolehubah projek Vercel boleh melihatnya. Hadkan akses ahli pasukan Vercel dan jangan namakannya dengan awalan `VITE_`.
+
+## Semua emel melalui Resend
+
+Dengan `RESEND_API_KEY` (dan `EMAIL_FROM`, contoh `Syria Care | OrphanAid <orphan@notify.syriacare.org.my>`) ditetapkan di Vercel, emel jemputan penaja, jemputan staf dan set semula kata laluan (termasuk "Lupa kata laluan" di halaman log masuk, fungsi `password-reset`) dihantar terus melalui Resend dengan templat Syria Care. Pautan dijana oleh Supabase (`generateLink`) tetapi Supabase tidak menghantar emel. Tanpa `RESEND_API_KEY`, sistem kembali kepada penghantar emel Supabase. "Lupa kata laluan" dihadkan 3 emel sejam bagi setiap alamat.
+
+Admin Utama boleh memadam staf (butang "Padam" di halaman Pasukan; `invite-staff` action `remove`). Akaun sendiri tidak boleh dipadam; jika emel itu juga akaun penaja, hanya akses staf dibuang.

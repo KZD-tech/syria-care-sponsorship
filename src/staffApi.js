@@ -2,7 +2,7 @@
 import { callFunction } from './functionsApi';
 import { supabase } from './supabase';
 
-const ERRORS = { invite: 'Jemputan tidak dapat dihantar.', resend: 'Emel tidak dapat dihantar.' };
+const ERRORS = { invite: 'Jemputan tidak dapat dihantar.', resend: 'Emel tidak dapat dihantar.', remove: 'Staf tidak dapat dipadam.' };
 
 async function call(action, body) {
   const { data, error } = await callFunction('invite-staff', { action, ...body });
@@ -21,6 +21,9 @@ export const inviteStaff = ({ name, email, role }) => call('invite', { full_name
 
 /** Re-send the invitation (never signed in) or a set-password link (already active). */
 export const resendStaffInvite = userId => call('resend', { user_id: userId });
+
+/** Super admin: delete a staff member (their login too, unless it is a sponsor's). */
+export const removeStaff = userId => call('remove', { user_id: userId });
 
 /** { [user_id]: { email, accepted } } for the staff list. */
 export async function loadStaffStatus() {

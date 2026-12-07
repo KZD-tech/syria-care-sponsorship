@@ -27,6 +27,21 @@ describe('StaffCenter', () => {
   });
 });
 
+describe('StaffCenter remove', () => {
+  it('asks first, then removes someone else (never yourself)', () => {
+    const onRemove = vi.fn();
+    const me = { id: 'u1', name: 'Boss', role: 'super_admin', active: true, email: 'b@x.com' };
+    const other = { id: 'u2', name: 'Nur', role: 'viewer', active: true, email: 'n@x.com', accepted: true };
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    render(<StaffCenter staffList={[me, other]} currentUser={me} onAdd={() => {}} onEdit={() => {}} onToggle={() => {}} onRemove={onRemove} />);
+    expect(screen.getAllByRole('button', { name: /Padam staf/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Padam staf Nur' }));
+    expect(onRemove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Padam staf Nur' }));
+    expect(onRemove).toHaveBeenCalledWith(other);
+  });
+});
+
 describe('StaffForm', () => {
   it('submits a new invitation with a valid email and keeps the email read-only when editing', () => {
     const onSave = vi.fn();

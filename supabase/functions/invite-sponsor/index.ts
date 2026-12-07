@@ -2,6 +2,7 @@
 //   { action: 'invite' | 'resend' | 'revoke', sponsor_id: uuid }
 // Staff-only. The service-role key stays on the server; the browser never sees it.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { inviteByMail, recoveryByMail } from '../_shared/authMail.ts';
 
 const ALLOWED_ORIGINS = ['https://syria-care-sponsorship.vercel.app', 'http://localhost:5173', 'http://localhost:4173'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -71,9 +72,9 @@ Deno.serve(async req => {
     }
   }
   if (!userId) {
-    const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo, data: { sponsor_id: sponsor.id } });
-    if (error) {
-      if (!/already|registered|exists/i.test(error.message)) return reply({ error: 'Jemputan gagal dihantar.' }, 500, origin);
+    const res = await inviteByMail(admin, email, redirectTo, { sponsor_id: sponsor.id });
+    if (res.error) return reply({ error: 'Jemputan gagal dihantar.' }, 500, origin);
+    if (res.existing) {
       // The email already has an account: link it only when it is not a staff account and not another sponsor's.
       const found = await findUserByEmail(admin, email);
       if (!found) return reply({ error: 'Jemputan gagal dihantar.' }, 500, origin);
@@ -85,13 +86,16 @@ Deno.serve(async req => {
       if (taken) return reply({ error: 'Emel ini sudah digunakan oleh penaja lain.' }, 409, origin);
       userId = found.id;
     } else {
-      userId = data.user.id;
+      userId = res.userId!;
     }
     const { error: linkError } = await admin.from('sponsors').update({ user_id: userId, portal_invited_at: new Date().toISOString() }).eq('id', sponsor.id);
     if (linkError) return reply({ error: 'Akaun tidak dapat dipautkan kepada penaja.' }, 500, origin);
     await admin.auth.admin.updateUserById(userId!, { ban_duration: 'none' });
-    // An existing account got no invitation mail above, so send a set-password mail instead.
-    if (!data?.user) await asCaller.auth.resetPasswordForEmail(email, { redirectTo });
+    // An existing account got no invitation above, so send a set-password mail instead.
+    if (res.existing) {
+      const mailed = await recoveryByMail(admin, asCaller, email, redirectTo);
+      if (!mailed.ok) return reply({ error: 'Akaun dipautkan tetapi emel tidak dapat dihantar. Tekan Hantar semula.' }, 502, origin);
+    }
     await audit('sponsor.portal_invited');
     return reply({ ok: true, status: 'invited' }, 200, origin);
   }
@@ -101,8 +105,8 @@ Deno.serve(async req => {
   if (!linked?.user) return reply({ error: 'Akaun terpaut tidak dijumpai.' }, 404, origin);
   if ((linked.user.email ?? '').toLowerCase() !== email) return reply({ error: 'Emel penaja tidak sepadan dengan akaun log masuk. Hubungi pembangun.' }, 409, origin);
   await admin.auth.admin.updateUserById(userId, { ban_duration: 'none' });
-  const { error } = await createClient(url, anon, { auth: { persistSession: false } }).auth.resetPasswordForEmail(email, { redirectTo });
-  if (error) return reply({ error: 'Emel tidak dapat dihantar. Cuba sebentar lagi.' }, 429, origin);
+  const mailed = await recoveryByMail(admin, createClient(url, anon, { auth: { persistSession: false } }), email, redirectTo);
+  if (!mailed.ok) return reply({ error: 'Emel tidak dapat dihantar. Cuba sebentar lagi.' }, 429, origin);
   await admin.from('sponsors').update({ portal_invited_at: new Date().toISOString() }).eq('id', sponsor.id);
   await audit('sponsor.portal_resent');
   return reply({ ok: true, status: 'resent' }, 200, origin);

@@ -1,8 +1,10 @@
 // Staff invitations. Called from the admin app by a signed-in SUPER ADMIN only (database role 'admin').
 //   { action: 'invite', email, full_name, role: 'admin' | 'staff' | 'viewer' }
 //   { action: 'resend', user_id }
+//   { action: 'remove', user_id }   (never yourself; a sponsor's login is kept, only the staff access goes)
 // The service-role key stays on the server; the browser never sees it.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { inviteByMail, recoveryByMail } from '../_shared/authMail.ts';
 
 const ALLOWED_ORIGINS = ['https://syria-care-sponsorship.vercel.app', 'http://localhost:5173', 'http://localhost:4173'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -63,13 +65,35 @@ Deno.serve(async req => {
     const email = user.user.email.toLowerCase();
     if (!user.user.last_sign_in_at) {
       // Never accepted: replace the invitation with a fresh one (a set-password mail only works for confirmed accounts).
-      await admin.auth.admin.deleteUser(profile.user_id); // the staff profile goes with it (cascade)
+      const { error: removeError } = await admin.auth.admin.deleteUser(profile.user_id); // the staff profile goes with it (cascade)
+      if (removeError) return reply({ error: 'Jemputan lama tidak dapat diganti. Hubungi pembangun.' }, 409, origin);
       return await invite(admin, asCaller, { email, fullName: profile.full_name, role: profile.role, redirectTo, audit, origin, resent: true });
     }
-    const { error } = await createClient(url, anon, { auth: { persistSession: false } }).auth.resetPasswordForEmail(email, { redirectTo });
-    if (error) return reply({ error: 'Emel tidak dapat dihantar. Cuba sebentar lagi.' }, 429, origin);
+    const mailed = await recoveryByMail(admin, createClient(url, anon, { auth: { persistSession: false } }), email, redirectTo);
+    if (!mailed.ok) return reply({ error: 'Emel tidak dapat dihantar. Cuba sebentar lagi.' }, 429, origin);
     await audit('staff.password_reset_sent', profile.user_id);
     return reply({ ok: true, status: 'reset', user_id: profile.user_id }, 200, origin);
+  }
+
+  if (payload.action === 'remove') {
+    if (!UUID.test(payload.user_id ?? '')) return reply({ error: 'Permintaan tidak sah.' }, 400, origin);
+    if (payload.user_id === who.user.id) return reply({ error: 'Anda tidak boleh memadam akaun sendiri.' }, 400, origin);
+    const { data: profile } = await admin.from('staff_profiles').select('user_id').eq('user_id', payload.user_id).maybeSingle();
+    if (!profile) return reply({ error: 'Staf tidak dijumpai.' }, 404, origin);
+    const { data: sponsor } = await admin.from('sponsors').select('id').eq('user_id', payload.user_id).maybeSingle();
+    if (sponsor) {
+      // The login belongs to a sponsor: remove only the staff access.
+      const { error } = await admin.from('staff_profiles').delete().eq('user_id', payload.user_id);
+      if (error) return reply({ error: 'Staf tidak dapat dipadam.' }, 500, origin);
+    } else {
+      const { error } = await admin.auth.admin.deleteUser(payload.user_id); // the staff profile goes with it (cascade)
+      if (error) {
+        const { error: e2 } = await admin.from('staff_profiles').delete().eq('user_id', payload.user_id);
+        if (e2) return reply({ error: 'Staf tidak dapat dipadam.' }, 500, origin);
+      }
+    }
+    await audit('staff.removed', payload.user_id);
+    return reply({ ok: true, status: 'removed' }, 200, origin);
   }
 
   return reply({ error: 'Permintaan tidak sah.' }, 400, origin);
@@ -78,11 +102,11 @@ Deno.serve(async req => {
 type Ctx = { email: string; fullName: string; role: string; redirectTo: string; audit: (e: string, r: string) => Promise<void>; origin: string | null; resent?: boolean };
 
 async function invite(admin: ReturnType<typeof createClient>, asCaller: ReturnType<typeof createClient>, c: Ctx) {
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(c.email, { redirectTo: c.redirectTo, data: { full_name: c.fullName } });
+  const res = await inviteByMail(admin, c.email, c.redirectTo, { full_name: c.fullName });
+  if (res.error) return reply({ error: 'Jemputan gagal dihantar.' }, 500, c.origin);
   let userId: string;
   let created = true;
-  if (error) {
-    if (!/already|registered|exists/i.test(error.message)) return reply({ error: 'Jemputan gagal dihantar.' }, 500, c.origin);
+  if (res.existing) {
     // The email already has an account: usable only when it is neither staff already nor a sponsor's login.
     const found = await findUserByEmail(admin, c.email);
     if (!found) return reply({ error: 'Jemputan gagal dihantar.' }, 500, c.origin);
@@ -95,7 +119,15 @@ async function invite(admin: ReturnType<typeof createClient>, asCaller: ReturnTy
     userId = found.id;
     created = false;
   } else {
-    userId = data.user.id;
+    userId = res.userId!;
+    // Supabase's own mailer re-sends the invitation for an account that was never confirmed instead of reporting "already registered", so check again:
+    // an email that is a sponsor's login must never become a staff login.
+    const [{ data: staff }, { data: sponsor }] = await Promise.all([
+      admin.from('staff_profiles').select('user_id').eq('user_id', userId).maybeSingle(),
+      admin.from('sponsors').select('id').eq('user_id', userId).maybeSingle(),
+    ]);
+    if (staff) return reply({ error: 'Emel ini sudah ada dalam pasukan.' }, 409, c.origin);
+    if (sponsor) return reply({ error: 'Emel ini milik seorang penaja. Gunakan emel lain untuk staf.' }, 409, c.origin);
   }
 
   const { error: insertError } = await admin.from('staff_profiles').insert({ user_id: userId, full_name: c.fullName, role: c.role, active: true });
@@ -104,7 +136,7 @@ async function invite(admin: ReturnType<typeof createClient>, asCaller: ReturnTy
     return reply({ error: 'Staf tidak dapat didaftarkan.' }, 500, c.origin);
   }
   // An existing account received no invitation mail above, so send a set-password mail instead.
-  if (!created) await asCaller.auth.resetPasswordForEmail(c.email, { redirectTo: c.redirectTo });
+  if (!created) await recoveryByMail(admin, asCaller, c.email, c.redirectTo);
   await c.audit(c.resent ? 'staff.invite_resent' : 'staff.invited', userId);
   return reply({ ok: true, status: c.resent ? 'resent' : 'invited', user_id: userId }, 200, c.origin);
 }
