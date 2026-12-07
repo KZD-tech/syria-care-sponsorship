@@ -50,7 +50,8 @@ import NgoList from './NgoList.jsx';
 import { exportToCSV, exportToExcel, exportFilename, exportErrorText, ORPHAN_COLUMNS, SPONSOR_COLUMNS } from './export.js';
 import { buildAnnualReport, REPORT_MONTHS, REPORT_MONTH_SHORT } from './annualReport.js';
 import { createPayment, getMonthPayment } from './payments';
-import { getSession, logout, onAuthChange } from './auth';
+import { getSession, logout, onAuthChange, otpStatus } from './auth';
+import OtpPage from './OtpPage.jsx';
 import { inviteStaff, resendStaffInvite, removeStaff, loadStaffStatus } from './staffApi';
 import { sendRemindersViaApi, whatsappApiEnabled } from './reminderApi';
 import { sendWhatsapp } from './whatsappApi';
@@ -515,6 +516,14 @@ function StaffApp() {
   const [session, setSession] = useState(undefined); // undefined = still checking
   const [workspace, setWorkspace] = useState(null);
   const [problem, setProblem] = useState('');
+  const [otp, setOtp] = useState(undefined); // undefined = checking | 'ok' | 'needed'
+
+  useEffect(() => {
+    if (!session?.user?.id) { setOtp(undefined); return undefined; }
+    let alive = true;
+    otpStatus().then(s => { if (alive) setOtp(s.enforced && !s.verified ? 'needed' : 'ok'); });
+    return () => { alive = false; };
+  }, [session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!supabaseConfigured) { setSession(null); return undefined; }
@@ -524,19 +533,21 @@ function StaffApp() {
 
   useEffect(() => {
     setWorkspace(null); setProblem('');
-    if (!session) return undefined;
+    if (!session || otp !== 'ok') return undefined;
     let cancelled = false;
     loadWorkspace(session)
       .then(data => { if (cancelled) return; if (data.user) setWorkspace(data); else setProblem('Akaun anda belum diberi akses. Hubungi admin Syria Care.'); })
       .catch(error => { if (!cancelled) setProblem(`Data tidak dapat dimuatkan: ${error.message}`); });
     return () => { cancelled = true; };
-  }, [session]);
+  }, [session, otp]);
 
   const screen = (title, text, action) => <main className="grid min-h-screen place-items-center bg-[#f4f8f9] p-6"><div className="card w-full max-w-md p-7 text-center"><img src="/syria-care-logo.png" alt="Syria Care" className="mx-auto h-auto w-[150px]" /><h1 className="mt-5 text-lg font-bold">{title}</h1><p className="mt-2 text-sm text-slate-500">{text}</p>{action}</div></main>;
   const loading = text => <main role="status" aria-live="polite" className="grid min-h-screen place-items-center bg-[#f4f8f9] p-6"><div className="flex flex-col items-center text-center"><img src="/syria-care-logo.png" alt="Syria Care" className="h-auto w-[170px]" /><span className="mt-7 h-8 w-8 animate-spin rounded-full border-[3px] border-teal-100 border-t-[#135d6f]" /><p className="mt-4 text-sm font-medium text-slate-600">{text}</p></div></main>;
   if (!supabaseConfigured) return screen('Sambungan belum ditetapkan', 'Tetapkan VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY, kemudian bina semula aplikasi.');
   if (session === undefined) return loading('Menyemak sesi log masuk...');
   if (!session) return <LoginPage variant={isPortalEntry(window.location.pathname, window.location.hostname) ? 'sponsor' : 'staff'} />;
+  if (otp === undefined) return loading('Menyemak keselamatan log masuk...');
+  if (otp === 'needed') return <OtpPage onVerified={() => setOtp('ok')} onLogout={() => logout()} />;
   if (problem) return screen('Tidak dapat meneruskan', problem, <button onClick={() => logout()} className="btn btn-primary mt-4">Log keluar</button>);
   if (!workspace) return <WorkspaceSkeleton label="Memuatkan rekod anak yatim, penaja dan bayaran" />;
   return <Workspace data={workspace} onLogout={() => logout()} />;

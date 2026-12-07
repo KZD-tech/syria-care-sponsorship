@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const FUNCTIONS = ['bayarcash', 'send-email', 'send-reminders', 'send-whatsapp', 'invite-sponsor', 'invite-staff', 'password-reset'];
+export const FUNCTIONS = ['bayarcash', 'send-email', 'send-reminders', 'send-whatsapp', 'invite-sponsor', 'invite-staff', 'password-reset', 'login-otp'];
 
 // "npm:@supabase/supabase-js@2" (Deno) -> "@supabase/supabase-js"
 const npmPrefix = { name: 'npm-prefix', setup(b) { b.onResolve({ filter: /^npm:/ }, a => b.resolve(a.path.replace(/^npm:/, '').replace(/@\d[^/]*$/, ''), { kind: a.kind, resolveDir: a.resolveDir })); } };
