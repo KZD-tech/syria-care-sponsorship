@@ -12,6 +12,127 @@ globalThis.Deno ??= {
 
 // supabase/functions/invite-sponsor/index.ts
 import { createClient } from "@supabase/supabase-js";
+
+// supabase/functions/send-email/templates.ts
+var BRAND = {
+  logo: "https://syria-care-sponsorship.vercel.app/syria-care-logo.png",
+  email: "orphan@syriacare.org.my",
+  phone: "011 - 210 04807",
+  whatsapp: "601121004807",
+  site: "https://syria-care-sponsorship.vercel.app"
+};
+var TEAL = "#135d6f";
+var INK = "#17282c";
+var MUTED = "#5f7378";
+var LINE = "#dbe6e8";
+var FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+var esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+var button = ({ label, href, tone = "primary" }) => {
+  const bg = tone === "primary" ? TEAL : "#ffffff";
+  const fg = tone === "primary" ? "#ffffff" : TEAL;
+  const border = tone === "primary" ? TEAL : "#b7cfd4";
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-table;margin:4px 8px 4px 0;"><tr><td style="background:${bg};border:1px solid ${border};border-radius:10px;"><a href="${esc(href)}" style="display:inline-block;padding:12px 22px;font-family:${FONT};font-size:15px;font-weight:600;color:${fg};text-decoration:none;border-radius:10px;">${esc(label)}</a></td></tr></table>`;
+};
+var p = (html) => `<p style="margin:0 0 14px;font-family:${FONT};font-size:15px;line-height:1.65;color:${INK};">${html}</p>`;
+function layout(l, brand2) {
+  const html = `<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>${esc(l.subject)}</title>
+</head>
+<body style="margin:0;padding:0;background:#f1f6f7;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f1f6f7;">${esc(l.preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f6f7;">
+<tr><td align="center" style="padding:28px 14px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;">
+    <tr><td align="center" style="padding:0 0 18px;"><img src="${esc(brand2.logo)}" width="150" alt="Syria Care" style="display:block;border:0;height:auto;"></td></tr>
+    <tr><td style="background:#ffffff;border:1px solid ${LINE};border-radius:14px;padding:30px 30px 24px;">
+      <h1 style="margin:0 0 16px;font-family:${FONT};font-size:22px;line-height:1.3;font-weight:700;color:${TEAL};">${esc(l.heading)}</h1>
+${l.body}
+      ${l.footerNote ? `<p style="margin:18px 0 0;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">${l.footerNote}</p>` : ""}
+    </td></tr>
+    <tr><td align="center" style="padding:18px 10px 0;font-family:${FONT};font-size:11.5px;line-height:1.7;color:#7b8f94;">
+      Syria Care Malaysia &middot; <a href="mailto:${esc(brand2.email)}" style="color:${TEAL};text-decoration:underline;">${esc(brand2.email)}</a> &middot; ${esc(brand2.phone)}<br>
+      Anda menerima emel ini kerana anda penaja anak yatim bersama Syria Care. Balas emel ini jika ada pertanyaan.
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>
+`;
+  const text = `${l.text.trim()}
+
+--
+Syria Care Malaysia
+${brand2.email} | ${brand2.phone}
+`;
+  return { subject: l.subject, html, text };
+}
+function authInviteEmail(brand2 = BRAND) {
+  const body = p("Assalamualaikum{{ if .Data.full_name }} {{ .Data.full_name }}{{ end }},") + "{{ if .Data.sponsor_id }}" + p("Terima kasih kerana menaja anak yatim bersama Syria Care. Kami telah menyediakan akaun <strong>Portal Penaja</strong> untuk anda, supaya anda boleh melihat anak tajaan, laporan perkembangan, sejarah transaksi dan resit pada bila-bila masa.") + "{{ else }}" + p("Anda telah dijemput menyertai pasukan Syria Care untuk menguruskan tajaan anak yatim. Tetapkan kata laluan anda sendiri untuk mula menggunakan sistem.") + "{{ end }}" + p("Tekan butang di bawah untuk menetapkan kata laluan. Selepas itu anda akan terus dibawa masuk.") + `<div style="margin:8px 0 14px;">${button({ label: "Tetapkan kata laluan", href: "{{ .ConfirmationURL }}" })}</div>` + p("Jika butang tidak berfungsi, salin pautan ini ke pelayar anda:") + `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:1.5;word-break:break-all;"><a href="{{ .ConfirmationURL }}" style="color:${TEAL};">{{ .ConfirmationURL }}</a></p>`;
+  const r = layout({ subject: "Jemputan ke Syria Care", preheader: "Anda dijemput. Tetapkan kata laluan untuk mula.", heading: "Anda dijemput ke Syria Care", body, text: "Anda dijemput ke Syria Care. Tetapkan kata laluan: {{ .ConfirmationURL }}", footerNote: "Pautan ini hanya boleh digunakan sekali dan akan tamat tempoh. Jika ia sudah tamat, minta jemputan baharu daripada Syria Care. Jika anda tidak menjangka emel ini, abaikan sahaja." }, brand2);
+  return { ...r, html: r.html.replace("Anda menerima emel ini kerana anda penaja anak yatim bersama Syria Care. Balas emel ini jika ada pertanyaan.", "Ada soalan? Balas emel ini atau hubungi kami. Jangan kongsikan pautan di atas kepada sesiapa.") };
+}
+function authRecoveryEmail(brand2 = BRAND) {
+  const body = p("Assalamualaikum,") + p("Kami menerima permintaan untuk menetapkan kata laluan baharu bagi akaun Syria Care anda ({{ .Email }}).") + p("Tekan butang di bawah untuk memilih kata laluan baharu.") + `<div style="margin:8px 0 14px;">${button({ label: "Pilih kata laluan baharu", href: "{{ .ConfirmationURL }}" })}</div>` + p("Jika butang tidak berfungsi, salin pautan ini ke pelayar anda:") + `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:1.5;word-break:break-all;"><a href="{{ .ConfirmationURL }}" style="color:${TEAL};">{{ .ConfirmationURL }}</a></p>`;
+  const r = layout({ subject: "Set semula kata laluan Syria Care", preheader: "Pautan untuk menetapkan kata laluan baharu anda.", heading: "Set semula kata laluan", body, text: "Set semula kata laluan: {{ .ConfirmationURL }}", footerNote: "Pautan ini hanya boleh digunakan sekali dan akan tamat tempoh. Jika anda tidak membuat permintaan ini, abaikan emel ini dan kata laluan anda kekal selamat." }, brand2);
+  return { ...r, html: r.html.replace("Anda menerima emel ini kerana anda penaja anak yatim bersama Syria Care. Balas emel ini jika ada pertanyaan.", "Ada soalan? Balas emel ini atau hubungi kami. Jangan kongsikan pautan di atas kepada sesiapa.") };
+}
+
+// supabase/functions/_shared/authMail.ts
+var resendConfigured = () => Boolean(Deno.env.get("RESEND_API_KEY"));
+var brand = () => ({ ...BRAND, logo: Deno.env.get("EMAIL_LOGO_URL") ?? BRAND.logo });
+function fillAuth(r, v) {
+  const sub = (s, safe) => s.replace(/\{\{ if \.Data\.full_name \}\} \{\{ \.Data\.full_name \}\}\{\{ end \}\}/g, v.name ? ` ${safe(v.name)}` : "").replace(/\{\{ if \.Data\.sponsor_id \}\}([\s\S]*?)\{\{ else \}\}([\s\S]*?)\{\{ end \}\}/g, (_m, a, b) => v.sponsor ? a : b).replace(/\{\{ \.ConfirmationURL \}\}/g, () => safe(v.url)).replace(/\{\{ \.Email \}\}/g, () => safe(v.email ?? ""));
+  return { subject: r.subject, html: sub(r.html, esc), text: sub(r.text, (x) => x) };
+}
+var inviteMail = (v) => fillAuth(authInviteEmail(brand()), v);
+var recoveryMail = (v) => fillAuth(authRecoveryEmail(brand()), v);
+async function sendMail(to, r) {
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: Deno.env.get("EMAIL_FROM") ?? `Syria Care <${BRAND.email}>`, to: [to], reply_to: Deno.env.get("EMAIL_REPLY_TO") ?? BRAND.email, subject: r.subject, html: r.html, text: r.text })
+  }).catch(() => null);
+  if (!res) return { ok: false, error: "Tiada sambungan" };
+  if (res.ok) return { ok: true };
+  const body = await res.json().catch(() => ({}));
+  return { ok: false, error: String(body?.message ?? `Ralat ${res.status}`).slice(0, 200) };
+}
+async function inviteByMail(admin, email, redirectTo, data) {
+  if (!resendConfigured()) {
+    const { data: out2, error: error2 } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo, data });
+    if (error2) return /already|registered|exists/i.test(error2.message) ? { existing: true } : { error: error2.message };
+    return { userId: out2.user.id };
+  }
+  const { data: out, error } = await admin.auth.admin.generateLink({ type: "invite", email, options: { redirectTo, data } });
+  if (error) return /already|registered|exists/i.test(error.message) ? { existing: true } : { error: error.message };
+  const url = out?.properties?.action_link;
+  const userId = out?.user?.id;
+  if (!url || !userId) return { error: "no link" };
+  const sent = await sendMail(email, inviteMail({ url, name: typeof data.full_name === "string" ? data.full_name : void 0, sponsor: Boolean(data.sponsor_id), email }));
+  if (!sent.ok) {
+    await admin.auth.admin.deleteUser(userId);
+    return { error: sent.error ?? "send failed" };
+  }
+  return { userId };
+}
+async function recoveryByMail(admin, anon, email, redirectTo) {
+  if (!resendConfigured()) {
+    const { error: error2 } = await anon.auth.resetPasswordForEmail(email, { redirectTo });
+    return error2 ? { ok: false, error: error2.message } : { ok: true };
+  }
+  const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo } });
+  const url = data?.properties?.action_link;
+  if (error || !url) return { ok: false, error: error?.message ?? "no link" };
+  return sendMail(email, recoveryMail({ url, email }));
+}
+
+// supabase/functions/invite-sponsor/index.ts
 var ALLOWED_ORIGINS = ["https://syria-care-sponsorship.vercel.app", "http://localhost:5173", "http://localhost:4173"];
 var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -58,8 +179,8 @@ Deno.serve(async (req) => {
   });
   if (action === "revoke") {
     if (!sponsor.user_id) return reply({ error: "Penaja ini belum mempunyai akses." }, 400, origin);
-    const { error: error2 } = await admin.auth.admin.updateUserById(sponsor.user_id, { ban_duration: "876000h" });
-    if (error2) return reply({ error: "Akses tidak dapat dinyahaktifkan." }, 500, origin);
+    const { error } = await admin.auth.admin.updateUserById(sponsor.user_id, { ban_duration: "876000h" });
+    if (error) return reply({ error: "Akses tidak dapat dinyahaktifkan." }, 500, origin);
     await audit("sponsor.portal_revoked");
     return reply({ ok: true, status: "revoked" }, 200, origin);
   }
@@ -75,9 +196,9 @@ Deno.serve(async (req) => {
     }
   }
   if (!userId) {
-    const { data, error: error2 } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo, data: { sponsor_id: sponsor.id } });
-    if (error2) {
-      if (!/already|registered|exists/i.test(error2.message)) return reply({ error: "Jemputan gagal dihantar." }, 500, origin);
+    const res = await inviteByMail(admin, email, redirectTo, { sponsor_id: sponsor.id });
+    if (res.error) return reply({ error: "Jemputan gagal dihantar." }, 500, origin);
+    if (res.existing) {
       const found = await findUserByEmail(admin, email);
       if (!found) return reply({ error: "Jemputan gagal dihantar." }, 500, origin);
       const [{ data: staff }, { data: taken }] = await Promise.all([
@@ -88,12 +209,15 @@ Deno.serve(async (req) => {
       if (taken) return reply({ error: "Emel ini sudah digunakan oleh penaja lain." }, 409, origin);
       userId = found.id;
     } else {
-      userId = data.user.id;
+      userId = res.userId;
     }
     const { error: linkError } = await admin.from("sponsors").update({ user_id: userId, portal_invited_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", sponsor.id);
     if (linkError) return reply({ error: "Akaun tidak dapat dipautkan kepada penaja." }, 500, origin);
     await admin.auth.admin.updateUserById(userId, { ban_duration: "none" });
-    if (!data?.user) await asCaller.auth.resetPasswordForEmail(email, { redirectTo });
+    if (res.existing) {
+      const mailed2 = await recoveryByMail(admin, asCaller, email, redirectTo);
+      if (!mailed2.ok) return reply({ error: "Akaun dipautkan tetapi emel tidak dapat dihantar. Tekan Hantar semula." }, 502, origin);
+    }
     await audit("sponsor.portal_invited");
     return reply({ ok: true, status: "invited" }, 200, origin);
   }
@@ -101,8 +225,8 @@ Deno.serve(async (req) => {
   if (!linked?.user) return reply({ error: "Akaun terpaut tidak dijumpai." }, 404, origin);
   if ((linked.user.email ?? "").toLowerCase() !== email) return reply({ error: "Emel penaja tidak sepadan dengan akaun log masuk. Hubungi pembangun." }, 409, origin);
   await admin.auth.admin.updateUserById(userId, { ban_duration: "none" });
-  const { error } = await createClient(url, anon, { auth: { persistSession: false } }).auth.resetPasswordForEmail(email, { redirectTo });
-  if (error) return reply({ error: "Emel tidak dapat dihantar. Cuba sebentar lagi." }, 429, origin);
+  const mailed = await recoveryByMail(admin, createClient(url, anon, { auth: { persistSession: false } }), email, redirectTo);
+  if (!mailed.ok) return reply({ error: "Emel tidak dapat dihantar. Cuba sebentar lagi." }, 429, origin);
   await admin.from("sponsors").update({ portal_invited_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", sponsor.id);
   await audit("sponsor.portal_resent");
   return reply({ ok: true, status: "resent" }, 200, origin);

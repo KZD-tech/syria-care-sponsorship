@@ -1,4 +1,5 @@
 // Supabase Auth wrapper. Sessions are managed by supabase-js; no passwords are stored in this repo.
+import { callFunction } from './functionsApi';
 import { supabase, supabaseConfigured } from './supabase';
 
 export const PASSWORD_PATH = '/tetapkan-kata-laluan';
@@ -29,7 +30,9 @@ export function onAuthChange(callback) {
 
 export async function resetPassword(email) {
   if (!supabaseConfigured) return { success: false, error: NOT_CONFIGURED };
-  const { error } = await supabase.auth.resetPasswordForEmail(String(email).trim(), { redirectTo: `${globalThis.location?.origin || ''}${PASSWORD_PATH}` });
+  const { error } = import.meta.env?.VITE_FUNCTIONS === 'supabase'
+    ? await supabase.auth.resetPasswordForEmail(String(email).trim(), { redirectTo: `${globalThis.location?.origin || ''}${PASSWORD_PATH}` })
+    : await callFunction('password-reset', { email: String(email).trim() });
   return error ? { success: false, error: 'Tidak dapat menghantar pautan set semula.' } : { success: true };
 }
 
