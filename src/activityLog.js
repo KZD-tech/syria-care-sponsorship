@@ -13,6 +13,11 @@ export const CATEGORIES = [
   { id: 'reminder', label: 'Peringatan' },
   { id: 'ngo', label: 'Rakan NGO' },
   { id: 'staff', label: 'Staf' },
+  { id: 'debit', label: 'Potongan bulanan' },
+  { id: 'note', label: 'Nota penaja' },
+  { id: 'followup', label: 'Susulan' },
+  { id: 'message_template', label: 'Ayat notifikasi' },
+  { id: 'auth', label: 'Log masuk' },
 ];
 
 const ACTIONS = {
@@ -59,6 +64,14 @@ const ACTIONS = {
   'staff.invite_resent': 'Menghantar semula jemputan staf',
   'staff.password_reset_sent': 'Menghantar pautan set semula kata laluan',
   'staff.update': 'Mengemas kini akses staf',
+  'staff.removed': 'Memadam staf',
+  'debit.mandate': 'Status mandat potongan bulanan berubah',
+  'debit.failed': 'Potongan bulanan gagal',
+  'note.create': 'Menulis nota penaja',
+  'followup.done': 'Menyelesaikan susulan',
+  'followup.reopen': 'Membuka semula susulan',
+  'auth.otp_verified': 'Mengesahkan log masuk dengan kod emel',
+  'auth.password_reset_requested': 'Meminta set semula kata laluan',
 };
 
 const ROLE_LABELS = { admin: 'Admin Utama', staff: 'Admin', viewer: 'Pemerhati' };

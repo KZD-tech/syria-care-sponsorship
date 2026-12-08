@@ -52,11 +52,11 @@ export async function setNewPassword(password) {
   return error ? { success: false, error: 'Kata laluan tidak dapat disimpan. Sila minta pautan baharu.' } : { success: true };
 }
 
-/** { enforced, verified } for the current session. A failure counts as "not required": the database enforces the rule by itself. */
+/** { enforced, verified } for the current session. A failure asks for the code screen: it checks with the server and lets the person straight through when OTP is not required. */
 export async function otpStatus() {
   if (!supabase) return { enforced: false, verified: true };
   const { data, error } = await supabase.rpc('otp_status');
-  if (error || !data) return { enforced: false, verified: true };
+  if (error || !data) return { enforced: true, verified: false };
   return { enforced: Boolean(data.enforced), verified: Boolean(data.verified) };
 }
 

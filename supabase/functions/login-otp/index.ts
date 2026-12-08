@@ -53,14 +53,21 @@ Deno.serve(async req => {
     const since = new Date(Date.now() - 3600_000).toISOString();
     const { count } = await admin.from('login_otps').select('id', { count: 'exact', head: true }).eq('user_id', user.id).gte('created_at', since);
     if ((count ?? 0) >= MAX_SENDS_PER_HOUR) return reply({ error: 'Terlalu banyak permintaan kod. Cuba lagi dalam sejam.' }, 429, origin);
+    const [name, domain] = user.email.split('@');
+    const masked = `${name.slice(0, 2)}${'*'.repeat(Math.max(1, name.length - 2))}@${domain}`;
+    // A page refresh or double tap must not invalidate the code that was just mailed: within 40 seconds (the screen waits 45), say it was sent and keep it.
+    const { data: recent } = await admin.from('login_otps').select('id').eq('user_id', user.id).is('used_at', null).gte('created_at', new Date(Date.now() - 40_000).toISOString()).limit(1).maybeSingle();
+    if (recent) return reply({ ok: true, required: true, sent_to: masked, minutes: TTL_MIN }, 200, origin);
     const code = newCode();
     await admin.from('login_otps').update({ used_at: new Date().toISOString() }).eq('user_id', user.id).is('used_at', null);
-    const { error } = await admin.from('login_otps').insert({ user_id: user.id, code_hash: await hashCode(user.id, code), expires_at: new Date(Date.now() + TTL_MIN * 60_000).toISOString() });
+    const { data: inserted, error } = await admin.from('login_otps').insert({ user_id: user.id, code_hash: await hashCode(user.id, code), expires_at: new Date(Date.now() + TTL_MIN * 60_000).toISOString() }).select('id').single();
     if (error) return reply({ error: 'Kod tidak dapat dijana.' }, 500, origin);
     const sent = await sendMail(user.email, loginCodeEmail({ code, minutes: TTL_MIN }, { ...BRAND, logo: Deno.env.get('EMAIL_LOGO_URL') ?? BRAND.logo }));
-    if (!sent.ok) return reply({ error: 'Emel kod tidak dapat dihantar. Cuba lagi.' }, 502, origin);
-    const [name, domain] = user.email.split('@');
-    return reply({ ok: true, required: true, sent_to: `${name.slice(0, 2)}${'*'.repeat(Math.max(1, name.length - 2))}@${domain}`, minutes: TTL_MIN }, 200, origin);
+    if (!sent.ok) {
+      await admin.from('login_otps').delete().eq('id', inserted!.id); // nothing was delivered, so do not count it or block a retry
+      return reply({ error: 'Emel kod tidak dapat dihantar. Cuba lagi.' }, 502, origin);
+    }
+    return reply({ ok: true, required: true, sent_to: masked, minutes: TTL_MIN }, 200, origin);
   }
 
   if (payload.action === 'verify') {

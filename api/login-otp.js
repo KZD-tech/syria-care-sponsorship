@@ -146,14 +146,20 @@ Deno.serve(async (req) => {
     const since = new Date(Date.now() - 36e5).toISOString();
     const { count } = await admin.from("login_otps").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since);
     if ((count ?? 0) >= MAX_SENDS_PER_HOUR) return reply({ error: "Terlalu banyak permintaan kod. Cuba lagi dalam sejam." }, 429, origin);
+    const [name, domain] = user.email.split("@");
+    const masked = `${name.slice(0, 2)}${"*".repeat(Math.max(1, name.length - 2))}@${domain}`;
+    const { data: recent } = await admin.from("login_otps").select("id").eq("user_id", user.id).is("used_at", null).gte("created_at", new Date(Date.now() - 4e4).toISOString()).limit(1).maybeSingle();
+    if (recent) return reply({ ok: true, required: true, sent_to: masked, minutes: TTL_MIN }, 200, origin);
     const code = newCode();
     await admin.from("login_otps").update({ used_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("user_id", user.id).is("used_at", null);
-    const { error } = await admin.from("login_otps").insert({ user_id: user.id, code_hash: await hashCode(user.id, code), expires_at: new Date(Date.now() + TTL_MIN * 6e4).toISOString() });
+    const { data: inserted, error } = await admin.from("login_otps").insert({ user_id: user.id, code_hash: await hashCode(user.id, code), expires_at: new Date(Date.now() + TTL_MIN * 6e4).toISOString() }).select("id").single();
     if (error) return reply({ error: "Kod tidak dapat dijana." }, 500, origin);
     const sent = await sendMail(user.email, loginCodeEmail({ code, minutes: TTL_MIN }, { ...BRAND, logo: Deno.env.get("EMAIL_LOGO_URL") ?? BRAND.logo }));
-    if (!sent.ok) return reply({ error: "Emel kod tidak dapat dihantar. Cuba lagi." }, 502, origin);
-    const [name, domain] = user.email.split("@");
-    return reply({ ok: true, required: true, sent_to: `${name.slice(0, 2)}${"*".repeat(Math.max(1, name.length - 2))}@${domain}`, minutes: TTL_MIN }, 200, origin);
+    if (!sent.ok) {
+      await admin.from("login_otps").delete().eq("id", inserted.id);
+      return reply({ error: "Emel kod tidak dapat dihantar. Cuba lagi." }, 502, origin);
+    }
+    return reply({ ok: true, required: true, sent_to: masked, minutes: TTL_MIN }, 200, origin);
   }
   if (payload.action === "verify") {
     const code = String(payload.code ?? "").replace(/\s/g, "");
