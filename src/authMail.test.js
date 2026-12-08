@@ -20,3 +20,13 @@ describe('auth emails through Resend', () => {
     expect(r.html + r.text).not.toMatch(/\{\{/);
   });
 });
+
+describe('login code email', () => {
+  it('carries only the digits and no leftovers', async () => {
+    const { loginCodeEmail } = await import('../supabase/functions/send-email/templates.ts');
+    const r = loginCodeEmail({ code: '12<b>3456', minutes: 10 });
+    expect(r.subject).toContain('123456');
+    expect(r.html).toContain('123456');
+    expect(r.html + r.text).not.toMatch(/\{\{|<b>/);
+  });
+});

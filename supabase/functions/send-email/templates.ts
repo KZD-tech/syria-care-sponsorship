@@ -210,3 +210,18 @@ export function authRecoveryEmail(brand: Brand = BRAND): Rendered {
   const r = layout({ subject: 'Set semula kata laluan Syria Care', preheader: 'Pautan untuk menetapkan kata laluan baharu anda.', heading: 'Set semula kata laluan', body, text: 'Set semula kata laluan: {{ .ConfirmationURL }}', footerNote: 'Pautan ini hanya boleh digunakan sekali dan akan tamat tempoh. Jika anda tidak membuat permintaan ini, abaikan emel ini dan kata laluan anda kekal selamat.' }, brand);
   return { ...r, html: r.html.replace('Anda menerima emel ini kerana anda penaja anak yatim bersama Syria Care. Balas emel ini jika ada pertanyaan.', 'Ada soalan? Balas emel ini atau hubungi kami. Jangan kongsikan pautan di atas kepada sesiapa.') };
 }
+
+// ── sign-in code ──────────────────────────────────────────────────────────────
+
+export type LoginCodeData = { code: string; minutes: number };
+
+export function loginCodeEmail(d: LoginCodeData, brand: Brand = BRAND): Rendered {
+  const code = String(d.code).replace(/\D/g, '').slice(0, 8);
+  const body = p('Assalamualaikum,')
+    + p('Gunakan kod di bawah untuk melengkapkan log masuk ke Syria Care.')
+    + `<div style="margin:8px 0 16px;text-align:center;"><span style="display:inline-block;padding:14px 26px;background:#f5f9fa;border:1px solid ${LINE};border-radius:12px;font-family:'Courier New',monospace;font-size:32px;font-weight:700;letter-spacing:.35em;color:${TEAL};">${esc(code)}</span></div>`
+    + p(`Kod ini sah selama ${Number(d.minutes)} minit dan hanya boleh digunakan sekali.`)
+    + note('Jangan kongsikan kod ini kepada sesiapa. Kakitangan Syria Care tidak akan memintanya. Jika anda tidak cuba log masuk, abaikan emel ini dan tukar kata laluan anda.', 'warn');
+  const r = layout({ subject: `Kod log masuk Syria Care: ${code}`, preheader: `Kod log masuk anda ialah ${code}.`, heading: 'Kod log masuk', body, text: `Kod log masuk Syria Care anda: ${code}\nSah selama ${Number(d.minutes)} minit. Jangan kongsikan kod ini kepada sesiapa. Jika bukan anda, abaikan emel ini dan tukar kata laluan.` }, brand);
+  return { ...r, html: r.html.replace('Anda menerima emel ini kerana anda penaja anak yatim bersama Syria Care. Balas emel ini jika ada pertanyaan.', 'Emel keselamatan automatik daripada Syria Care.') };
+}

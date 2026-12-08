@@ -51,3 +51,27 @@ export async function setNewPassword(password) {
   const { error } = await supabase.auth.updateUser({ password });
   return error ? { success: false, error: 'Kata laluan tidak dapat disimpan. Sila minta pautan baharu.' } : { success: true };
 }
+
+/** { enforced, verified } for the current session. A failure counts as "not required": the database enforces the rule by itself. */
+export async function otpStatus() {
+  if (!supabase) return { enforced: false, verified: true };
+  const { data, error } = await supabase.rpc('otp_status');
+  if (error || !data) return { enforced: false, verified: true };
+  return { enforced: Boolean(data.enforced), verified: Boolean(data.verified) };
+}
+
+async function otpCall(body, fallback) {
+  const { data, error } = await callFunction('login-otp', body);
+  if (error) {
+    let message = '';
+    try { message = (await error.context?.json?.())?.error || ''; } catch { /* body is not JSON */ }
+    return { success: false, error: message || fallback };
+  }
+  return { success: true, ...data };
+}
+
+/** Email a 6-digit code to the signed-in account. Resolves { success, sent_to, minutes } or { success: false, error }. */
+export const sendLoginOtp = () => otpCall({ action: 'send' }, 'Kod tidak dapat dihantar. Cuba lagi.');
+
+/** Check the code the person typed. */
+export const verifyLoginOtp = code => otpCall({ action: 'verify', code }, 'Kod tidak dapat disahkan. Cuba lagi.');
