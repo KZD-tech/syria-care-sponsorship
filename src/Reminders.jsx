@@ -238,7 +238,7 @@ export function BulkReminder({ groups, skipReminded = true, wasReminded = () => 
           <a href={whatsappLink(phone, text)} target="_blank" rel="noopener noreferrer" onClick={() => { onSent?.(current); next('sent'); }} aria-disabled={!text.trim() || waiting} className={`btn btn-primary text-xs ${text.trim() && !waiting ? '' : 'pointer-events-none opacity-40'}`}><MessageCircle size={15} />Buka WhatsApp dan seterusnya<ExternalLink size={13} /></a>
         </div>
       </>}
-      {finished && <div className="mt-5"><p className="text-sm text-slate-600"><strong>{done.sent}</strong> penaja dibuka di WhatsApp dan direkodkan sebagai diingatkan. {done.skipped > 0 && <><strong>{done.skipped}</strong> dilangkau.</>}</p><p className="mt-2 text-[11px] text-slate-400">Ingat: tekan Send di WhatsApp untuk setiap mesej yang dibuka.</p><div className="mt-5 flex justify-end"><button type="button" onClick={onClose} className="btn btn-primary text-xs">Tutup</button></div></div>}
+      {finished && <div className="mt-5"><p className="text-sm text-slate-600"><strong>{done.sent}</strong> penaja dibuka di WhatsApp dan direkodkan sebagai diingatkan. {done.skipped > 0 && <><strong>{done.skipped}</strong> dilangkau.</>}</p><p className="mt-2 text-[11px] text-slate-400">Ingat: tekan butang Hantar di WhatsApp untuk setiap mesej yang dibuka.</p><div className="mt-5 flex justify-end"><button type="button" onClick={onClose} className="btn btn-primary text-xs">Tutup</button></div></div>}
     </div>
   </div>;
 }
