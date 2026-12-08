@@ -6,6 +6,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { configured, sendTemplate } from './provider.ts';
 import { murpatiConfigured, murpatiReady, murpatiSend } from './murpati.ts';
 import { LINK_PATTERN, renderText } from './text.ts';
+import { loadOverrides } from '../_shared/messageDefs.ts';
 
 const ALLOWED_ORIGINS = ['https://syria-care-sponsorship.vercel.app', 'http://localhost:5173', 'http://localhost:4173'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -64,6 +65,7 @@ Deno.serve(async req => {
   }
 
   const admin = createClient(url, service, { auth: { persistSession: false } });
+  const overrides = useMurpati ? await loadOverrides(admin).catch(() => ({})) : {};
   const ids = [...new Set(messages.map(m => String(m.sponsor_id)))];
   const { data: sponsors } = await admin.from('sponsors').select('id, phone').in('id', ids);
   const phoneOf = new Map((sponsors ?? []).map(s => [s.id as string, normalizePhone(s.phone)]));
@@ -79,7 +81,7 @@ Deno.serve(async req => {
     const sponsorId = String(m.sponsor_id);
     const to = phoneOf.get(sponsorId);
     if (!to) { results.push({ sponsor_id: sponsorId, ok: false, error: 'Tiada nombor telefon yang sah.' }); continue; }
-    const sent = await (useMurpati ? murpatiSend(to, renderText(String(m.template), m.params as string[], typeof m.link === 'string' ? m.link : undefined)) : sendTemplate({ to, template: String(m.template), params: m.params as string[] })).catch(e => ({ ok: false, error: String(e?.message ?? e).slice(0, 200) }));
+    const sent = await (useMurpati ? murpatiSend(to, renderText(String(m.template), m.params as string[], typeof m.link === 'string' ? m.link : undefined, overrides)) : sendTemplate({ to, template: String(m.template), params: m.params as string[] })).catch(e => ({ ok: false, error: String(e?.message ?? e).slice(0, 200) }));
     results.push({ sponsor_id: sponsorId, ok: sent.ok, error: sent.ok ? undefined : sent.error });
     if (sent.ok) sentTo.add(sponsorId);
     await new Promise(r => setTimeout(r, useMurpati ? 2000 + Math.random() * 1500 : 120)); // a human-like pace on a personal number, and well under the provider's rate limit

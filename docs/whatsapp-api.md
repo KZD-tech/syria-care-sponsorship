@@ -67,3 +67,7 @@ Untuk hidupkan butang "Hantar melalui API WhatsApp", tetapkan `VITE_WHATSAPP_API
 ### Mesej sistem lain (fungsi `send-whatsapp`)
 
 Selain peringatan, staf boleh menghantar melalui Murpati: pautan tandatangan persetujuan (dialog pautan), pautan bayar atau jemputan potongan bulanan (kad "Pautan bayaran dalam talian" di profil penaja), dan resit PDF (butang WhatsApp pada jadual Bayaran Bulanan). Teks dibina di pelayan, pautan mesti menuju ke aplikasi ini, dan nombor diambil daripada pangkalan data. Setiap penghantaran direkod dalam garis masa penaja. Butang hanya muncul jika `VITE_WHATSAPP_API=true`. Resit dihantar sebagai dokumen PDF dengan kapsyen; format ini belum diuji dengan akaun Murpati sebenar, jadi cuba satu resit kepada diri sendiri dahulu.
+
+## Ayat notifikasi boleh diubah admin
+
+Admin utama boleh mengubah ayat semua mesej WhatsApp sistem (peringatan bayaran, peringatan sambung, pautan persetujuan, pautan bayar, jemputan potongan bulanan, resit) di menu Pentadbiran, Ayat Notifikasi. Tempat letak seperti `{{sponsor}}` diisi sistem; yang bertanda * (contoh `{{pautan}}`) wajib ada. Ayat disimpan dalam jadual `message_templates` (migrasi 0023) melalui RPC yang menyemak semula tempat letak. Jika satu mesej tiada ubahan, atau ubahan tidak sah, ayat asal dalam `supabase/functions/_shared/messageDefs.ts` digunakan. Pautan bayar/jawapan pada peringatan dilampirkan sistem pada baris terakhir. Emel dan mesej WhatsApp Web manual tidak terjejas.

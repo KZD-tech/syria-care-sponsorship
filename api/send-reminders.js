@@ -60,6 +60,84 @@ async function murpatiSend(to, message) {
   return { ok: true, id: body.message_id };
 }
 
+// supabase/functions/_shared/messageDefs.ts
+var sponsor = { id: "sponsor", label: "Nama penaja", sample: "Puan Aminah" };
+var MESSAGE_DEFS = [
+  {
+    key: "payment_reminder",
+    label: "Peringatan bayaran bulanan",
+    when: "Dihantar dari halaman Peringatan apabila ada bayaran belum dijelaskan.",
+    vars: [sponsor, { id: "bulan", label: "Bulan dan tahun", sample: "Disember 2026" }, { id: "anak", label: "Nama anak tajaan", sample: "Ahmad, Fatimah" }, { id: "jumlah", label: "Jumlah", sample: "RM 300" }],
+    linkNote: "Pautan bayar dilampirkan sendiri pada baris terakhir.",
+    body: "Assalamualaikum {{sponsor}}. Peringatan mesra untuk sumbangan tajaan bulan {{bulan}} bagi {{anak}} sebanyak {{jumlah}}. Jika sudah membuat bayaran, sila kongsikan bukti bayaran. Terima kasih atas sokongan anda. Syria Care Malaysia"
+  },
+  {
+    key: "contract_renewal",
+    label: "Peringatan sambung tajaan (bayaran manual)",
+    when: "Apabila tempoh tajaan hampir tamat dan penaja membayar secara manual.",
+    vars: [sponsor, { id: "anak", label: "Nama anak tajaan", sample: "Ahmad" }, { id: "tarikh", label: "Tarikh tamat", sample: "31 Januari 2027" }],
+    linkNote: "Pautan jawapan dilampirkan sendiri pada baris terakhir.",
+    body: "Assalamualaikum {{sponsor}}. Tempoh tajaan {{anak}} akan tamat pada {{tarikh}}. Adakah tuan/puan bersetuju untuk menyambung tajaan dengan kontrak baharu? Sila balas SETUJU atau TIDAK. Syria Care Malaysia"
+  },
+  {
+    key: "autodebit_renewal",
+    label: "Peringatan sambung tajaan (potongan automatik)",
+    when: "Apabila tempoh tajaan hampir tamat dan bayaran melalui potongan automatik.",
+    vars: [sponsor, { id: "anak", label: "Nama anak tajaan", sample: "Ahmad" }, { id: "tarikh", label: "Tarikh tamat", sample: "31 Januari 2027" }],
+    linkNote: "Pautan jawapan dilampirkan sendiri pada baris terakhir.",
+    body: "Assalamualaikum {{sponsor}}. Tajaan {{anak}} dibayar melalui potongan automatik dan tamat pada {{tarikh}}. Bagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat, sila balas SETUJU jika ingin menyambung atau TIDAK jika tidak menyambung. Syria Care Malaysia"
+  },
+  {
+    key: "consent",
+    label: "Pautan surat persetujuan",
+    when: "Dihantar dari halaman Surat Persetujuan.",
+    vars: [sponsor, { id: "anak", label: "Nama anak tajaan", sample: "Ahmad" }, { id: "pautan", label: "Pautan tandatangan", sample: "https://syria-care-sponsorship.vercel.app/tandatangan/\u2026", required: true }, { id: "ayat_sah", label: "Ayat tempoh sah pautan (automatik)", sample: "Pautan ini sah sehingga 31 Disember 2026 dan hanya untuk tuan/puan. Jangan kongsikan kepada orang lain." }],
+    body: "Assalamualaikum {{sponsor}},\n\nTerima kasih kerana menaja {{anak}} melalui Syria Care.\n\nSila semak profil anak tajaan dan sahkan persetujuan tuan/puan secara digital melalui pautan ini:\n{{pautan}}\n\n{{ayat_sah}}\nJika ada soalan, hubungi orphan@syriacare.org.my.\n\nJazakallahu khairan.\nSyria Care"
+  },
+  {
+    key: "pay_link_bayar",
+    label: "Pautan bayar",
+    when: 'Dihantar dari profil penaja ("Hantar pautan bayar").',
+    vars: [sponsor, { id: "pautan", label: "Pautan bayar", sample: "https://syria-care-sponsorship.vercel.app/bayar/\u2026", required: true }],
+    body: "Assalamualaikum {{sponsor}},\n\nBerikut pautan untuk membayar tajaan anak yatim secara dalam talian.\n\n{{pautan}}\n\nPautan ini peribadi, jangan kongsikan kepada orang lain.\n\nJazakallahu khairan.\nSyria Care"
+  },
+  {
+    key: "pay_link_daftar",
+    label: "Jemputan potongan bulanan (Direct Debit)",
+    when: 'Dihantar dari profil penaja ("Hantar jemputan potongan bulanan").',
+    vars: [sponsor, { id: "pautan", label: "Pautan pendaftaran", sample: "https://syria-care-sponsorship.vercel.app/bayar/\u2026", required: true }],
+    body: "Assalamualaikum {{sponsor}},\n\nUntuk memudahkan tuan/puan, kami sediakan pilihan potongan bulanan automatik daripada akaun bank bagi tajaan anak yatim. Daftar sekali sahaja melalui bank anda. Ada caj pendaftaran bank RM1.00 sekali sahaja (tidak dikembalikan), dan kelulusan bank mengambil 3 hingga 5 hari bekerja. Potongan dibuat pada awal setiap bulan dan tarikhnya tidak boleh dipilih. Ini pilihan sahaja; bayaran manual boleh diteruskan.\n\n{{pautan}}\n\nPautan ini peribadi, jangan kongsikan kepada orang lain.\n\nJazakallahu khairan.\nSyria Care"
+  },
+  {
+    key: "receipt",
+    label: "Resit bayaran",
+    when: "Dihantar dari halaman Bayaran bersama PDF resit.",
+    vars: [sponsor, { id: "anak", label: "Nama anak tajaan", sample: "Ahmad" }, { id: "bulan", label: "Bulan dan tahun", sample: "Disember 2026" }, { id: "jumlah", label: "Jumlah", sample: "RM 300.00" }, { id: "tarikh_ayat", label: "Tarikh bayaran (automatik, mungkin kosong)", sample: " pada 5 Disember 2026" }, { id: "resit", label: "No. resit", sample: "SC-2026-0123", required: true }],
+    body: "Assalamualaikum {{sponsor}},\n\nTerima kasih. Sumbangan tajaan {{anak}} bagi {{bulan}} sebanyak {{jumlah}} telah diterima{{tarikh_ayat}}.\nNo. resit: {{resit}}. Resit rasmi dilampirkan.\n\nJazakallahu khairan.\nSyria Care"
+  }
+];
+var MAX_BODY = 1500;
+var defOf = (key) => MESSAGE_DEFS.find((d) => d.key === key);
+var fill = (body, vars) => body.replace(/\{\{(\w+)\}\}/g, (_m, id) => vars[id] ?? "");
+function validateBody(key, body) {
+  const def = defOf(key);
+  if (!def) return "Mesej tidak dikenali.";
+  const text = String(body ?? "");
+  if (text.trim().length < 10) return "Mesej terlalu pendek.";
+  if (text.length > MAX_BODY) return `Mesej terlalu panjang (maksimum ${MAX_BODY} aksara).`;
+  const used = [...text.matchAll(/\{\{([^}]*)\}\}/g)].map((m) => m[1]);
+  const allowed = new Set(def.vars.map((v) => v.id));
+  const unknown = used.find((u) => !allowed.has(u));
+  if (unknown !== void 0) return `Tempat letak {{${unknown}}} tidak dikenali.`;
+  const missing = def.vars.find((v) => v.required && !used.includes(v.id));
+  if (missing) return `Mesej mesti mengandungi {{${missing.id}}} (${missing.label}).`;
+  return "";
+}
+async function loadOverrides(admin) {
+  const { data } = await admin.from("message_templates").select("key, body");
+  return Object.fromEntries((data ?? []).map((r) => [r.key, r.body]));
+}
+
 // supabase/functions/send-reminders/text.ts
 var BODIES = {
   payment_reminder: "Assalamualaikum {{1}}. Peringatan mesra untuk sumbangan tajaan bulan {{2}} bagi {{3}} sebanyak {{4}}. Jika sudah membuat bayaran, sila kongsikan bukti bayaran. Terima kasih atas sokongan anda. Syria Care Malaysia",
@@ -72,8 +150,15 @@ var LINK_PATTERN = {
   contract_renewal: /^https:\/\/[^\s/]+\/sambung\/[0-9a-f]{64}$/,
   autodebit_renewal: /^https:\/\/[^\s/]+\/sambung\/[0-9a-f]{64}$/
 };
-function renderText(template, params, link) {
-  const body = (BODIES[template] ?? "").replace(/\{\{(\d)\}\}/g, (_, n) => params[Number(n) - 1] ?? "");
+var PARAM_IDS = {
+  payment_reminder: ["sponsor", "bulan", "anak", "jumlah"],
+  contract_renewal: ["sponsor", "anak", "tarikh"],
+  autodebit_renewal: ["sponsor", "anak", "tarikh"]
+};
+function renderText(template, params, link, overrides = {}) {
+  const custom = overrides[template];
+  const ids = PARAM_IDS[template] ?? [];
+  const body = custom && !validateBody(template, custom) ? fill(custom, Object.fromEntries(ids.map((id, k) => [id, params[k] ?? ""]))) : (BODIES[template] ?? "").replace(/\{\{(\d)\}\}/g, (_, n) => params[Number(n) - 1] ?? "");
   return link ? `${body}
 
 ${LINK_LABEL[template]}${link}` : body;
@@ -128,6 +213,7 @@ Deno.serve(async (req) => {
     if (!UUID.test(String(m.sponsor_id)) || count === void 0 || !Array.isArray(params) || params.length !== count || params.some((p) => typeof p !== "string" || p.length > 200 || /[\r\n]/.test(p)) || m.link != null && !(typeof m.link === "string" && LINK_PATTERN[String(m.template)]?.test(m.link) && ALLOWED_ORIGINS.some((o) => m.link.startsWith(`${o}/`)))) return reply({ error: "Mesej tidak sah." }, 400, origin);
   }
   const admin = createClient(url, service, { auth: { persistSession: false } });
+  const overrides = useMurpati ? await loadOverrides(admin).catch(() => ({})) : {};
   const ids = [...new Set(messages.map((m) => String(m.sponsor_id)))];
   const { data: sponsors } = await admin.from("sponsors").select("id, phone").in("id", ids);
   const phoneOf = new Map((sponsors ?? []).map((s) => [s.id, normalizePhone(s.phone)]));
@@ -144,7 +230,7 @@ Deno.serve(async (req) => {
       results.push({ sponsor_id: sponsorId, ok: false, error: "Tiada nombor telefon yang sah." });
       continue;
     }
-    const sent = await (useMurpati ? murpatiSend(to, renderText(String(m.template), m.params, typeof m.link === "string" ? m.link : void 0)) : sendTemplate({ to, template: String(m.template), params: m.params })).catch((e) => ({ ok: false, error: String(e?.message ?? e).slice(0, 200) }));
+    const sent = await (useMurpati ? murpatiSend(to, renderText(String(m.template), m.params, typeof m.link === "string" ? m.link : void 0, overrides)) : sendTemplate({ to, template: String(m.template), params: m.params })).catch((e) => ({ ok: false, error: String(e?.message ?? e).slice(0, 200) }));
     results.push({ sponsor_id: sponsorId, ok: sent.ok, error: sent.ok ? void 0 : sent.error });
     if (sent.ok) sentTo.add(sponsorId);
     await new Promise((r) => setTimeout(r, useMurpati ? 2e3 + Math.random() * 1500 : 120));

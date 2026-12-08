@@ -48,6 +48,8 @@ const ACTIONS = {
   'consent.whatsapped': 'Menghantar pautan tandatangan melalui WhatsApp',
   'receipt.whatsapped': 'Menghantar resit melalui WhatsApp',
   'paylink.whatsapped': 'Menghantar pautan bayaran melalui WhatsApp',
+  'message_template.saved': 'Mengubah ayat notifikasi',
+  'message_template.reset': 'Mengembalikan ayat notifikasi kepada asal',
   'report.create': 'Menulis laporan perkembangan',
   'reminder.sent': 'Menghantar peringatan bayaran',
   'ngo.create': 'Menambah rakan NGO',

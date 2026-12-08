@@ -5,6 +5,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { murpatiConfigured, murpatiReady, murpatiSend, murpatiSendDocument } from './murpati.ts';
 import { consentText, payLinkText, receiptText } from './text.ts';
+import { loadOverrides } from '../_shared/messageDefs.ts';
 
 const ALLOWED_ORIGINS = ['https://syria-care-sponsorship.vercel.app', 'http://localhost:5173', 'http://localhost:4173'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -63,17 +64,18 @@ Deno.serve(async req => {
     if (!to) return reply({ configured: true, ok: false, error: 'Tiada nombor telefon yang sah.' }, 200, origin);
 
     const d = payload.data ?? {};
+    const overrides = await loadOverrides(admin).catch(() => ({}));
     let text: string; let action: string; let pdf: string | null = null;
     if (payload.kind === 'consent') {
       const expiresOn = optStr(d.expiresOn, 10); if (expiresOn && !DATE.test(expiresOn)) throw new Invalid('Tarikh tidak sah.');
-      text = consentText({ sponsorName: sponsor.name, orphanName: str(d.orphanName), link: link(d.link, 'tandatangan'), expiresOn }); action = 'consent.whatsapped';
+      text = consentText({ sponsorName: sponsor.name, orphanName: str(d.orphanName), link: link(d.link, 'tandatangan'), expiresOn }, overrides); action = 'consent.whatsapped';
     } else if (payload.kind === 'paylink') {
-      text = payLinkText({ sponsorName: sponsor.name, link: link(d.link, 'bayar'), purpose: d.purpose === 'daftar' ? 'daftar' : 'bayar' }); action = 'paylink.whatsapped';
+      text = payLinkText({ sponsorName: sponsor.name, link: link(d.link, 'bayar'), purpose: d.purpose === 'daftar' ? 'daftar' : 'bayar' }, overrides); action = 'paylink.whatsapped';
     } else if (payload.kind === 'receipt') {
       const month = str(d.month, 7); if (!YM.test(month)) throw new Invalid('Bulan tidak sah.');
       const paidAt = optStr(d.paidAt, 10); if (paidAt && !DATE.test(paidAt)) throw new Invalid('Tarikh tidak sah.');
       const amount = Number(d.amount); if (!Number.isFinite(amount) || amount < 0 || amount > 1_000_000) throw new Invalid('Jumlah tidak sah.');
-      text = receiptText({ sponsorName: sponsor.name, receiptNo: str(d.receiptNo, 40), orphanName: str(d.orphanName), month, amount, paidAt }); action = 'receipt.whatsapped';
+      text = receiptText({ sponsorName: sponsor.name, receiptNo: str(d.receiptNo, 40), orphanName: str(d.orphanName), month, amount, paidAt }, overrides); action = 'receipt.whatsapped';
       if (payload.attachment != null) {
         const b64 = str(payload.attachment.base64, 2_000_000); const name = str(payload.attachment.filename, 80);
         if (!/^[\w. \-]+\.pdf$/i.test(name) || !b64.startsWith('JVBER') || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new Invalid('Lampiran resit tidak sah.');
