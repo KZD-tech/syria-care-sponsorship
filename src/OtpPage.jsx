@@ -39,8 +39,9 @@ export default function OtpPage({ onVerified, onLogout }) {
     if (r.success) onVerified(); else setError(r.error);
   };
 
-  return <main className="grid min-h-screen place-items-center bg-gradient-to-br from-[#135d6f] to-[#1c7487] p-4">
-    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl sm:p-8">
+  return <main className="grid min-h-screen place-items-center bg-gradient-to-br from-[#f4f8f9] via-[#eaf3f5] to-[#d9eaee] p-4">
+    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl ring-1 ring-slate-200/70 sm:p-8">
+      <img src="/syria-care-logo.png" alt="Syria Care" className="mx-auto mb-5 h-auto w-[150px]" />
       <div className="mb-4 grid h-12 w-12 place-items-center rounded-xl bg-teal-50 text-[#135d6f]"><MailCheck size={24} /></div>
       <h1 className="text-xl font-bold text-slate-800">Sahkan log masuk</h1>
       <p className="mt-1 text-sm text-slate-500">{sending && !sentTo ? 'Menghantar kod ke emel anda…' : sentTo ? `Kami hantar kod 6 digit ke ${sentTo}. Kod sah 10 minit.` : 'Kod 6 digit akan dihantar ke emel akaun anda.'}</p>
