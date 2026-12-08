@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LogIn, Mail, Lock, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { LogIn, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { login, resetPassword } from './auth';
 
 const COPY = {
@@ -35,19 +35,16 @@ export default function LoginPage({ variant = 'staff' }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#135d6f] to-[#1c7487] p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#f4f8f9] via-[#eaf3f5] to-[#d9eaee] p-4">
       <div className="w-full max-w-md">
         {/* Logo / Header */}
-        <div className="text-center mb-8">
-          <div className="inline-grid h-16 w-16 place-items-center rounded-2xl bg-white/10 backdrop-blur-sm mb-4">
-            <ShieldCheck size={32} className="text-white" />
-          </div>
-          <h1 className="text-2xl font-bold text-white">Syria Care</h1>
-          <p className="mt-1 text-sm text-teal-100">{copy.subtitle}</p>
+        <div className="text-center mb-7">
+          <img src="/syria-care-logo.png" alt="Syria Care" className="mx-auto h-auto w-[190px]" />
+          <p className="mt-3 text-sm font-medium text-slate-500">{copy.subtitle}</p>
         </div>
 
         {/* Login Card */}
-        <div className="bg-white rounded-2xl shadow-2xl p-6 sm:p-8">
+        <div className="bg-white rounded-2xl shadow-xl ring-1 ring-slate-200/70 p-6 sm:p-8">
           <h2 className="text-xl font-bold text-slate-800 mb-1">Log Masuk</h2>
           <p className="text-sm text-slate-500 mb-6">{copy.intro}</p>
 
