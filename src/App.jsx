@@ -146,7 +146,7 @@ function OrphanForm({ orphan, sponsors, ngos = [], onSave, onClose, focusSponsor
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <label className="text-xs font-semibold text-slate-600">Umur<input type="number" min="1" max="25" className="input mt-1.5" value={form.age} onChange={e => set('age', e.target.value)} /></label>
-        <label className="text-xs font-semibold text-slate-600">Status<select className="input mt-1.5" value={form.status} onChange={e => set('status', e.target.value)}><option value="active">ACTIVE</option><option value="tabung_yatim">TABUNG YATIM</option><option value="inactive">AC/NO</option></select></label>
+        <label className="text-xs font-semibold text-slate-600">Status<select className="input mt-1.5" value={form.status} onChange={e => set('status', e.target.value)}><option value="active">Aktif</option><option value="tabung_yatim">Tabung Yatim</option><option value="inactive">Tidak aktif</option></select></label>
       </div>
     </div>
 

@@ -78,7 +78,7 @@ export function OrphanProfilePage({ orphan, sponsors, role, onBack, onEdit, onAs
       </dl>
     </section>
     <div className="grid gap-5 lg:grid-cols-3"><div className="space-y-5"><section className="card p-5"><h2 className="eyebrow text-slate-500">Maklumat Asas</h2><dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3.5 text-xs">
-        <Field label="Code No">{orphan.id}</Field><Field label="SC Code">{orphan.scCode}</Field>
+        <Field label="No. kod">{orphan.id}</Field><Field label="Kod SC">{orphan.scCode}</Field>
         <Field label="Nama penuh" wide>{orphan.name}</Field>
         <Field label="Nama Arab" wide>{orphan.arabicName && <span dir="rtl" lang="ar" className="text-sm">{orphan.arabicName}</span>}</Field>
         <Field label="Jantina">{orphan.gender}</Field><Field label="Tahun lahir">{orphan.yearOfBirth}</Field>
