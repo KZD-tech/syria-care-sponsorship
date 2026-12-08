@@ -13,6 +13,20 @@ globalThis.Deno ??= {
 // supabase/functions/bayarcash/index.ts
 import { createClient } from "@supabase/supabase-js";
 
+// supabase/functions/_shared/otp.ts
+async function otpVerified(admin2, jwt, userId) {
+  const { data: cfg } = await admin2.from("otp_config").select("enforced").limit(1).maybeSingle();
+  if (!cfg?.enforced) return true;
+  let sessionId = "";
+  try {
+    sessionId = JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).session_id ?? "";
+  } catch {
+  }
+  if (!sessionId) return false;
+  const { data } = await admin2.from("otp_sessions").select("session_id").eq("session_id", sessionId).eq("user_id", userId).maybeSingle();
+  return Boolean(data);
+}
+
 // supabase/functions/bayarcash/core.ts
 var ENVIRONMENTS = {
   sandbox: "https://api.console.bayarcash-sandbox.com/v3",
@@ -203,6 +217,7 @@ async function resolveSponsor(body, authHeader) {
     const { data: who } = await admin.auth.getUser(jwt);
     if (!who?.user) throw new Refuse("Sila log masuk semula.", 401);
     userId = who.user.id;
+    if (!await otpVerified(admin, jwt, who.user.id)) throw new Refuse("Sila sahkan log masuk dengan kod emel.", 401);
     const { data } = await admin.from("sponsors").select("id, status").eq("user_id", who.user.id).maybeSingle();
     sponsorId = data && (data.status ?? "active") === "active" ? data.id : null;
   }

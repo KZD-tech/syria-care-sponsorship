@@ -53,7 +53,7 @@ Deno.serve(async req => {
     if (!EMAIL.test(email)) return reply({ error: 'Masukkan emel yang sah.' }, 400, origin);
     if (fullName.length < 2 || fullName.length > 80) return reply({ error: 'Nama staf diperlukan (2 hingga 80 aksara).' }, 400, origin);
     if (!ROLES.includes(role)) return reply({ error: 'Peranan tidak sah.' }, 400, origin);
-    return await invite(admin, asCaller, { email, fullName, role, redirectTo, audit, origin });
+    return await invite(admin, { email, fullName, role, redirectTo, audit, origin, anon: createClient(url, anon, { auth: { persistSession: false } }) });
   }
 
   if (payload.action === 'resend') {
@@ -67,7 +67,7 @@ Deno.serve(async req => {
       // Never accepted: replace the invitation with a fresh one (a set-password mail only works for confirmed accounts).
       const { error: removeError } = await admin.auth.admin.deleteUser(profile.user_id); // the staff profile goes with it (cascade)
       if (removeError) return reply({ error: 'Jemputan lama tidak dapat diganti. Hubungi pembangun.' }, 409, origin);
-      return await invite(admin, asCaller, { email, fullName: profile.full_name, role: profile.role, redirectTo, audit, origin, resent: true });
+      return await invite(admin, { email, fullName: profile.full_name, role: profile.role, redirectTo, audit, origin, resent: true, anon: createClient(url, anon, { auth: { persistSession: false } }) });
     }
     const mailed = await recoveryByMail(admin, createClient(url, anon, { auth: { persistSession: false } }), email, redirectTo);
     if (!mailed.ok) return reply({ error: 'Emel tidak dapat dihantar. Cuba sebentar lagi.' }, 429, origin);
@@ -88,8 +88,10 @@ Deno.serve(async req => {
     } else {
       const { error } = await admin.auth.admin.deleteUser(payload.user_id); // the staff profile goes with it (cascade)
       if (error) {
+        // The login cannot be deleted while it owns records (children, reports, history). Remove the staff access and block the login.
         const { error: e2 } = await admin.from('staff_profiles').delete().eq('user_id', payload.user_id);
         if (e2) return reply({ error: 'Staf tidak dapat dipadam.' }, 500, origin);
+        await admin.auth.admin.updateUserById(payload.user_id, { ban_duration: '876000h' });
       }
     }
     await audit('staff.removed', payload.user_id);
@@ -99,9 +101,9 @@ Deno.serve(async req => {
   return reply({ error: 'Permintaan tidak sah.' }, 400, origin);
 });
 
-type Ctx = { email: string; fullName: string; role: string; redirectTo: string; audit: (e: string, r: string) => Promise<void>; origin: string | null; resent?: boolean };
+type Ctx = { email: string; fullName: string; role: string; redirectTo: string; audit: (e: string, r: string) => Promise<void>; origin: string | null; resent?: boolean; anon: ReturnType<typeof createClient> };
 
-async function invite(admin: ReturnType<typeof createClient>, asCaller: ReturnType<typeof createClient>, c: Ctx) {
+async function invite(admin: ReturnType<typeof createClient>, c: Ctx) {
   const res = await inviteByMail(admin, c.email, c.redirectTo, { full_name: c.fullName });
   if (res.error) return reply({ error: 'Jemputan gagal dihantar.' }, 500, c.origin);
   let userId: string;
@@ -118,6 +120,7 @@ async function invite(admin: ReturnType<typeof createClient>, asCaller: ReturnTy
     if (sponsor) return reply({ error: 'Emel ini milik seorang penaja. Gunakan emel lain untuk staf.' }, 409, c.origin);
     userId = found.id;
     created = false;
+    if ((found as { banned_until?: string | null }).banned_until) await admin.auth.admin.updateUserById(found.id, { ban_duration: 'none' }); // removed earlier, invited again
   } else {
     userId = res.userId!;
     // Supabase's own mailer re-sends the invitation for an account that was never confirmed instead of reporting "already registered", so check again:
@@ -136,7 +139,7 @@ async function invite(admin: ReturnType<typeof createClient>, asCaller: ReturnTy
     return reply({ error: 'Staf tidak dapat didaftarkan.' }, 500, c.origin);
   }
   // An existing account received no invitation mail above, so send a set-password mail instead.
-  if (!created) await recoveryByMail(admin, asCaller, c.email, c.redirectTo);
+  if (!created) await recoveryByMail(admin, c.anon, c.email, c.redirectTo);
   await c.audit(c.resent ? 'staff.invite_resent' : 'staff.invited', userId);
   return reply({ ok: true, status: c.resent ? 'resent' : 'invited', user_id: userId }, 200, c.origin);
 }

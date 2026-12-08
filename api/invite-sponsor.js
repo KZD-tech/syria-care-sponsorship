@@ -201,21 +201,21 @@ Deno.serve(async (req) => {
     if (res.existing) {
       const found = await findUserByEmail(admin, email);
       if (!found) return reply({ error: "Jemputan gagal dihantar." }, 500, origin);
-      const [{ data: staff }, { data: taken }] = await Promise.all([
-        admin.from("staff_profiles").select("user_id").eq("user_id", found.id).maybeSingle(),
-        admin.from("sponsors").select("id").eq("user_id", found.id).neq("id", sponsor.id).maybeSingle()
-      ]);
-      if (staff) return reply({ error: "Emel ini milik akaun staf. Gunakan emel lain untuk penaja." }, 409, origin);
-      if (taken) return reply({ error: "Emel ini sudah digunakan oleh penaja lain." }, 409, origin);
       userId = found.id;
     } else {
       userId = res.userId;
     }
+    const [{ data: staff }, { data: taken }] = await Promise.all([
+      admin.from("staff_profiles").select("user_id").eq("user_id", userId).maybeSingle(),
+      admin.from("sponsors").select("id").eq("user_id", userId).neq("id", sponsor.id).maybeSingle()
+    ]);
+    if (staff) return reply({ error: "Emel ini milik akaun staf. Gunakan emel lain untuk penaja." }, 409, origin);
+    if (taken) return reply({ error: "Emel ini sudah digunakan oleh penaja lain." }, 409, origin);
     const { error: linkError } = await admin.from("sponsors").update({ user_id: userId, portal_invited_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", sponsor.id);
     if (linkError) return reply({ error: "Akaun tidak dapat dipautkan kepada penaja." }, 500, origin);
     await admin.auth.admin.updateUserById(userId, { ban_duration: "none" });
     if (res.existing) {
-      const mailed2 = await recoveryByMail(admin, asCaller, email, redirectTo);
+      const mailed2 = await recoveryByMail(admin, createClient(url, anon, { auth: { persistSession: false } }), email, redirectTo);
       if (!mailed2.ok) return reply({ error: "Akaun dipautkan tetapi emel tidak dapat dihantar. Tekan Hantar semula." }, 502, origin);
     }
     await audit("sponsor.portal_invited");

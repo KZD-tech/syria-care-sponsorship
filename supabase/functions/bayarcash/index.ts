@@ -13,6 +13,7 @@
 // Secrets: BAYARCASH_TOKEN (personal access token), BAYARCASH_SECRET (API secret key), BAYARCASH_PORTAL_KEY, BAYARCASH_ENV ('sandbox' | 'production', default sandbox),
 // APP_ORIGIN (optional). Without the token the function answers { configured: false }.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { otpVerified } from '../_shared/otp.ts';
 import { CHANNELS, ENVIRONMENTS, MANDATE_ORDER, ORDER, TOKEN, buildIntent, buildMandate, callbackChecksumOk, klToIso, mandateState, money, orderState, payerId, pickSuccess, tomorrowKl, txMandateId, txOutcome, type MandateTx, type Tx } from './core.ts';
 
 const APP_ORIGIN = Deno.env.get('APP_ORIGIN') ?? 'https://syria-care-sponsorship.vercel.app';
@@ -95,6 +96,7 @@ async function resolveSponsor(body: Record<string, unknown>, authHeader: string)
     const { data: who } = await admin.auth.getUser(jwt);
     if (!who?.user) throw new Refuse('Sila log masuk semula.', 401);
     userId = who.user.id;
+    if (!(await otpVerified(admin, jwt, who.user.id))) throw new Refuse('Sila sahkan log masuk dengan kod emel.', 401);
     const { data } = await admin.from('sponsors').select('id, status').eq('user_id', who.user.id).maybeSingle();
     sponsorId = data && (data.status ?? 'active') === 'active' ? (data.id as string) : null;
   }
