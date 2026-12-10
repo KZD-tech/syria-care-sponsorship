@@ -16,7 +16,7 @@ describe('reminder email', () => {
   const base = { sponsorName: 'Ahmad Faizal', month: '2026-12' };
   it('lists unpaid children with the total, and marks overdue ones', () => {
     const r = reminderEmail({ ...base, payments: [{ name: 'Danish', code: 'AY-1', amount: 300, state: 'overdue' }, { name: 'Huda', code: 'AY-2', amount: 300, state: 'due' }] });
-    expect(r.subject).toBe('Peringatan sumbangan tajaan Disember 2026 - Syria Care');
+    expect(r.subject).toBe('[TERTUNGGAK] PERINGATAN SUMBANGAN TAJAAN DISEMBER 2026 - SYRIA CARE');
     expect(r.html).toContain('Danish');
     expect(r.html).toContain('TERTUNGGAK');
     expect(r.html).toContain('RM 600');
@@ -26,10 +26,10 @@ describe('reminder email', () => {
   });
   it('asks for a renewal decision with WhatsApp answer buttons', () => {
     const r = reminderEmail({ ...base, contracts: [{ name: 'Danish', code: 'AY-1', endDate: '2027-01-10' }] });
-    expect(r.subject).toBe('Sambungan tajaan anak yatim - Syria Care');
+    expect(r.subject).toBe('SAMBUNGAN TAJAAN ANAK YATIM SYRIA - SYRIA CARE');
     expect(r.html).toContain('Setuju, sambung tajaan');
     expect(r.html).toContain(`https://wa.me/${BRAND.whatsapp}?text=SETUJU%20-%20Ahmad%20Faizal`);
-    expect(r.html).toContain('10 Januari 2027');
+    expect(r.html).toContain('31 Januari 2027');
     expect(r.html).not.toContain('Potongan automatik');
   });
   it('explains the automatic deduction for AutoInfaq and SI contracts', () => {
@@ -49,7 +49,7 @@ describe('reminder email', () => {
 describe('consent email', () => {
   const r = consentEmail({ sponsorName: 'Ahmad', orphanName: 'Danish', orphanCode: 'AY-1', link: 'https://syria-care-sponsorship.vercel.app/tandatangan/' + 'a'.repeat(64), expiresOn: '2026-12-15' });
   it('carries the signing link as a button, as plain text and with the expiry', () => {
-    expect(r.subject).toBe('Surat persetujuan tajaan Danish - Syria Care');
+    expect(r.subject).toBe('SURAT PERSETUJUAN TAJAAN DANISH - SYRIA CARE');
     expect(r.html.match(/tandatangan\/a{64}/g)).toHaveLength(3); // button, fallback link and its text
     expect(r.html).toContain('15 Disember 2026');
     expect(r.text).toContain('/tandatangan/' + 'a'.repeat(64));
@@ -60,7 +60,7 @@ describe('consent email', () => {
 describe('receipt email', () => {
   it('summarises the payment and mentions the attachment', () => {
     const r = receiptEmail({ sponsorName: 'Ahmad', receiptNo: 'RSP-202612-001', orphanName: 'Danish', month: '2026-12', amount: 300, paidAt: '2026-12-02', method: 'Pindahan Bank', reference: 'TT123', attached: true });
-    expect(r.subject).toBe('Resit bayaran RSP-202612-001 - Syria Care');
+    expect(r.subject).toBe('RESIT BAYARAN RSP-202612-001 - SYRIA CARE');
     expect(r.html).toContain('RM 300');
     expect(r.html).toContain('2 Disember 2026');
     expect(r.html).toContain('dilampirkan');

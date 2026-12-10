@@ -13,7 +13,7 @@ describe('Murpati reminder text', () => {
     const text = renderText('payment_reminder', ['Ahmad', 'Disember 2026', 'Danish', 'RM 300'], `https://app.example/bayar/${token}`);
     expect(text).toContain('Assalamualaikum Ahmad.');
     expect(text).toContain('bulan Disember 2026 bagi Danish sebanyak RM 300');
-    expect(text.endsWith(`\n\nBayar dalam talian: https://app.example/bayar/${token}`)).toBe(true);
+    expect(text.endsWith(`\n\nBayar dalam talian:\nhttps://app.example/bayar/${token}`)).toBe(true);
     expect(renderText('contract_renewal', ['A', 'B', 'C'])).not.toContain('http');
   });
 

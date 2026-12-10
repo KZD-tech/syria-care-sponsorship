@@ -1,6 +1,6 @@
 // The wording a sponsor agrees to. Shared by the profile PDF and the signing page so the two can never drift apart.
 // A segment is plain text or { t, b: true } for bold text.
-export const CONTACT = { email: 'orphan@syriacare.org.my', phone: '011 - 210 04807' };
+export const CONTACT = { email: 'orphan@syriacare.org.my', phone: '011-2100 4807' };
 export const TERMS_LEAD = 'Saya juga bersetuju dengan syarat-syarat berikut:';
 
 export const agreementIntro = name => ['Adalah saya ', { t: name, b: true }, ' ini bersetuju untuk menaja Anak Yatim Syria seperti yang telah diperuntukkan.'];

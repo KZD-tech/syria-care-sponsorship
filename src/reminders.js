@@ -68,8 +68,14 @@ export function reminderMessage({ orphan, sponsor, amount }) {
 
 const MONTHS_MS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
 const longDate = d => (d ? `${Number(d.slice(8, 10))} ${MONTHS_MS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}` : '');
+/** Contracts end on the last day of their end month. */
+export const monthEnd = d => {
+  if (!d) return d;
+  const last = new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)).getUTCDate();
+  return `${d.slice(0, 7)}-${String(last).padStart(2, '0')}`;
+};
 const rm = n => `RM ${Number(n || 0).toLocaleString('ms-MY')}`;
-export const REMINDER_CONTACT = { whatsapp: '011-210 04807', email: 'orphan@syriacare.org.my' };
+export const REMINDER_CONTACT = { whatsapp: '011-2100 4807', email: 'orphan@syriacare.org.my' };
 
 /** One entry per sponsor with all their children that need a reminder, most urgent sponsors first. */
 export function groupRemindersBySponsor(reminders) {
@@ -100,27 +106,28 @@ export function sponsorReminderMessage(group, today = TODAY, { renewalLink = '',
     lines.push('', `Ini peringatan mesra untuk sumbangan tajaan bulan ${month}:`);
     unpaid.forEach(r => lines.push(`• ${r.orphan.name} (${r.orphan.id}): ${rm(r.amount)}`));
     if (unpaid.length > 1) lines.push(`Jumlah: ${rm(unpaid.reduce((s, r) => s + Number(r.amount || 0), 0))}`);
-    if (payLink) lines.push('', `Bayar dalam talian (FPX, DuitNow atau kad): ${payLink}`);
+    if (payLink) lines.push('', 'Bayar dalam talian (FPX, DuitNow atau kad):', payLink);
     lines.push('', `Jika sudah membuat pembayaran, mohon kongsikan bukti pembayaran melalui WhatsApp ${REMINDER_CONTACT.whatsapp} atau emel ${REMINDER_CONTACT.email}. Abaikan mesej ini jika bayaran telah dimaklumkan.`);
   }
   const upcoming = ending.filter(r => !r.ended);
   const lapsed = ending.filter(r => r.ended);
   if (upcoming.length) {
     lines.push('', 'Tempoh tajaan berikut akan tamat tidak lama lagi:');
-    upcoming.forEach(r => lines.push(`• ${r.orphan.name} (${r.orphan.id}): tamat ${longDate(r.orphan.endDate)}`));
-    lines.push('', renewalLink ? `Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Sila jawab melalui pautan ini (kurang dari satu minit): ${renewalLink}` : 'Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Mohon maklumkan keputusan tuan/puan: SETUJU atau TIDAK.');
+    upcoming.forEach(r => lines.push(`• ${r.orphan.name} (${r.orphan.id}): tamat ${longDate(monthEnd(r.orphan.endDate))}`));
+    if (renewalLink) lines.push('', 'Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Sila jawab melalui pautan ini (kurang dari satu minit):', renewalLink);
+    else lines.push('', 'Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Mohon maklumkan keputusan tuan/puan: SETUJU atau TIDAK.');
     const auto = upcoming.filter(r => r.autoDebit);
     if (auto.length) {
       const first = auto.map(r => r.orphan.endDate).sort()[0];
-      lines.push('', `Tajaan ${auto.map(r => r.orphan.name).join(', ')} dibayar melalui potongan automatik (AutoInfaq / Arahan Tetap). Peringatan ini dihantar bagi memastikan tiada potongan automatik dibuat selepas tempoh tajaan tamat. Jika tuan/puan tidak menyambung, sila maklumkan sebelum ${longDate(first)} supaya potongan dapat dihentikan.`);
+      lines.push('', `Tajaan ${auto.map(r => r.orphan.name).join(', ')} dibayar melalui potongan automatik (AutoInfaq / Arahan Tetap). Peringatan ini dihantar bagi memastikan tiada potongan automatik dibuat selepas tempoh tajaan tamat. Jika tuan/puan tidak menyambung, sila maklumkan sebelum ${longDate(monthEnd(first))} supaya potongan dapat dihentikan.`);
     }
   }
   if (lapsed.length) {
     lines.push('', 'Tempoh tajaan berikut telah tamat:');
-    lapsed.forEach(r => lines.push(`• ${r.orphan.name} (${r.orphan.id}): tamat ${longDate(r.orphan.endDate)}`));
+    lapsed.forEach(r => lines.push(`• ${r.orphan.name} (${r.orphan.id}): tamat ${longDate(monthEnd(r.orphan.endDate))}`));
     lines.push('', 'Tajaan ini dibayar melalui potongan automatik (AutoInfaq / Arahan Tetap). Bagi memastikan tiada potongan automatik dibuat selepas tempoh tajaan tamat, kami akan memaklumkan pihak berkenaan untuk menghentikannya, kecuali tuan/puan ingin menyambung tajaan. Mohon maklumkan keputusan tuan/puan: SETUJU (sambung) atau TIDAK.' + (renewalLink ? ` Jawab di sini: ${renewalLink}` : ''));
   }
-  lines.push('', 'Jazakallahu khairan.', 'Syria Care Malaysia');
+  lines.push('', 'Jazakallahu khairan.', 'Syria Care');
   return lines.join('\n');
 }
 

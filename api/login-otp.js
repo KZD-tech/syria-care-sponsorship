@@ -17,7 +17,7 @@ import { createClient } from "@supabase/supabase-js";
 var BRAND = {
   logo: "https://syria-care-sponsorship.vercel.app/syria-care-logo.png",
   email: "orphan@syriacare.org.my",
-  phone: "011 - 210 04807",
+  phone: "011-2100 4807",
   whatsapp: "601121004807",
   site: "https://syria-care-sponsorship.vercel.app"
 };
@@ -50,7 +50,7 @@ ${l.body}
       ${l.footerNote ? `<p style="margin:18px 0 0;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">${l.footerNote}</p>` : ""}
     </td></tr>
     <tr><td align="center" style="padding:18px 10px 0;font-family:${FONT};font-size:11.5px;line-height:1.7;color:#7b8f94;">
-      Syria Care Malaysia &middot; <a href="mailto:${esc(brand.email)}" style="color:${TEAL};text-decoration:underline;">${esc(brand.email)}</a> &middot; ${esc(brand.phone)}<br>
+      Syria Care &middot; <a href="mailto:${esc(brand.email)}" style="color:${TEAL};text-decoration:underline;">${esc(brand.email)}</a> &middot; ${esc(brand.phone)}<br>
       Anda menerima emel ini kerana anda penaja anak yatim bersama Syria Care. Balas emel ini jika ada pertanyaan.
     </td></tr>
   </table>
@@ -62,7 +62,7 @@ ${l.body}
   const text = `${l.text.trim()}
 
 --
-Syria Care Malaysia
+Syria Care
 ${brand.email} | ${brand.phone}
 `;
   return { subject: l.subject, html, text };

@@ -33,7 +33,8 @@ Deno.serve(async req => {
   const { count } = await admin.from('audit_events').select('id', { count: 'exact', head: true }).eq('action', 'auth.password_reset_requested').eq('row_id', email).gte('at', since);
   if ((count ?? 0) < 3) {
     await admin.from('audit_events').insert({ action: 'auth.password_reset_requested', table_name: 'auth', row_id: email, details: {} }).then(() => {}, () => {});
-    await recoveryByMail(admin, anon, email, redirectTo).catch(() => {}); // unknown emails simply get no link
+    const { data: isSponsor } = await admin.from('sponsors').select('id').ilike('email', email).limit(1);
+    await recoveryByMail(admin, anon, email, redirectTo, Boolean(isSponsor?.length)).catch(() => {}); // unknown emails simply get no link
   }
   return reply({ ok: true }, 200, origin);
 });

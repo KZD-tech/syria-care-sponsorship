@@ -95,7 +95,7 @@ Deno.serve(async req => {
     await admin.auth.admin.updateUserById(userId!, { ban_duration: 'none' });
     // An existing account got no invitation above, so send a set-password mail instead.
     if (res.existing) {
-      const mailed = await recoveryByMail(admin, createClient(url, anon, { auth: { persistSession: false } }), email, redirectTo);
+      const mailed = await recoveryByMail(admin, createClient(url, anon, { auth: { persistSession: false } }), email, redirectTo, true);
       if (!mailed.ok) return reply({ error: 'Akaun dipautkan tetapi emel tidak dapat dihantar. Tekan Hantar semula.' }, 502, origin);
     }
     await audit('sponsor.portal_invited');
@@ -107,7 +107,7 @@ Deno.serve(async req => {
   if (!linked?.user) return reply({ error: 'Akaun terpaut tidak dijumpai.' }, 404, origin);
   if ((linked.user.email ?? '').toLowerCase() !== email) return reply({ error: 'Emel penaja tidak sepadan dengan akaun log masuk. Hubungi pembangun.' }, 409, origin);
   await admin.auth.admin.updateUserById(userId, { ban_duration: 'none' });
-  const mailed = await recoveryByMail(admin, createClient(url, anon, { auth: { persistSession: false } }), email, redirectTo);
+  const mailed = await recoveryByMail(admin, createClient(url, anon, { auth: { persistSession: false } }), email, redirectTo, true);
   if (!mailed.ok) return reply({ error: 'Emel tidak dapat dihantar. Cuba sebentar lagi.' }, 429, origin);
   await admin.from('sponsors').update({ portal_invited_at: new Date().toISOString() }).eq('id', sponsor.id);
   await audit('sponsor.portal_resent');

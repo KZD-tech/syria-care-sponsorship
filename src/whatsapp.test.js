@@ -54,7 +54,7 @@ describe('peringatan ikut penaja', () => {
   it('menyebut tarikh tamat untuk tajaan yang hampir tamat', () => {
     const groups = groupRemindersBySponsor(getReminders(orphans, sponsors, T));
     const msg = sponsorReminderMessage(groups[1], T);
-    expect(msg).toContain('• Yusuf (T3): tamat 5 Disember 2026');
+    expect(msg).toContain('• Yusuf (T3): tamat 31 Disember 2026');
     expect(msg).toContain('SETUJU atau TIDAK'); // asks the sponsor to confirm the renewal
   });
 });
