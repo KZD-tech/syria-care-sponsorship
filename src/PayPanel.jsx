@@ -51,17 +51,19 @@ export default function PayPanel({ due, onPay }) {
       </section>;
     })}
 
-    <fieldset className="card p-4 sm:p-5">
-      <legend className="sr-only">Kaedah bayaran</legend>
-      <p className="text-xs font-semibold text-slate-600">Bayar menggunakan</p>
-      <div role="radiogroup" aria-label="Kaedah bayaran" className="mt-3 grid gap-2 sm:grid-cols-3">
-        {PAY_CHANNELS.map(c => <label key={c.id} className={`cursor-pointer rounded-xl border p-3 text-left ${channel === c.id ? 'border-[#135d6f] bg-teal-50' : 'border-slate-200 hover:bg-slate-50'}`}>
-          <input type="radio" name="channel" className="sr-only" checked={channel === c.id} onChange={() => setChannel(c.id)} aria-label={c.label} />
-          <span className="block text-sm font-bold text-slate-800">{c.label}</span>
-          <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">{c.hint}</span>
-        </label>)}
-      </div>
-    </fieldset>
+    {PAY_CHANNELS.length > 1
+      ? <fieldset className="card p-4 sm:p-5">
+        <legend className="sr-only">Kaedah bayaran</legend>
+        <p className="text-xs font-semibold text-slate-600">Bayar menggunakan</p>
+        <div role="radiogroup" aria-label="Kaedah bayaran" className="mt-3 grid gap-2 sm:grid-cols-3">
+          {PAY_CHANNELS.map(c => <label key={c.id} className={`cursor-pointer rounded-xl border p-3 text-left ${channel === c.id ? 'border-[#135d6f] bg-teal-50' : 'border-slate-200 hover:bg-slate-50'}`}>
+            <input type="radio" name="channel" className="sr-only" checked={channel === c.id} onChange={() => setChannel(c.id)} aria-label={c.label} />
+            <span className="block text-sm font-bold text-slate-800">{c.label}</span>
+            <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">{c.hint}</span>
+          </label>)}
+        </div>
+      </fieldset>
+      : <p className="card p-4 text-xs leading-relaxed text-slate-600 sm:p-5">Bayar melalui <strong>{PAY_CHANNELS[0].label}</strong>: {PAY_CHANNELS[0].hint}.</p>}
 
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs leading-relaxed text-rose-600">{error}</p>}
 

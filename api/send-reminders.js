@@ -214,7 +214,7 @@ var BODIES = {
   contract_renewal: "Assalamualaikum {{1}},\n\nTempoh tajaan {{2}} akan tamat pada {{3}}.\n\nAdakah tuan/puan bersetuju untuk menyambung tajaan dengan kontrak baharu?\nSila balas SETUJU atau TIDAK.\n\nSyria Care",
   autodebit_renewal: "Assalamualaikum {{1}},\n\nTajaan {{2}} dibayar melalui potongan automatik dan tamat pada {{3}}.\n\nBagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat, sila balas SETUJU jika ingin menyambung atau TIDAK jika tidak menyambung.\n\nSyria Care"
 };
-var LINK_LABEL = { payment_reminder: "Bayar dalam talian (FPX, DuitNow atau kad):", contract_renewal: "Jawab di sini:", autodebit_renewal: "Jawab di sini:" };
+var LINK_LABEL = { payment_reminder: "Bayar dalam talian (FPX):", contract_renewal: "Jawab di sini:", autodebit_renewal: "Jawab di sini:" };
 var LINK_PATTERN = {
   payment_reminder: /^https:\/\/[^\s/]+\/bayar\/[0-9a-f]{64}$/,
   contract_renewal: /^https:\/\/[^\s/]+\/sambung\/[0-9a-f]{64}$/,

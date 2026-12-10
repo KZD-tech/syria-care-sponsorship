@@ -25,15 +25,14 @@ describe('PayPage', () => {
     expect(screen.getByText('Tertunggak')).toBeTruthy();
   });
 
-  it('recalculates when a month is unticked and sends only the chosen months and channel', async () => {
+  it('recalculates when a month is unticked and sends only the chosen months, paid by FPX', async () => {
     viewPay.mockResolvedValue(view());
     startPayment.mockResolvedValue({ url: 'https://console.bayar.cash/payment-intent/pi_1' });
     render(<PayPage token={token} />);
     fireEvent.click(await screen.findByLabelText('Danish Oktober 2026'));
-    fireEvent.click(screen.getByRole('radio', { name: 'DuitNow' }));
     const button = screen.getByRole('button', { name: /Bayar RM 300/ });
     fireEvent.click(button);
-    await waitFor(() => expect(startPayment).toHaveBeenCalledWith({ via: 'link', token, items: [{ orphan_id: 'o1', ym: '2026-11' }], channel: 5 }));
+    await waitFor(() => expect(startPayment).toHaveBeenCalledWith({ via: 'link', token, items: [{ orphan_id: 'o1', ym: '2026-11' }], channel: 1 }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://console.bayar.cash/payment-intent/pi_1'));
   });
 

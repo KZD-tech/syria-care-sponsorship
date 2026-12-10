@@ -1,11 +1,11 @@
 # Bayaran dalam talian (Bayarcash)
 
-Penaja boleh membayar bulan tajaan yang belum dijelaskan secara dalam talian melalui FPX, DuitNow atau kad. Bayaran yang berjaya direkodkan sendiri pada anak dan bulan yang betul, tanpa admin menaip apa-apa.
+Penaja boleh membayar bulan tajaan yang belum dijelaskan secara dalam talian melalui FPX. Bayaran yang berjaya direkodkan sendiri pada anak dan bulan yang betul, tanpa admin menaip apa-apa.
 
 ## Cara ia berfungsi
 
 1. **Dua pintu masuk.** Butang "Bayar sekarang" dalam portal penaja (selepas log masuk), atau pautan bayar peribadi `/bayar/<token>` dalam emel dan WhatsApp peringatan (tanpa log masuk, sah 30 hari).
-2. Sistem menyenaraikan bulan **belum dibayar** untuk setiap anak (24 bulan terakhir). Penaja menanda bulan yang mahu dibayar, memilih FPX, DuitNow atau kad, dan dibawa ke halaman Bayarcash.
+2. Sistem menyenaraikan bulan **belum dibayar** untuk setiap anak (24 bulan terakhir). Penaja menanda bulan yang mahu dibayar, membayar melalui FPX, dan dibawa ke halaman Bayarcash.
 3. Selepas bayaran, penaja dihantar semula ke `/bayar/selesai`. Halaman itu bertanya pelayan, dan pelayan bertanya terus kepada Bayarcash. Bayaran direkodkan hanya selepas Bayarcash sendiri mengesahkan transaksi berjaya dengan jumlah yang tepat.
 4. Bayarcash juga menghubungi fungsi `bayarcash` (callback). Jika penaja menutup pelayar sebelum kembali, bayaran tetap direkodkan.
 
@@ -66,4 +66,4 @@ Penaja mendaftar satu e-mandat FPX; Bayarcash sendiri menolak wang setiap bulan 
 - **Jadual**: `direct_debits`, `direct_debit_charges` (migrasi 0021). Status mandat dipaparkan pada profil penaja (kad pautan bayaran).
 - **Belum disahkan dengan Bayarcash sebenar**: bentuk jawapan POST /mandates, perkataan status mandat dan medan transaksi. Kod berhati-hati (status tidak dikenali tidak dikira aktif); uji pendaftaran di sandbox dan semak `direct_debits.last_error`.
 
-**Bayaran sekali bayar (FPX, DuitNow/QR, kad)** disembunyikan secara lalai; hanya Direct Debit dipaparkan. Untuk menghidupkannya semula, tetapkan `VITE_ONE_OFF_PAYMENTS=true` di Vercel dan deploy semula.
+**Bayaran sekali bayar (FPX)** dan **Direct Debit** kedua-duanya dipaparkan; penaja memilih. DuitNow/QR dan kad kekal ditutup (kod saluran 5 dan 12 masih ada di pelayan). Untuk menyembunyikan FPX dan hanya paparkan Direct Debit, tetapkan `VITE_ONE_OFF_PAYMENTS=false` di Vercel dan deploy semula.
