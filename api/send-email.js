@@ -13,6 +13,158 @@ globalThis.Deno ??= {
 // supabase/functions/send-email/index.ts
 import { createClient } from "@supabase/supabase-js";
 
+// supabase/functions/_shared/messageDefs.ts
+var sponsor = { id: "sponsor", label: "Nama penaja", sample: "Puan Aminah" };
+var MESSAGE_DEFS = [
+  {
+    key: "payment_reminder",
+    label: "Peringatan bayaran bulanan",
+    when: "Dihantar dari halaman Peringatan apabila ada bayaran belum dijelaskan.",
+    vars: [sponsor, { id: "bulan", label: "Bulan dan tahun", sample: "Disember 2026" }, { id: "anak", label: "Nama anak tajaan", sample: "Ahmad, Fatimah" }, { id: "jumlah", label: "Jumlah", sample: "RM 300" }],
+    linkNote: "Pautan bayar dilampirkan sendiri pada baris terakhir.",
+    body: "Assalamualaikum {{sponsor}}. Peringatan mesra untuk sumbangan tajaan bulan {{bulan}} bagi {{anak}} sebanyak {{jumlah}}. Jika sudah membuat bayaran, sila kongsikan bukti bayaran. Terima kasih atas sokongan anda. Syria Care"
+  },
+  {
+    key: "contract_renewal",
+    label: "Peringatan sambung tajaan (bayaran manual)",
+    when: "Apabila tempoh tajaan hampir tamat dan penaja membayar secara manual.",
+    vars: [sponsor, { id: "anak", label: "Nama anak tajaan", sample: "Ahmad" }, { id: "tarikh", label: "Tarikh tamat", sample: "31 Januari 2027" }],
+    linkNote: "Pautan jawapan dilampirkan sendiri pada baris terakhir.",
+    body: "Assalamualaikum {{sponsor}}. Tempoh tajaan {{anak}} akan tamat pada {{tarikh}}. Adakah tuan/puan bersetuju untuk menyambung tajaan dengan kontrak baharu? Sila balas SETUJU atau TIDAK. Syria Care"
+  },
+  {
+    key: "autodebit_renewal",
+    label: "Peringatan sambung tajaan (potongan automatik)",
+    when: "Apabila tempoh tajaan hampir tamat dan bayaran melalui potongan automatik.",
+    vars: [sponsor, { id: "anak", label: "Nama anak tajaan", sample: "Ahmad" }, { id: "tarikh", label: "Tarikh tamat", sample: "31 Januari 2027" }],
+    linkNote: "Pautan jawapan dilampirkan sendiri pada baris terakhir.",
+    body: "Assalamualaikum {{sponsor}}. Tajaan {{anak}} dibayar melalui potongan automatik dan tamat pada {{tarikh}}. Bagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat, sila balas SETUJU jika ingin menyambung atau TIDAK jika tidak menyambung. Syria Care"
+  },
+  {
+    key: "consent",
+    label: "Pautan surat persetujuan",
+    when: "Dihantar dari halaman Surat Persetujuan.",
+    vars: [sponsor, { id: "anak", label: "Nama anak tajaan", sample: "Ahmad" }, { id: "pautan", label: "Pautan tandatangan", sample: "https://syria-care-sponsorship.vercel.app/tandatangan/\u2026", required: true }, { id: "ayat_sah", label: "Ayat tempoh sah pautan (automatik)", sample: "Pautan ini sah sehingga 31 Disember 2026 dan hanya untuk tuan/puan. Jangan kongsikan kepada orang lain." }],
+    body: "Assalamualaikum {{sponsor}},\n\nTerima kasih kerana menaja {{anak}} melalui Syria Care.\n\nSila semak profil anak tajaan dan sahkan persetujuan tuan/puan secara digital melalui pautan ini:\n{{pautan}}\n\n{{ayat_sah}}\nJika ada soalan, hubungi orphan@syriacare.org.my.\n\nJazakallahu khairan.\nSyria Care"
+  },
+  {
+    key: "pay_link_bayar",
+    label: "Pautan bayar",
+    when: 'Dihantar dari profil penaja ("Hantar pautan bayar").',
+    vars: [sponsor, { id: "pautan", label: "Pautan bayar", sample: "https://syria-care-sponsorship.vercel.app/bayar/\u2026", required: true }],
+    body: "Assalamualaikum {{sponsor}},\n\nBerikut pautan untuk membayar tajaan anak yatim secara dalam talian.\n\n{{pautan}}\n\nPautan ini peribadi, jangan kongsikan kepada orang lain.\n\nJazakallahu khairan.\nSyria Care"
+  },
+  {
+    key: "pay_link_daftar",
+    label: "Jemputan potongan bulanan (Direct Debit)",
+    when: 'Dihantar dari profil penaja ("Hantar jemputan potongan bulanan").',
+    vars: [sponsor, { id: "pautan", label: "Pautan pendaftaran", sample: "https://syria-care-sponsorship.vercel.app/bayar/\u2026", required: true }],
+    body: "Assalamualaikum {{sponsor}},\n\nUntuk memudahkan tuan/puan, kami sediakan pilihan potongan bulanan automatik daripada akaun bank bagi tajaan anak yatim. Daftar sekali sahaja melalui bank anda. Ada caj pendaftaran bank RM1.00 sekali sahaja (tidak dikembalikan), dan kelulusan bank mengambil 3 hingga 5 hari bekerja. Potongan dibuat pada awal setiap bulan dan tarikhnya tidak boleh dipilih. Ini pilihan sahaja; bayaran manual boleh diteruskan.\n\n{{pautan}}\n\nPautan ini peribadi, jangan kongsikan kepada orang lain.\n\nJazakallahu khairan.\nSyria Care"
+  },
+  {
+    key: "receipt",
+    label: "Resit bayaran",
+    when: "Dihantar dari halaman Bayaran bersama PDF resit.",
+    vars: [sponsor, { id: "anak", label: "Nama anak tajaan", sample: "Ahmad" }, { id: "bulan", label: "Bulan dan tahun", sample: "Disember 2026" }, { id: "jumlah", label: "Jumlah", sample: "RM 300.00" }, { id: "tarikh_ayat", label: "Tarikh bayaran (automatik, mungkin kosong)", sample: " pada 5 Disember 2026" }, { id: "resit", label: "No. resit", sample: "SC-2026-0123", required: true }],
+    body: "Assalamualaikum {{sponsor}},\n\nTerima kasih. Sumbangan tajaan {{anak}} bagi {{bulan}} sebanyak {{jumlah}} telah diterima{{tarikh_ayat}}.\nNo. resit: {{resit}}. Resit rasmi dilampirkan.\n\nJazakallahu khairan.\nSyria Care"
+  },
+  // Emails: only the subject and the opening/closing paragraphs are editable; buttons, tables and links stay fixed in templates.ts.
+  {
+    key: "email_reminder_subject",
+    channel: "email",
+    single: true,
+    label: "Emel peringatan: subjek",
+    when: "Subjek emel peringatan bayaran bulanan. Nilai dalam subjek ditulis dengan huruf besar.",
+    vars: [{ id: "tertunggak", label: "Awalan [TERTUNGGAK] (hanya jika ada bayaran tertunggak)", sample: "[TERTUNGGAK] " }, { id: "bulan", label: "Bulan dan tahun", sample: "DISEMBER 2026" }],
+    body: "{{tertunggak}}PERINGATAN SUMBANGAN TAJAAN {{bulan}} - SYRIA CARE"
+  },
+  {
+    key: "email_renewal_subject",
+    channel: "email",
+    single: true,
+    label: "Emel sambungan tajaan: subjek",
+    when: "Subjek emel yang hanya meminta penaja menyambung tajaan (tiada bayaran).",
+    vars: [],
+    body: "SAMBUNGAN TAJAAN ANAK YATIM SYRIA - SYRIA CARE"
+  },
+  {
+    key: "email_reminder_intro",
+    channel: "email",
+    label: "Emel peringatan dan sambungan: perenggan pembuka",
+    when: 'Perenggan selepas "Assalamualaikum", sebelum senarai tajaan.',
+    vars: [sponsor],
+    body: "Terima kasih atas sokongan berterusan tuan/puan kepada anak yatim Syria melalui Syria Care."
+  },
+  {
+    key: "email_reminder_outro",
+    channel: "email",
+    label: "Emel peringatan: perenggan penutup bayaran",
+    when: "Ayat selepas butang bayar, mengenai bukti pembayaran.",
+    vars: [{ id: "whatsapp", label: "Nombor WhatsApp Syria Care", sample: "011-2100 4807" }],
+    body: "Jika pembayaran telah dibuat, sila kongsikan salinan bukti pembayaran melalui WhatsApp {{whatsapp}} atau balas emel ini."
+  },
+  {
+    key: "email_consent_subject",
+    channel: "email",
+    single: true,
+    label: "Emel surat persetujuan: subjek",
+    when: "Subjek emel yang membawa pautan surat persetujuan. Nilai dalam subjek ditulis dengan huruf besar.",
+    vars: [{ id: "anak", label: "Nama anak tajaan", sample: "AHMAD" }],
+    body: "SURAT PERSETUJUAN TAJAAN {{anak}} - SYRIA CARE"
+  },
+  {
+    key: "email_consent_intro",
+    channel: "email",
+    label: "Emel surat persetujuan: perenggan pembuka",
+    when: 'Perenggan sebelum butang "Semak dan tandatangan".',
+    vars: [sponsor, { id: "anak", label: "Nama anak tajaan", sample: "Ahmad" }],
+    body: "Terima kasih kerana menaja {{anak}}. Sila semak profil anak dan syarat tajaan, kemudian tandatangani surat persetujuan secara digital. Ia mengambil masa kurang dari dua minit dan boleh dibuat di telefon."
+  },
+  {
+    key: "email_receipt_subject",
+    channel: "email",
+    single: true,
+    label: "Emel resit: subjek",
+    when: "Subjek emel resit bayaran. Nilai dalam subjek ditulis dengan huruf besar.",
+    vars: [{ id: "resit", label: "No. resit", sample: "SC-0001" }],
+    body: "RESIT BAYARAN {{resit}} - SYRIA CARE"
+  },
+  {
+    key: "email_receipt_intro",
+    channel: "email",
+    label: "Emel resit: perenggan pembuka",
+    when: "Perenggan sebelum butiran resit.",
+    vars: [sponsor],
+    body: "Syria Care telah menerima sumbangan tajaan tuan/puan. Jazakallahu khairan atas kebaikan ini."
+  }
+];
+var MAX_BODY = 1500;
+var defOf = (key) => MESSAGE_DEFS.find((d) => d.key === key);
+var fill = (body, vars) => body.replace(/\{\{(\w+)\}\}/g, (_m, id) => vars[id] ?? "");
+function validateBody(key, body) {
+  const def = defOf(key);
+  if (!def) return "Mesej tidak dikenali.";
+  const text = String(body ?? "");
+  if (text.trim().length < 10) return "Mesej terlalu pendek.";
+  if (text.length > MAX_BODY) return `Mesej terlalu panjang (maksimum ${MAX_BODY} aksara).`;
+  if (def.single && /[\r\n]/.test(text)) return "Subjek mesti satu baris sahaja.";
+  const used = [...text.matchAll(/\{\{([^}]*)\}\}/g)].map((m) => m[1]);
+  const allowed = new Set(def.vars.map((v) => v.id));
+  const unknown = used.find((u) => !allowed.has(u));
+  if (unknown !== void 0) return `Tempat letak {{${unknown}}} tidak dikenali.`;
+  const missing = def.vars.find((v) => v.required && !used.includes(v.id));
+  if (missing) return `Mesej mesti mengandungi {{${missing.id}}} (${missing.label}).`;
+  return "";
+}
+var bodyFor = (key, overrides = {}) => {
+  const o = overrides[key];
+  return o && !validateBody(key, o) ? o : defOf(key)?.body ?? "";
+};
+async function loadOverrides(admin) {
+  const { data } = await admin.from("message_templates").select("key, body");
+  return Object.fromEntries((data ?? []).map((r) => [r.key, r.body]));
+}
+
 // supabase/functions/send-email/templates.ts
 var BRAND = {
   logo: "https://syria-care-sponsorship.vercel.app/syria-care-logo.png",
@@ -90,6 +242,8 @@ ${brand.email} | ${brand.phone}
 `;
   return { subject: l.subject, html, text };
 }
+var words = (copy, key, vars) => fill(bodyFor(key, copy), vars).trim();
+var para = (s) => esc(s).replace(/\n/g, "<br>");
 var clean = (v, max = 120) => String(v ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, max);
 function reminderEmail(d, brand = BRAND) {
   const payments = d.payments ?? [];
@@ -101,19 +255,21 @@ function reminderEmail(d, brand = BRAND) {
   const month = monthName(d.month);
   const name = clean(d.sponsorName);
   const overdue = payments.some((r) => r.state === "overdue");
-  const subject = payments.length ? `${overdue ? "[TERTUNGGAK] " : ""}PERINGATAN SUMBANGAN TAJAAN ${month.toUpperCase()} - SYRIA CARE` : "SAMBUNGAN TAJAAN ANAK YATIM SYRIA - SYRIA CARE";
+  const subject = payments.length ? words(d.copy, "email_reminder_subject", { tertunggak: overdue ? "[TERTUNGGAK] " : "", bulan: month.toUpperCase() }) : words(d.copy, "email_renewal_subject", {});
+  const intro = words(d.copy, "email_reminder_intro", { sponsor: name });
+  const proof = words(d.copy, "email_reminder_outro", { whatsapp: brand.phone });
   const heading = payments.length ? `Peringatan sumbangan ${month}` : "Sambungan tajaan anak yatim";
   const preheader = payments.length ? `${payments.length} tajaan, jumlah ${rm(total)}. Terima kasih atas sokongan tuan/puan.` : "Mohon maklumkan sama ada tuan/puan ingin menyambung tajaan.";
-  let body = p(`Assalamualaikum ${esc(name)},`) + p("Terima kasih atas sokongan berterusan tuan/puan kepada anak yatim Syria melalui Syria Care.");
-  const lines = [`Assalamualaikum ${name},`, "", "Terima kasih atas sokongan berterusan tuan/puan kepada anak yatim Syria melalui Syria Care."];
+  let body = p(`Assalamualaikum ${esc(name)},`) + p(para(intro));
+  const lines = [`Assalamualaikum ${name},`, "", intro];
   if (payments.length) {
     body += h2(`Sumbangan tajaan ${month}`) + table(["Anak tajaan", "Jumlah"], payments.map((r) => [`${esc(clean(r.name))} <span style="color:${MUTED};font-size:12px;">${esc(clean(r.code, 30))}</span>${r.state === "overdue" ? ` <span style="color:#b42318;font-size:11px;font-weight:700;">TERTUNGGAK</span>` : ""}`, esc(rm(r.amount))]), { total: payments.length > 1 ? ["Jumlah", rm(total)] : void 0 });
     if (d.payLink) body += `<div style="margin:6px 0 10px;">${button({ label: "Bayar dalam talian", href: d.payLink })}</div><p style="margin:0 0 14px;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">Bayar melalui FPX, DuitNow atau kad. Selamat, dan tidak perlu log masuk.</p>`;
-    body += p(`Jika pembayaran telah dibuat, sila kongsikan salinan bukti pembayaran melalui WhatsApp ${esc(brand.phone)} atau balas emel ini.`);
+    body += p(para(proof));
     lines.push("", `Sumbangan tajaan ${month}:`, ...payments.map((r) => `- ${clean(r.name)} (${clean(r.code, 30)}): ${rm(r.amount)}${r.state === "overdue" ? " [tertunggak]" : ""}`));
     if (payments.length > 1) lines.push(`Jumlah: ${rm(total)}`);
     if (d.payLink) lines.push("", "Bayar dalam talian (FPX, DuitNow atau kad):", d.payLink);
-    lines.push("", `Jika pembayaran telah dibuat, sila kongsikan salinan bukti pembayaran melalui WhatsApp ${brand.phone} atau balas emel ini.`);
+    lines.push("", proof);
   }
   const answer = (word) => `https://wa.me/${brand.whatsapp}?text=${encodeURIComponent(`${word} - ${name}`)}`;
   if (upcoming.length) {
@@ -150,11 +306,12 @@ function consentEmail(d, brand = BRAND) {
   const name = clean(d.sponsorName);
   const orphan = clean(d.orphanName);
   const expiry = longDate(d.expiresOn);
-  const subject = `SURAT PERSETUJUAN TAJAAN ${orphan.toUpperCase()} - SYRIA CARE`;
-  const body = p(`Assalamualaikum ${esc(name)},`) + p(`Terima kasih kerana menaja <strong>${esc(orphan)}</strong>. Sila semak profil anak dan syarat tajaan, kemudian tandatangani surat persetujuan secara digital. Ia mengambil masa kurang dari dua minit dan boleh dibuat di telefon.`) + `<div style="margin:8px 0 14px;">${button({ label: "Semak dan tandatangan", href: d.link })}</div>` + note(`Pautan ini <strong>peribadi</strong> untuk tuan/puan${expiry ? ` dan sah sehingga <strong>${esc(expiry)}</strong>` : ""}. Jangan kongsikannya kepada orang lain.`) + p("Jika butang tidak berfungsi, salin pautan ini ke pelayar anda:") + `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:1.5;word-break:break-all;"><a href="${esc(d.link)}" style="color:${TEAL};">${esc(d.link)}</a></p>`;
+  const subject = words(d.copy, "email_consent_subject", { anak: orphan.toUpperCase() });
+  const intro = words(d.copy, "email_consent_intro", { sponsor: name, anak: orphan });
+  const body = p(`Assalamualaikum ${esc(name)},`) + p(para(intro).split(esc(orphan)).join(`<strong>${esc(orphan)}</strong>`)) + `<div style="margin:8px 0 14px;">${button({ label: "Semak dan tandatangan", href: d.link })}</div>` + note(`Pautan ini <strong>peribadi</strong> untuk tuan/puan${expiry ? ` dan sah sehingga <strong>${esc(expiry)}</strong>` : ""}. Jangan kongsikannya kepada orang lain.`) + p("Jika butang tidak berfungsi, salin pautan ini ke pelayar anda:") + `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:1.5;word-break:break-all;"><a href="${esc(d.link)}" style="color:${TEAL};">${esc(d.link)}</a></p>`;
   const text = `Assalamualaikum ${name},
 
-Terima kasih kerana menaja ${orphan}. Sila semak profil anak dan syarat tajaan, kemudian tandatangani surat persetujuan secara digital:
+${intro}
 
 ${d.link}
 
@@ -165,15 +322,16 @@ Jazakallahu khairan.`;
 }
 function receiptEmail(d, brand = BRAND) {
   const name = clean(d.sponsorName);
-  const subject = `RESIT BAYARAN ${clean(d.receiptNo, 40).toUpperCase()} - SYRIA CARE`;
+  const subject = words(d.copy, "email_receipt_subject", { resit: clean(d.receiptNo, 40).toUpperCase() });
+  const intro = words(d.copy, "email_receipt_intro", { sponsor: name });
   const rows = [["No. resit", clean(d.receiptNo, 40)], ["Anak tajaan", clean(d.orphanName)], ["Bulan tajaan", monthName(d.month)], ["Jumlah diterima", rm(d.amount)]];
   if (d.paidAt) rows.push(["Tarikh bayaran", longDate(d.paidAt)]);
   if (d.method) rows.push(["Kaedah", clean(d.method, 60)]);
   if (d.reference) rows.push(["Rujukan", clean(d.reference, 60)]);
-  const body = p(`Assalamualaikum ${esc(name)},`) + p("Syria Care telah menerima sumbangan tajaan tuan/puan. Jazakallahu khairan atas kebaikan ini.") + facts(rows) + (d.attached ? p("Resit rasmi dilampirkan dalam emel ini (fail PDF). Sila simpan untuk rekod tuan/puan.") : "");
+  const body = p(`Assalamualaikum ${esc(name)},`) + p(para(intro)) + facts(rows) + (d.attached ? p("Resit rasmi dilampirkan dalam emel ini (fail PDF). Sila simpan untuk rekod tuan/puan.") : "");
   const text = `Assalamualaikum ${name},
 
-Syria Care telah menerima sumbangan tajaan tuan/puan.
+${intro}
 
 ${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}
 
@@ -212,7 +370,7 @@ var list = (v, max = 30) => {
   if (!Array.isArray(v) || v.length > max) throw new Invalid("Senarai tidak sah.");
   return v;
 };
-function build(kind, sponsor, data, origin, attachment) {
+function build(kind, sponsor2, data, origin, attachment, copy = {}) {
   const brand = { ...BRAND, logo: Deno.env.get("EMAIL_LOGO_URL") ?? BRAND.logo };
   if (kind === "reminder") {
     const month = str(data.month, 7);
@@ -234,7 +392,7 @@ function build(kind, sponsor, data, origin, attachment) {
       payLink = str(data.payLink, 200);
       if (!payments.length || !ALLOWED_ORIGINS.some((o) => payLink.startsWith(`${o}/bayar/`)) || !/\/bayar\/[0-9a-f]{64}$/.test(payLink)) throw new Invalid("Pautan bayaran tidak sah.");
     }
-    return { rendered: reminderEmail({ sponsorName: sponsor.name, month, payments, contracts, renewalLink, payLink }, brand), log: { kind, orphans: [...payments, ...contracts].map((r) => r.code), kinds: [payments.length ? "payment" : null, contracts.length ? "contract" : null].filter(Boolean) } };
+    return { rendered: reminderEmail({ sponsorName: sponsor2.name, month, payments, contracts, renewalLink, payLink, copy }, brand), log: { kind, orphans: [...payments, ...contracts].map((r) => r.code), kinds: [payments.length ? "payment" : null, contracts.length ? "contract" : null].filter(Boolean) } };
   }
   if (kind === "consent") {
     const link = str(data.link, 200);
@@ -242,7 +400,7 @@ function build(kind, sponsor, data, origin, attachment) {
     if (!okOrigin || !/\/tandatangan\/[0-9a-f]{64}$/.test(link)) throw new Invalid("Pautan tandatangan tidak sah.");
     const expiresOn = optStr(data.expiresOn, 10);
     if (expiresOn && !DATE.test(expiresOn)) throw new Invalid("Tarikh tidak sah.");
-    return { rendered: consentEmail({ sponsorName: sponsor.name, orphanName: str(data.orphanName), orphanCode: str(data.orphanCode, 30), link, expiresOn }, brand), log: { kind, orphan: optStr(data.orphanCode, 30) } };
+    return { rendered: consentEmail({ sponsorName: sponsor2.name, orphanName: str(data.orphanName), orphanCode: str(data.orphanCode, 30), link, expiresOn, copy }, brand), log: { kind, orphan: optStr(data.orphanCode, 30) } };
   }
   if (kind === "receipt") {
     const month = str(data.month, 7);
@@ -257,7 +415,7 @@ function build(kind, sponsor, data, origin, attachment) {
       if (!/^[\w. \-]+\.pdf$/i.test(filename) || !content.startsWith("JVBER") || !/^[A-Za-z0-9+/=]+$/.test(content)) throw new Invalid("Lampiran resit tidak sah.");
       file = { filename, content };
     }
-    return { rendered: receiptEmail({ sponsorName: sponsor.name, receiptNo: str(data.receiptNo, 40), orphanName: str(data.orphanName), month, amount: num(data.amount), paidAt, method: optStr(data.method, 60), reference: optStr(data.reference, 60), attached: Boolean(file) }, brand), attachment: file, log: { kind, receipt: optStr(data.receiptNo, 40) } };
+    return { rendered: receiptEmail({ sponsorName: sponsor2.name, receiptNo: str(data.receiptNo, 40), orphanName: str(data.orphanName), month, amount: num(data.amount), paidAt, method: optStr(data.method, 60), reference: optStr(data.reference, 60), attached: Boolean(file), copy }, brand), attachment: file, log: { kind, receipt: optStr(data.receiptNo, 40) } };
   }
   throw new Invalid("Jenis emel tidak dikenali.");
 }
@@ -300,10 +458,10 @@ Deno.serve(async (req) => {
   try {
     if (payload.mode === "preview") {
       if (!UUID.test(String(payload.sponsor_id))) throw new Invalid("Penaja tidak sah.");
-      const sponsor = (await loadSponsors([String(payload.sponsor_id)])).get(String(payload.sponsor_id));
-      if (!sponsor) return reply({ error: "Penaja tidak dijumpai." }, 404, origin);
-      const { rendered, attachment } = build(String(payload.kind), sponsor, payload.data ?? {}, origin, payload.attachment);
-      return reply({ subject: rendered.subject, html: rendered.html, text: rendered.text, to: sponsor.email ?? "", attachment: attachment?.filename ?? null }, 200, origin);
+      const sponsor2 = (await loadSponsors([String(payload.sponsor_id)])).get(String(payload.sponsor_id));
+      if (!sponsor2) return reply({ error: "Penaja tidak dijumpai." }, 404, origin);
+      const { rendered, attachment } = build(String(payload.kind), sponsor2, payload.data ?? {}, origin, payload.attachment, await loadOverrides(admin).catch(() => ({})));
+      return reply({ subject: rendered.subject, html: rendered.html, text: rendered.text, to: sponsor2.email ?? "", attachment: attachment?.filename ?? null }, 200, origin);
     }
     if (payload.mode === "send") {
       if (!Deno.env.get("RESEND_API_KEY")) return reply({ configured: false, results: [] }, 200, origin);
@@ -312,26 +470,27 @@ Deno.serve(async (req) => {
       if (emails.some((e) => !UUID.test(String(e.sponsor_id)))) throw new Invalid("Penaja tidak sah.");
       const sponsors = await loadSponsors([...new Set(emails.map((e) => String(e.sponsor_id)))]);
       const { data: profile } = await admin.from("staff_profiles").select("full_name").eq("user_id", who.user.id).maybeSingle();
+      const copy = await loadOverrides(admin).catch(() => ({}));
       const results = [];
       for (const e of emails) {
         const sponsorId = String(e.sponsor_id);
-        const sponsor = sponsors.get(sponsorId);
-        if (!sponsor) {
+        const sponsor2 = sponsors.get(sponsorId);
+        if (!sponsor2) {
           results.push({ sponsor_id: sponsorId, ok: false, error: "Penaja tidak dijumpai." });
           continue;
         }
-        if (!sponsor.email || !EMAIL.test(sponsor.email.trim())) {
+        if (!sponsor2.email || !EMAIL.test(sponsor2.email.trim())) {
           results.push({ sponsor_id: sponsorId, ok: false, error: "Tiada emel yang sah." });
           continue;
         }
         let built;
         try {
-          built = build(String(e.kind), sponsor, e.data ?? {}, origin, e.attachment);
+          built = build(String(e.kind), sponsor2, e.data ?? {}, origin, e.attachment, copy);
         } catch (err) {
           results.push({ sponsor_id: sponsorId, ok: false, error: err instanceof Invalid ? err.message : "Data tidak sah." });
           continue;
         }
-        const sent = await resendSend(sponsor.email.trim(), built.rendered, built.attachment).catch((x) => ({ ok: false, error: String(x?.message ?? x).slice(0, 200) }));
+        const sent = await resendSend(sponsor2.email.trim(), built.rendered, built.attachment).catch((x) => ({ ok: false, error: String(x?.message ?? x).slice(0, 200) }));
         results.push({ sponsor_id: sponsorId, ok: sent.ok, error: sent.ok ? void 0 : sent.error });
         if (sent.ok) {
           const action = e.kind === "reminder" ? "reminder.sent" : e.kind === "consent" ? "consent.emailed" : "receipt.emailed";

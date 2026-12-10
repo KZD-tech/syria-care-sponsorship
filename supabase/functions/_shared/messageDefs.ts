@@ -3,7 +3,7 @@
 // (table message_templates); an override is used only if it passes validateBody, otherwise the default is sent.
 
 export type MsgVar = { id: string; label: string; sample: string; required?: boolean };
-export type MsgDef = { key: string; label: string; when: string; vars: MsgVar[]; body: string; linkNote?: string };
+export type MsgDef = { key: string; label: string; when: string; vars: MsgVar[]; body: string; linkNote?: string; channel?: 'email'; single?: boolean };
 
 const sponsor: MsgVar = { id: 'sponsor', label: 'Nama penaja', sample: 'Puan Aminah' };
 
@@ -46,6 +46,42 @@ export const MESSAGE_DEFS: MsgDef[] = [
     vars: [sponsor, { id: 'anak', label: 'Nama anak tajaan', sample: 'Ahmad' }, { id: 'bulan', label: 'Bulan dan tahun', sample: 'Disember 2026' }, { id: 'jumlah', label: 'Jumlah', sample: 'RM 300.00' }, { id: 'tarikh_ayat', label: 'Tarikh bayaran (automatik, mungkin kosong)', sample: ' pada 5 Disember 2026' }, { id: 'resit', label: 'No. resit', sample: 'SC-2026-0123', required: true }],
     body: 'Assalamualaikum {{sponsor}},\n\nTerima kasih. Sumbangan tajaan {{anak}} bagi {{bulan}} sebanyak {{jumlah}} telah diterima{{tarikh_ayat}}.\nNo. resit: {{resit}}. Resit rasmi dilampirkan.\n\nJazakallahu khairan.\nSyria Care',
   },
+  // Emails: only the subject and the opening/closing paragraphs are editable; buttons, tables and links stay fixed in templates.ts.
+  {
+    key: 'email_reminder_subject', channel: 'email', single: true, label: 'Emel peringatan: subjek', when: 'Subjek emel peringatan bayaran bulanan. Nilai dalam subjek ditulis dengan huruf besar.',
+    vars: [{ id: 'tertunggak', label: 'Awalan [TERTUNGGAK] (hanya jika ada bayaran tertunggak)', sample: '[TERTUNGGAK] ' }, { id: 'bulan', label: 'Bulan dan tahun', sample: 'DISEMBER 2026' }],
+    body: '{{tertunggak}}PERINGATAN SUMBANGAN TAJAAN {{bulan}} - SYRIA CARE',
+  },
+  {
+    key: 'email_renewal_subject', channel: 'email', single: true, label: 'Emel sambungan tajaan: subjek', when: 'Subjek emel yang hanya meminta penaja menyambung tajaan (tiada bayaran).',
+    vars: [], body: 'SAMBUNGAN TAJAAN ANAK YATIM SYRIA - SYRIA CARE',
+  },
+  {
+    key: 'email_reminder_intro', channel: 'email', label: 'Emel peringatan dan sambungan: perenggan pembuka', when: 'Perenggan selepas "Assalamualaikum", sebelum senarai tajaan.',
+    vars: [sponsor], body: 'Terima kasih atas sokongan berterusan tuan/puan kepada anak yatim Syria melalui Syria Care.',
+  },
+  {
+    key: 'email_reminder_outro', channel: 'email', label: 'Emel peringatan: perenggan penutup bayaran', when: 'Ayat selepas butang bayar, mengenai bukti pembayaran.',
+    vars: [{ id: 'whatsapp', label: 'Nombor WhatsApp Syria Care', sample: '011-2100 4807' }],
+    body: 'Jika pembayaran telah dibuat, sila kongsikan salinan bukti pembayaran melalui WhatsApp {{whatsapp}} atau balas emel ini.',
+  },
+  {
+    key: 'email_consent_subject', channel: 'email', single: true, label: 'Emel surat persetujuan: subjek', when: 'Subjek emel yang membawa pautan surat persetujuan. Nilai dalam subjek ditulis dengan huruf besar.',
+    vars: [{ id: 'anak', label: 'Nama anak tajaan', sample: 'AHMAD' }], body: 'SURAT PERSETUJUAN TAJAAN {{anak}} - SYRIA CARE',
+  },
+  {
+    key: 'email_consent_intro', channel: 'email', label: 'Emel surat persetujuan: perenggan pembuka', when: 'Perenggan sebelum butang "Semak dan tandatangan".',
+    vars: [sponsor, { id: 'anak', label: 'Nama anak tajaan', sample: 'Ahmad' }],
+    body: 'Terima kasih kerana menaja {{anak}}. Sila semak profil anak dan syarat tajaan, kemudian tandatangani surat persetujuan secara digital. Ia mengambil masa kurang dari dua minit dan boleh dibuat di telefon.',
+  },
+  {
+    key: 'email_receipt_subject', channel: 'email', single: true, label: 'Emel resit: subjek', when: 'Subjek emel resit bayaran. Nilai dalam subjek ditulis dengan huruf besar.',
+    vars: [{ id: 'resit', label: 'No. resit', sample: 'SC-0001' }], body: 'RESIT BAYARAN {{resit}} - SYRIA CARE',
+  },
+  {
+    key: 'email_receipt_intro', channel: 'email', label: 'Emel resit: perenggan pembuka', when: 'Perenggan sebelum butiran resit.',
+    vars: [sponsor], body: 'Syria Care telah menerima sumbangan tajaan tuan/puan. Jazakallahu khairan atas kebaikan ini.',
+  },
 ];
 
 export const MAX_BODY = 1500;
@@ -61,6 +97,7 @@ export function validateBody(key: string, body: string): string {
   const text = String(body ?? '');
   if (text.trim().length < 10) return 'Mesej terlalu pendek.';
   if (text.length > MAX_BODY) return `Mesej terlalu panjang (maksimum ${MAX_BODY} aksara).`;
+  if (def.single && /[\r\n]/.test(text)) return 'Subjek mesti satu baris sahaja.';
   const used = [...text.matchAll(/\{\{([^}]*)\}\}/g)].map(m => m[1]);
   const allowed = new Set(def.vars.map(v => v.id));
   const unknown = used.find(u => !allowed.has(u));

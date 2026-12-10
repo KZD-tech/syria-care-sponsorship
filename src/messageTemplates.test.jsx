@@ -35,9 +35,9 @@ describe('message definitions', () => {
     expect(bodyFor('consent', { consent: 'rosak {{foo}}' })).toBe(MESSAGE_DEFS.find(d => d.key === 'consent').body);
   });
   it('the database rules list the same placeholders as the definitions', () => {
-    const sql = readFileSync('supabase/migrations/0023_message_templates.sql', 'utf8');
+    const sql = readFileSync('supabase/migrations/0024_email_message_templates.sql', 'utf8');
     const rules = JSON.parse(sql.match(/select '(\{"payment_reminder".*?\})'::jsonb/)[1]);
-    for (const d of MESSAGE_DEFS) expect(rules[d.key]).toEqual({ vars: d.vars.map(v => v.id), required: d.vars.filter(v => v.required).map(v => v.id) });
+    for (const d of MESSAGE_DEFS) expect(rules[d.key]).toEqual({ vars: d.vars.map(v => v.id), required: d.vars.filter(v => v.required).map(v => v.id), ...(d.single ? { single: true } : {}) });
   });
 });
 

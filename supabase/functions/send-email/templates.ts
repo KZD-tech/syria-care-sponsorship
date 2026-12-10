@@ -1,6 +1,7 @@
 // Branded emails for Syria Care. One module renders every email (HTML and plain text); it is used by the `send-email` function,
 // by the preview in the app (through that function) and by `scripts/build-auth-templates.mjs` for the Supabase sign-in emails.
 // No Deno or browser APIs here, so the same file is unit-tested with vitest.
+import { bodyFor, fill } from '../_shared/messageDefs.ts';
 
 export type Brand = { logo: string; email: string; phone: string; whatsapp: string; site: string };
 export const BRAND: Brand = {
@@ -91,13 +92,16 @@ ${l.body}
   return { subject: l.subject, html, text };
 }
 
+/** Admin-editable wording (subjects, opening and closing paragraphs) with its placeholders filled; `copy` holds the admin's overrides. */
+const words = (copy: Record<string, string> | undefined, key: string, vars: Record<string, string>) => fill(bodyFor(key, copy), vars).trim();
+const para = (s: string) => esc(s).replace(/\n/g, '<br>');
 const clean = (v: unknown, max = 120) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, max);
 
 // ── the emails ────────────────────────────────────────────────────────────────
 
 export type ReminderItem = { name: string; code: string; amount: number; state: 'due' | 'overdue' };
 export type ContractItem = { name: string; code: string; endDate: string; autoDebit?: boolean; ended?: boolean };
-export type ReminderData = { sponsorName: string; month: string; payments?: ReminderItem[]; contracts?: ContractItem[]; renewalLink?: string; payLink?: string };
+export type ReminderData = { sponsorName: string; month: string; payments?: ReminderItem[]; contracts?: ContractItem[]; renewalLink?: string; payLink?: string; copy?: Record<string, string> };
 
 export function reminderEmail(d: ReminderData, brand: Brand = BRAND): Rendered {
   const payments = d.payments ?? [];
@@ -110,21 +114,23 @@ export function reminderEmail(d: ReminderData, brand: Brand = BRAND): Rendered {
   const name = clean(d.sponsorName);
 
   const overdue = payments.some(r => r.state === 'overdue');
-  const subject = payments.length ? `${overdue ? '[TERTUNGGAK] ' : ''}PERINGATAN SUMBANGAN TAJAAN ${month.toUpperCase()} - SYRIA CARE` : 'SAMBUNGAN TAJAAN ANAK YATIM SYRIA - SYRIA CARE';
+  const subject = payments.length ? words(d.copy, 'email_reminder_subject', { tertunggak: overdue ? '[TERTUNGGAK] ' : '', bulan: month.toUpperCase() }) : words(d.copy, 'email_renewal_subject', {});
+  const intro = words(d.copy, 'email_reminder_intro', { sponsor: name });
+  const proof = words(d.copy, 'email_reminder_outro', { whatsapp: brand.phone });
   const heading = payments.length ? `Peringatan sumbangan ${month}` : 'Sambungan tajaan anak yatim';
   const preheader = payments.length ? `${payments.length} tajaan, jumlah ${rm(total)}. Terima kasih atas sokongan tuan/puan.` : 'Mohon maklumkan sama ada tuan/puan ingin menyambung tajaan.';
 
-  let body = p(`Assalamualaikum ${esc(name)},`) + p('Terima kasih atas sokongan berterusan tuan/puan kepada anak yatim Syria melalui Syria Care.');
-  const lines: string[] = [`Assalamualaikum ${name},`, '', 'Terima kasih atas sokongan berterusan tuan/puan kepada anak yatim Syria melalui Syria Care.'];
+  let body = p(`Assalamualaikum ${esc(name)},`) + p(para(intro));
+  const lines: string[] = [`Assalamualaikum ${name},`, '', intro];
 
   if (payments.length) {
     body += h2(`Sumbangan tajaan ${month}`) + table(['Anak tajaan', 'Jumlah'], payments.map(r => [`${esc(clean(r.name))} <span style="color:${MUTED};font-size:12px;">${esc(clean(r.code, 30))}</span>${r.state === 'overdue' ? ` <span style="color:#b42318;font-size:11px;font-weight:700;">TERTUNGGAK</span>` : ''}`, esc(rm(r.amount))]), { total: payments.length > 1 ? ['Jumlah', rm(total)] : undefined });
     if (d.payLink) body += `<div style="margin:6px 0 10px;">${button({ label: 'Bayar dalam talian', href: d.payLink })}</div>` + `<p style="margin:0 0 14px;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">Bayar melalui FPX, DuitNow atau kad. Selamat, dan tidak perlu log masuk.</p>`;
-    body += p(`Jika pembayaran telah dibuat, sila kongsikan salinan bukti pembayaran melalui WhatsApp ${esc(brand.phone)} atau balas emel ini.`);
+    body += p(para(proof));
     lines.push('', `Sumbangan tajaan ${month}:`, ...payments.map(r => `- ${clean(r.name)} (${clean(r.code, 30)}): ${rm(r.amount)}${r.state === 'overdue' ? ' [tertunggak]' : ''}`));
     if (payments.length > 1) lines.push(`Jumlah: ${rm(total)}`);
     if (d.payLink) lines.push('', 'Bayar dalam talian (FPX, DuitNow atau kad):', d.payLink);
-    lines.push('', `Jika pembayaran telah dibuat, sila kongsikan salinan bukti pembayaran melalui WhatsApp ${brand.phone} atau balas emel ini.`);
+    lines.push('', proof);
   }
 
   const answer = (word: string) => `https://wa.me/${brand.whatsapp}?text=${encodeURIComponent(`${word} - ${name}`)}`;
@@ -159,37 +165,39 @@ export function reminderEmail(d: ReminderData, brand: Brand = BRAND): Rendered {
   return layout({ subject, preheader, heading, body, text: lines.join('\n') }, brand);
 }
 
-export type ConsentData = { sponsorName: string; orphanName: string; orphanCode: string; link: string; expiresOn?: string };
+export type ConsentData = { sponsorName: string; orphanName: string; orphanCode: string; link: string; expiresOn?: string; copy?: Record<string, string> };
 
 export function consentEmail(d: ConsentData, brand: Brand = BRAND): Rendered {
   const name = clean(d.sponsorName);
   const orphan = clean(d.orphanName);
   const expiry = longDate(d.expiresOn);
-  const subject = `SURAT PERSETUJUAN TAJAAN ${orphan.toUpperCase()} - SYRIA CARE`;
+  const subject = words(d.copy, 'email_consent_subject', { anak: orphan.toUpperCase() });
+  const intro = words(d.copy, 'email_consent_intro', { sponsor: name, anak: orphan });
   const body = p(`Assalamualaikum ${esc(name)},`)
-    + p(`Terima kasih kerana menaja <strong>${esc(orphan)}</strong>. Sila semak profil anak dan syarat tajaan, kemudian tandatangani surat persetujuan secara digital. Ia mengambil masa kurang dari dua minit dan boleh dibuat di telefon.`)
+    + p(para(intro).split(esc(orphan)).join(`<strong>${esc(orphan)}</strong>`))
     + `<div style="margin:8px 0 14px;">${button({ label: 'Semak dan tandatangan', href: d.link })}</div>`
     + note(`Pautan ini <strong>peribadi</strong> untuk tuan/puan${expiry ? ` dan sah sehingga <strong>${esc(expiry)}</strong>` : ''}. Jangan kongsikannya kepada orang lain.`)
     + p('Jika butang tidak berfungsi, salin pautan ini ke pelayar anda:')
     + `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:1.5;word-break:break-all;"><a href="${esc(d.link)}" style="color:${TEAL};">${esc(d.link)}</a></p>`;
-  const text = `Assalamualaikum ${name},\n\nTerima kasih kerana menaja ${orphan}. Sila semak profil anak dan syarat tajaan, kemudian tandatangani surat persetujuan secara digital:\n\n${d.link}\n\nPautan ini peribadi untuk tuan/puan${expiry ? ` dan sah sehingga ${expiry}` : ''}. Jangan kongsikannya kepada orang lain.\n\nJazakallahu khairan.`;
+  const text = `Assalamualaikum ${name},\n\n${intro}\n\n${d.link}\n\nPautan ini peribadi untuk tuan/puan${expiry ? ` dan sah sehingga ${expiry}` : ''}. Jangan kongsikannya kepada orang lain.\n\nJazakallahu khairan.`;
   return layout({ subject, preheader: `Semak profil ${orphan} dan tandatangan surat persetujuan.`, heading: 'Surat persetujuan tajaan', body, text }, brand);
 }
 
-export type ReceiptData = { sponsorName: string; receiptNo: string; orphanName: string; month: string; amount: number; paidAt?: string; method?: string; reference?: string; attached?: boolean };
+export type ReceiptData = { sponsorName: string; receiptNo: string; orphanName: string; month: string; amount: number; paidAt?: string; method?: string; reference?: string; attached?: boolean; copy?: Record<string, string> };
 
 export function receiptEmail(d: ReceiptData, brand: Brand = BRAND): Rendered {
   const name = clean(d.sponsorName);
-  const subject = `RESIT BAYARAN ${clean(d.receiptNo, 40).toUpperCase()} - SYRIA CARE`;
+  const subject = words(d.copy, 'email_receipt_subject', { resit: clean(d.receiptNo, 40).toUpperCase() });
+  const intro = words(d.copy, 'email_receipt_intro', { sponsor: name });
   const rows: [string, string][] = [['No. resit', clean(d.receiptNo, 40)], ['Anak tajaan', clean(d.orphanName)], ['Bulan tajaan', monthName(d.month)], ['Jumlah diterima', rm(d.amount)]];
   if (d.paidAt) rows.push(['Tarikh bayaran', longDate(d.paidAt)]);
   if (d.method) rows.push(['Kaedah', clean(d.method, 60)]);
   if (d.reference) rows.push(['Rujukan', clean(d.reference, 60)]);
   const body = p(`Assalamualaikum ${esc(name)},`)
-    + p('Syria Care telah menerima sumbangan tajaan tuan/puan. Jazakallahu khairan atas kebaikan ini.')
+    + p(para(intro))
     + facts(rows)
     + (d.attached ? p('Resit rasmi dilampirkan dalam emel ini (fail PDF). Sila simpan untuk rekod tuan/puan.') : '');
-  const text = `Assalamualaikum ${name},\n\nSyria Care telah menerima sumbangan tajaan tuan/puan.\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${d.attached ? 'Resit rasmi dilampirkan dalam emel ini (PDF).\n\n' : ''}Jazakallahu khairan.`;
+  const text = `Assalamualaikum ${name},\n\n${intro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${d.attached ? 'Resit rasmi dilampirkan dalam emel ini (PDF).\n\n' : ''}Jazakallahu khairan.`;
   return layout({ subject, preheader: `Sumbangan ${rm(d.amount)} untuk ${clean(d.orphanName)} diterima.`, heading: 'Resit bayaran', body, text }, brand);
 }
 

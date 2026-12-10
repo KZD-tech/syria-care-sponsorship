@@ -5,6 +5,7 @@
 // email is built here from validated fields, so the browser cannot send arbitrary content in Syria Care's name.
 // Secrets: RESEND_API_KEY (required to send), EMAIL_FROM, EMAIL_REPLY_TO, EMAIL_LOGO_URL (optional). Without a key, sending answers { configured: false }.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { loadOverrides } from '../_shared/messageDefs.ts';
 import { BRAND, consentEmail, receiptEmail, reminderEmail, type Rendered } from './templates.ts';
 
 const ALLOWED_ORIGINS = ['https://syria-care-sponsorship.vercel.app', 'http://localhost:5173', 'http://localhost:4173'];
@@ -33,7 +34,7 @@ type Sponsor = { id: string; name: string; email: string | null };
 type Attachment = { filename: string; content: string };
 
 /** Validates the browser's data and renders the email. Throws Invalid on anything unexpected. */
-function build(kind: string, sponsor: Sponsor, data: Record<string, unknown>, origin: string | null, attachment: unknown): { rendered: Rendered; attachment?: Attachment; log: Record<string, unknown> } {
+function build(kind: string, sponsor: Sponsor, data: Record<string, unknown>, origin: string | null, attachment: unknown, copy: Record<string, string> = {}): { rendered: Rendered; attachment?: Attachment; log: Record<string, unknown> } {
   const brand = { ...BRAND, logo: Deno.env.get('EMAIL_LOGO_URL') ?? BRAND.logo };
   if (kind === 'reminder') {
     const month = str(data.month, 7); if (!YM.test(month)) throw new Invalid('Bulan tidak sah.');
@@ -50,14 +51,14 @@ function build(kind: string, sponsor: Sponsor, data: Record<string, unknown>, or
       payLink = str(data.payLink, 200);
       if (!payments.length || !ALLOWED_ORIGINS.some(o => payLink!.startsWith(`${o}/bayar/`)) || !/\/bayar\/[0-9a-f]{64}$/.test(payLink)) throw new Invalid('Pautan bayaran tidak sah.');
     }
-    return { rendered: reminderEmail({ sponsorName: sponsor.name, month, payments, contracts, renewalLink, payLink }, brand), log: { kind, orphans: [...payments, ...contracts].map(r => r.code), kinds: [payments.length ? 'payment' : null, contracts.length ? 'contract' : null].filter(Boolean) } };
+    return { rendered: reminderEmail({ sponsorName: sponsor.name, month, payments, contracts, renewalLink, payLink, copy }, brand), log: { kind, orphans: [...payments, ...contracts].map(r => r.code), kinds: [payments.length ? 'payment' : null, contracts.length ? 'contract' : null].filter(Boolean) } };
   }
   if (kind === 'consent') {
     const link = str(data.link, 200);
     const okOrigin = ALLOWED_ORIGINS.some(o => link.startsWith(`${o}/tandatangan/`));
     if (!okOrigin || !/\/tandatangan\/[0-9a-f]{64}$/.test(link)) throw new Invalid('Pautan tandatangan tidak sah.');
     const expiresOn = optStr(data.expiresOn, 10); if (expiresOn && !DATE.test(expiresOn)) throw new Invalid('Tarikh tidak sah.');
-    return { rendered: consentEmail({ sponsorName: sponsor.name, orphanName: str(data.orphanName), orphanCode: str(data.orphanCode, 30), link, expiresOn }, brand), log: { kind, orphan: optStr(data.orphanCode, 30) } };
+    return { rendered: consentEmail({ sponsorName: sponsor.name, orphanName: str(data.orphanName), orphanCode: str(data.orphanCode, 30), link, expiresOn, copy }, brand), log: { kind, orphan: optStr(data.orphanCode, 30) } };
   }
   if (kind === 'receipt') {
     const month = str(data.month, 7); if (!YM.test(month)) throw new Invalid('Bulan tidak sah.');
@@ -69,7 +70,7 @@ function build(kind: string, sponsor: Sponsor, data: Record<string, unknown>, or
       if (!/^[\w. \-]+\.pdf$/i.test(filename) || !content.startsWith('JVBER') || !/^[A-Za-z0-9+/=]+$/.test(content)) throw new Invalid('Lampiran resit tidak sah.');
       file = { filename, content };
     }
-    return { rendered: receiptEmail({ sponsorName: sponsor.name, receiptNo: str(data.receiptNo, 40), orphanName: str(data.orphanName), month, amount: num(data.amount), paidAt, method: optStr(data.method, 60), reference: optStr(data.reference, 60), attached: Boolean(file) }, brand), attachment: file, log: { kind, receipt: optStr(data.receiptNo, 40) } };
+    return { rendered: receiptEmail({ sponsorName: sponsor.name, receiptNo: str(data.receiptNo, 40), orphanName: str(data.orphanName), month, amount: num(data.amount), paidAt, method: optStr(data.method, 60), reference: optStr(data.reference, 60), attached: Boolean(file), copy }, brand), attachment: file, log: { kind, receipt: optStr(data.receiptNo, 40) } };
   }
   throw new Invalid('Jenis emel tidak dikenali.');
 }
@@ -117,7 +118,7 @@ Deno.serve(async req => {
       if (!UUID.test(String(payload.sponsor_id))) throw new Invalid('Penaja tidak sah.');
       const sponsor = (await loadSponsors([String(payload.sponsor_id)])).get(String(payload.sponsor_id));
       if (!sponsor) return reply({ error: 'Penaja tidak dijumpai.' }, 404, origin);
-      const { rendered, attachment } = build(String(payload.kind), sponsor, payload.data ?? {}, origin, payload.attachment);
+      const { rendered, attachment } = build(String(payload.kind), sponsor, payload.data ?? {}, origin, payload.attachment, await loadOverrides(admin).catch(() => ({})));
       return reply({ subject: rendered.subject, html: rendered.html, text: rendered.text, to: sponsor.email ?? '', attachment: attachment?.filename ?? null }, 200, origin);
     }
 
@@ -129,6 +130,7 @@ Deno.serve(async req => {
       const sponsors = await loadSponsors([...new Set(emails.map(e => String(e.sponsor_id)))]);
       const { data: profile } = await admin.from('staff_profiles').select('full_name').eq('user_id', who.user.id).maybeSingle();
 
+      const copy = await loadOverrides(admin).catch(() => ({}));
       const results: { sponsor_id: string; ok: boolean; error?: string }[] = [];
       for (const e of emails) {
         const sponsorId = String(e.sponsor_id);
@@ -136,7 +138,7 @@ Deno.serve(async req => {
         if (!sponsor) { results.push({ sponsor_id: sponsorId, ok: false, error: 'Penaja tidak dijumpai.' }); continue; }
         if (!sponsor.email || !EMAIL.test(sponsor.email.trim())) { results.push({ sponsor_id: sponsorId, ok: false, error: 'Tiada emel yang sah.' }); continue; }
         let built;
-        try { built = build(String(e.kind), sponsor, e.data ?? {}, origin, e.attachment); } catch (err) { results.push({ sponsor_id: sponsorId, ok: false, error: err instanceof Invalid ? err.message : 'Data tidak sah.' }); continue; }
+        try { built = build(String(e.kind), sponsor, e.data ?? {}, origin, e.attachment, copy); } catch (err) { results.push({ sponsor_id: sponsorId, ok: false, error: err instanceof Invalid ? err.message : 'Data tidak sah.' }); continue; }
         const sent = await resendSend(sponsor.email.trim(), built.rendered, built.attachment).catch(x => ({ ok: false, error: String(x?.message ?? x).slice(0, 200) }));
         results.push({ sponsor_id: sponsorId, ok: sent.ok, error: sent.ok ? undefined : sent.error });
         if (sent.ok) {
