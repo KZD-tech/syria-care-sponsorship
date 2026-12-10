@@ -17,7 +17,7 @@ import { createClient } from "@supabase/supabase-js";
 var BRAND = {
   logo: "https://syria-care-sponsorship.vercel.app/syria-care-logo.png",
   email: "orphan@syriacare.org.my",
-  phone: "011 - 210 04807",
+  phone: "011-2100 4807",
   whatsapp: "601121004807",
   site: "https://syria-care-sponsorship.vercel.app"
 };
@@ -55,7 +55,7 @@ ${l.body}
       ${l.footerNote ? `<p style="margin:18px 0 0;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">${l.footerNote}</p>` : ""}
     </td></tr>
     <tr><td align="center" style="padding:18px 10px 0;font-family:${FONT};font-size:11.5px;line-height:1.7;color:#7b8f94;">
-      Syria Care Malaysia &middot; <a href="mailto:${esc(brand2.email)}" style="color:${TEAL};text-decoration:underline;">${esc(brand2.email)}</a> &middot; ${esc(brand2.phone)}<br>
+      Syria Care &middot; <a href="mailto:${esc(brand2.email)}" style="color:${TEAL};text-decoration:underline;">${esc(brand2.email)}</a> &middot; ${esc(brand2.phone)}<br>
       Anda menerima emel ini kerana anda penaja anak yatim bersama Syria Care. Balas emel ini jika ada pertanyaan.
     </td></tr>
   </table>
@@ -67,14 +67,14 @@ ${l.body}
   const text = `${l.text.trim()}
 
 --
-Syria Care Malaysia
+Syria Care
 ${brand2.email} | ${brand2.phone}
 `;
   return { subject: l.subject, html, text };
 }
 function authRecoveryEmail(brand2 = BRAND) {
-  const body = p("Assalamualaikum,") + p("Kami menerima permintaan untuk menetapkan kata laluan baharu bagi akaun Syria Care anda ({{ .Email }}).") + p("Tekan butang di bawah untuk memilih kata laluan baharu.") + `<div style="margin:8px 0 14px;">${button({ label: "Pilih kata laluan baharu", href: "{{ .ConfirmationURL }}" })}</div>` + p("Jika butang tidak berfungsi, salin pautan ini ke pelayar anda:") + `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:1.5;word-break:break-all;"><a href="{{ .ConfirmationURL }}" style="color:${TEAL};">{{ .ConfirmationURL }}</a></p>`;
-  const r = layout({ subject: "Set semula kata laluan Syria Care", preheader: "Pautan untuk menetapkan kata laluan baharu anda.", heading: "Set semula kata laluan", body, text: "Set semula kata laluan: {{ .ConfirmationURL }}", footerNote: "Pautan ini hanya boleh digunakan sekali dan akan tamat tempoh. Jika anda tidak membuat permintaan ini, abaikan emel ini dan kata laluan anda kekal selamat." }, brand2);
+  const body = p("Assalamualaikum,") + p("Kami menerima permintaan untuk menetapkan kata laluan baharu bagi akaun Syria Care anda ({{ .Email }}).") + p("Nama pengguna anda: <strong>{{ .Email }}</strong>") + p("Tekan butang di bawah untuk memilih kata laluan baharu.") + `<div style="margin:8px 0 14px;">${button({ label: "Pilih kata laluan baharu", href: "{{ .ConfirmationURL }}" })}</div>` + p("Jika butang tidak berfungsi, salin pautan ini ke pelayar anda:") + `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:1.5;word-break:break-all;"><a href="{{ .ConfirmationURL }}" style="color:${TEAL};">{{ .ConfirmationURL }}</a></p>`;
+  const r = layout({ subject: "{{ if .Data.sponsor_id }}Set semula kata laluan anda ke Portal Penaja Anak Yatim Syria Care{{ else }}Set semula kata laluan Syria Care{{ end }}", preheader: "Pautan untuk menetapkan kata laluan baharu anda.", heading: "Set semula kata laluan", body, text: "Set semula kata laluan.\nNama pengguna: {{ .Email }}\nTetapkan kata laluan: {{ .ConfirmationURL }}", footerNote: "Pautan ini hanya boleh digunakan sekali dan akan tamat tempoh. Jika anda tidak membuat permintaan ini, abaikan emel ini dan kata laluan anda kekal selamat." }, brand2);
   return { ...r, html: r.html.replace("Anda menerima emel ini kerana anda penaja anak yatim bersama Syria Care. Balas emel ini jika ada pertanyaan.", "Ada soalan? Balas emel ini atau hubungi kami. Jangan kongsikan pautan di atas kepada sesiapa.") };
 }
 
@@ -83,7 +83,7 @@ var resendConfigured = () => Boolean(Deno.env.get("RESEND_API_KEY"));
 var brand = () => ({ ...BRAND, logo: Deno.env.get("EMAIL_LOGO_URL") ?? BRAND.logo });
 function fillAuth(r, v) {
   const sub = (s, safe) => s.replace(/\{\{ if \.Data\.full_name \}\} \{\{ \.Data\.full_name \}\}\{\{ end \}\}/g, v.name ? ` ${safe(v.name)}` : "").replace(/\{\{ if \.Data\.sponsor_id \}\}([\s\S]*?)\{\{ else \}\}([\s\S]*?)\{\{ end \}\}/g, (_m, a, b) => v.sponsor ? a : b).replace(/\{\{ \.ConfirmationURL \}\}/g, () => safe(v.url)).replace(/\{\{ \.Email \}\}/g, () => safe(v.email ?? ""));
-  return { subject: r.subject, html: sub(r.html, esc), text: sub(r.text, (x) => x) };
+  return { subject: sub(r.subject, (x) => x), html: sub(r.html, esc), text: sub(r.text, (x) => x) };
 }
 var recoveryMail = (v) => fillAuth(authRecoveryEmail(brand()), v);
 async function sendMail(to, r) {
@@ -97,7 +97,7 @@ async function sendMail(to, r) {
   const body = await res.json().catch(() => ({}));
   return { ok: false, error: String(body?.message ?? `Ralat ${res.status}`).slice(0, 200) };
 }
-async function recoveryByMail(admin, anon, email, redirectTo) {
+async function recoveryByMail(admin, anon, email, redirectTo, sponsor = false) {
   if (!resendConfigured()) {
     const { error: error2 } = await anon.auth.resetPasswordForEmail(email, { redirectTo });
     return error2 ? { ok: false, error: error2.message } : { ok: true };
@@ -105,7 +105,7 @@ async function recoveryByMail(admin, anon, email, redirectTo) {
   const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo } });
   const url = data?.properties?.action_link;
   if (error || !url) return { ok: false, error: error?.message ?? "no link" };
-  return sendMail(email, recoveryMail({ url, email }));
+  return sendMail(email, recoveryMail({ url, email, sponsor }));
 }
 
 // supabase/functions/password-reset/index.ts
@@ -140,7 +140,8 @@ Deno.serve(async (req) => {
     await admin.from("audit_events").insert({ action: "auth.password_reset_requested", table_name: "auth", row_id: email, details: {} }).then(() => {
     }, () => {
     });
-    await recoveryByMail(admin, anon, email, redirectTo).catch(() => {
+    const { data: isSponsor } = await admin.from("sponsors").select("id").ilike("email", email).limit(1);
+    await recoveryByMail(admin, anon, email, redirectTo, Boolean(isSponsor?.length)).catch(() => {
     });
   }
   return reply({ ok: true }, 200, origin);

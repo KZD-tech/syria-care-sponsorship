@@ -18,8 +18,8 @@ describe('reminder templates for the WhatsApp API', () => {
     const ending = { endDate: '2027-01-10', lastPaymentDate: '2026-11-02' };
     const messages = reminderMessages(groupOf([kid('AY-1', 'Danish', ending), kid('AY-2', 'Huda', { ...ending, typeOfPayment: 'AUTOINFAQ', endDate: '2027-01-05' })]), T);
     expect(messages.map(m => m.template)).toEqual(['contract_renewal', 'autodebit_renewal']);
-    expect(messages[0].params).toEqual(['Ahmad Faizal', 'Danish', '10 Januari 2027']);
-    expect(messages[1].params).toEqual(['Ahmad Faizal', 'Huda', '5 Januari 2027']);
+    expect(messages[0].params).toEqual(['Ahmad Faizal', 'Danish', '31 Januari 2027']);
+    expect(messages[1].params).toEqual(['Ahmad Faizal', 'Huda', '31 Januari 2027']);
   });
   it('never puts line breaks in a variable and caps its length', () => {
     const long = 'A'.repeat(300);

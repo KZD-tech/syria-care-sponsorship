@@ -3,9 +3,9 @@
 import { fill, validateBody } from '../_shared/messageDefs.ts';
 
 export const BODIES: Record<string, string> = {
-  payment_reminder: 'Assalamualaikum {{1}}. Peringatan mesra untuk sumbangan tajaan bulan {{2}} bagi {{3}} sebanyak {{4}}. Jika sudah membuat bayaran, sila kongsikan bukti bayaran. Terima kasih atas sokongan anda. Syria Care Malaysia',
-  contract_renewal: 'Assalamualaikum {{1}}. Tempoh tajaan {{2}} akan tamat pada {{3}}. Adakah tuan/puan bersetuju untuk menyambung tajaan dengan kontrak baharu? Sila balas SETUJU atau TIDAK. Syria Care Malaysia',
-  autodebit_renewal: 'Assalamualaikum {{1}}. Tajaan {{2}} dibayar melalui potongan automatik dan tamat pada {{3}}. Bagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat, sila balas SETUJU jika ingin menyambung atau TIDAK jika tidak menyambung. Syria Care Malaysia',
+  payment_reminder: 'Assalamualaikum {{1}}. Peringatan mesra untuk sumbangan tajaan bulan {{2}} bagi {{3}} sebanyak {{4}}. Jika sudah membuat bayaran, sila kongsikan bukti bayaran. Terima kasih atas sokongan anda. Syria Care',
+  contract_renewal: 'Assalamualaikum {{1}}. Tempoh tajaan {{2}} akan tamat pada {{3}}. Adakah tuan/puan bersetuju untuk menyambung tajaan dengan kontrak baharu? Sila balas SETUJU atau TIDAK. Syria Care',
+  autodebit_renewal: 'Assalamualaikum {{1}}. Tajaan {{2}} dibayar melalui potongan automatik dan tamat pada {{3}}. Bagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat, sila balas SETUJU jika ingin menyambung atau TIDAK jika tidak menyambung. Syria Care',
 };
 
 const LINK_LABEL: Record<string, string> = { payment_reminder: 'Bayar dalam talian:', contract_renewal: 'Jawab di sini:', autodebit_renewal: 'Jawab di sini:' };

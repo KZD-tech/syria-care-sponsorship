@@ -12,19 +12,19 @@ export const MESSAGE_DEFS: MsgDef[] = [
     key: 'payment_reminder', label: 'Peringatan bayaran bulanan', when: 'Dihantar dari halaman Peringatan apabila ada bayaran belum dijelaskan.',
     vars: [sponsor, { id: 'bulan', label: 'Bulan dan tahun', sample: 'Disember 2026' }, { id: 'anak', label: 'Nama anak tajaan', sample: 'Ahmad, Fatimah' }, { id: 'jumlah', label: 'Jumlah', sample: 'RM 300' }],
     linkNote: 'Pautan bayar dilampirkan sendiri pada baris terakhir.',
-    body: 'Assalamualaikum {{sponsor}}. Peringatan mesra untuk sumbangan tajaan bulan {{bulan}} bagi {{anak}} sebanyak {{jumlah}}. Jika sudah membuat bayaran, sila kongsikan bukti bayaran. Terima kasih atas sokongan anda. Syria Care Malaysia',
+    body: 'Assalamualaikum {{sponsor}}. Peringatan mesra untuk sumbangan tajaan bulan {{bulan}} bagi {{anak}} sebanyak {{jumlah}}. Jika sudah membuat bayaran, sila kongsikan bukti bayaran. Terima kasih atas sokongan anda. Syria Care',
   },
   {
     key: 'contract_renewal', label: 'Peringatan sambung tajaan (bayaran manual)', when: 'Apabila tempoh tajaan hampir tamat dan penaja membayar secara manual.',
     vars: [sponsor, { id: 'anak', label: 'Nama anak tajaan', sample: 'Ahmad' }, { id: 'tarikh', label: 'Tarikh tamat', sample: '31 Januari 2027' }],
     linkNote: 'Pautan jawapan dilampirkan sendiri pada baris terakhir.',
-    body: 'Assalamualaikum {{sponsor}}. Tempoh tajaan {{anak}} akan tamat pada {{tarikh}}. Adakah tuan/puan bersetuju untuk menyambung tajaan dengan kontrak baharu? Sila balas SETUJU atau TIDAK. Syria Care Malaysia',
+    body: 'Assalamualaikum {{sponsor}}. Tempoh tajaan {{anak}} akan tamat pada {{tarikh}}. Adakah tuan/puan bersetuju untuk menyambung tajaan dengan kontrak baharu? Sila balas SETUJU atau TIDAK. Syria Care',
   },
   {
     key: 'autodebit_renewal', label: 'Peringatan sambung tajaan (potongan automatik)', when: 'Apabila tempoh tajaan hampir tamat dan bayaran melalui potongan automatik.',
     vars: [sponsor, { id: 'anak', label: 'Nama anak tajaan', sample: 'Ahmad' }, { id: 'tarikh', label: 'Tarikh tamat', sample: '31 Januari 2027' }],
     linkNote: 'Pautan jawapan dilampirkan sendiri pada baris terakhir.',
-    body: 'Assalamualaikum {{sponsor}}. Tajaan {{anak}} dibayar melalui potongan automatik dan tamat pada {{tarikh}}. Bagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat, sila balas SETUJU jika ingin menyambung atau TIDAK jika tidak menyambung. Syria Care Malaysia',
+    body: 'Assalamualaikum {{sponsor}}. Tajaan {{anak}} dibayar melalui potongan automatik dan tamat pada {{tarikh}}. Bagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat, sila balas SETUJU jika ingin menyambung atau TIDAK jika tidak menyambung. Syria Care',
   },
   {
     key: 'consent', label: 'Pautan surat persetujuan', when: 'Dihantar dari halaman Surat Persetujuan.',

@@ -2,7 +2,7 @@
 // A business may only START a WhatsApp conversation with a pre-approved template, and a template variable cannot contain line breaks,
 // so the long free-text message used for manual sending cannot be reused: each reminder is sent as one of the templates below.
 import { TODAY } from './domain';
-import { sponsorReminderMessage } from './reminders';
+import { sponsorReminderMessage, monthEnd } from './reminders';
 
 const MONTHS_MS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
 const longDate = d => (d ? `${Number(d.slice(8, 10))} ${MONTHS_MS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}` : '');
@@ -14,15 +14,15 @@ const clean = text => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 20
 export const REMINDER_TEMPLATES = {
   payment_reminder: {
     params: ['Nama penaja', 'Bulan dan tahun', 'Nama anak tajaan', 'Jumlah'],
-    body: 'Assalamualaikum {{1}}. Peringatan mesra untuk sumbangan tajaan bulan {{2}} bagi {{3}} sebanyak {{4}}. Jika sudah membuat bayaran, sila kongsikan bukti bayaran. Terima kasih atas sokongan anda. Syria Care Malaysia',
+    body: 'Assalamualaikum {{1}}. Peringatan mesra untuk sumbangan tajaan bulan {{2}} bagi {{3}} sebanyak {{4}}. Jika sudah membuat bayaran, sila kongsikan bukti bayaran. Terima kasih atas sokongan anda. Syria Care',
   },
   contract_renewal: {
     params: ['Nama penaja', 'Nama anak tajaan', 'Tarikh tamat'],
-    body: 'Assalamualaikum {{1}}. Tempoh tajaan {{2}} akan tamat pada {{3}}. Adakah tuan/puan bersetuju untuk menyambung tajaan dengan kontrak baharu? Sila balas SETUJU atau TIDAK. Syria Care Malaysia',
+    body: 'Assalamualaikum {{1}}. Tempoh tajaan {{2}} akan tamat pada {{3}}. Adakah tuan/puan bersetuju untuk menyambung tajaan dengan kontrak baharu? Sila balas SETUJU atau TIDAK. Syria Care',
   },
   autodebit_renewal: {
     params: ['Nama penaja', 'Nama anak tajaan', 'Tarikh tamat'],
-    body: 'Assalamualaikum {{1}}. Tajaan {{2}} dibayar melalui potongan automatik dan tamat pada {{3}}. Bagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat, sila balas SETUJU jika ingin menyambung atau TIDAK jika tidak menyambung. Syria Care Malaysia',
+    body: 'Assalamualaikum {{1}}. Tajaan {{2}} dibayar melalui potongan automatik dan tamat pada {{3}}. Bagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat, sila balas SETUJU jika ingin menyambung atau TIDAK jika tidak menyambung. Syria Care',
   },
 };
 
@@ -40,8 +40,8 @@ export function reminderMessages(group, today = TODAY) {
   const auto = upcoming.filter(r => r.autoDebit);
   const manual = upcoming.filter(r => !r.autoDebit);
   const earliest = list => list.map(r => r.orphan.endDate).filter(Boolean).sort()[0];
-  if (manual.length) out.push({ template: 'contract_renewal', params: [sponsor, clean(names(manual)), longDate(earliest(manual))] });
-  if (auto.length) out.push({ template: 'autodebit_renewal', params: [sponsor, clean(names(auto)), longDate(earliest(auto))] });
+  if (manual.length) out.push({ template: 'contract_renewal', params: [sponsor, clean(names(manual)), longDate(monthEnd(earliest(manual)))] });
+  if (auto.length) out.push({ template: 'autodebit_renewal', params: [sponsor, clean(names(auto)), longDate(monthEnd(earliest(auto)))] });
   const text = sponsorReminderMessage(group, today);
   return out.map(m => ({ ...m, params: m.params.map(clean), text }));
 }

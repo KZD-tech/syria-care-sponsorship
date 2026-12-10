@@ -15,7 +15,7 @@ export function fillAuth(r: Rendered, v: Vars): Rendered {
     .replace(/\{\{ if \.Data\.sponsor_id \}\}([\s\S]*?)\{\{ else \}\}([\s\S]*?)\{\{ end \}\}/g, (_m, a: string, b: string) => (v.sponsor ? a : b))
     .replace(/\{\{ \.ConfirmationURL \}\}/g, () => safe(v.url))
     .replace(/\{\{ \.Email \}\}/g, () => safe(v.email ?? ''));
-  return { subject: r.subject, html: sub(r.html, esc), text: sub(r.text, x => x) };
+  return { subject: sub(r.subject, x => x), html: sub(r.html, esc), text: sub(r.text, x => x) };
 }
 
 export const inviteMail = (v: Vars) => fillAuth(authInviteEmail(brand()), v);
@@ -54,7 +54,7 @@ export async function inviteByMail(admin: Admin, email: string, redirectTo: stri
 }
 
 /** Mails a set-password link to an existing account. */
-export async function recoveryByMail(admin: Admin, anon: Admin, email: string, redirectTo: string): Promise<{ ok: boolean; error?: string }> {
+export async function recoveryByMail(admin: Admin, anon: Admin, email: string, redirectTo: string, sponsor = false): Promise<{ ok: boolean; error?: string }> {
   if (!resendConfigured()) {
     const { error } = await anon.auth.resetPasswordForEmail(email, { redirectTo });
     return error ? { ok: false, error: error.message } : { ok: true };
@@ -62,5 +62,5 @@ export async function recoveryByMail(admin: Admin, anon: Admin, email: string, r
   const { data, error } = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo } });
   const url = data?.properties?.action_link;
   if (error || !url) return { ok: false, error: error?.message ?? 'no link' };
-  return sendMail(email, recoveryMail({ url, email }));
+  return sendMail(email, recoveryMail({ url, email, sponsor }));
 }

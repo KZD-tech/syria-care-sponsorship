@@ -6,7 +6,7 @@ export type Brand = { logo: string; email: string; phone: string; whatsapp: stri
 export const BRAND: Brand = {
   logo: 'https://syria-care-sponsorship.vercel.app/syria-care-logo.png',
   email: 'orphan@syriacare.org.my',
-  phone: '011 - 210 04807',
+  phone: '011-2100 4807',
   whatsapp: '601121004807',
   site: 'https://syria-care-sponsorship.vercel.app',
 };
@@ -23,6 +23,12 @@ const MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'O
 export const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 export const rm = (n: unknown) => `RM ${Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 export const monthName = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1] ?? ''} ${ym.slice(0, 4)}`.trim();
+/** Last day of the month of a YYYY-MM-DD date: contracts end at the end of that month. */
+export const monthEnd = (d?: string) => {
+  if (!d || !/^\d{4}-\d{2}-\d{2}/.test(d)) return d ?? '';
+  const last = new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)).getUTCDate();
+  return `${d.slice(0, 7)}-${String(last).padStart(2, '0')}`;
+};
 export const longDate = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}` : '');
 
 // ── building blocks ───────────────────────────────────────────────────────────
@@ -72,7 +78,7 @@ ${l.body}
       ${l.footerNote ? `<p style="margin:18px 0 0;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">${l.footerNote}</p>` : ''}
     </td></tr>
     <tr><td align="center" style="padding:18px 10px 0;font-family:${FONT};font-size:11.5px;line-height:1.7;color:#7b8f94;">
-      Syria Care Malaysia &middot; <a href="mailto:${esc(brand.email)}" style="color:${TEAL};text-decoration:underline;">${esc(brand.email)}</a> &middot; ${esc(brand.phone)}<br>
+      Syria Care &middot; <a href="mailto:${esc(brand.email)}" style="color:${TEAL};text-decoration:underline;">${esc(brand.email)}</a> &middot; ${esc(brand.phone)}<br>
       Anda menerima emel ini kerana anda penaja anak yatim bersama Syria Care. Balas emel ini jika ada pertanyaan.
     </td></tr>
   </table>
@@ -81,7 +87,7 @@ ${l.body}
 </body>
 </html>
 `;
-  const text = `${l.text.trim()}\n\n--\nSyria Care Malaysia\n${brand.email} | ${brand.phone}\n`;
+  const text = `${l.text.trim()}\n\n--\nSyria Care\n${brand.email} | ${brand.phone}\n`;
   return { subject: l.subject, html, text };
 }
 
@@ -103,7 +109,8 @@ export function reminderEmail(d: ReminderData, brand: Brand = BRAND): Rendered {
   const month = monthName(d.month);
   const name = clean(d.sponsorName);
 
-  const subject = payments.length ? `Peringatan sumbangan tajaan ${month} - Syria Care` : 'Sambungan tajaan anak yatim - Syria Care';
+  const overdue = payments.some(r => r.state === 'overdue');
+  const subject = payments.length ? `${overdue ? '[TERTUNGGAK] ' : ''}PERINGATAN SUMBANGAN TAJAAN ${month.toUpperCase()} - SYRIA CARE` : 'SAMBUNGAN TAJAAN ANAK YATIM SYRIA - SYRIA CARE';
   const heading = payments.length ? `Peringatan sumbangan ${month}` : 'Sambungan tajaan anak yatim';
   const preheader = payments.length ? `${payments.length} tajaan, jumlah ${rm(total)}. Terima kasih atas sokongan tuan/puan.` : 'Mohon maklumkan sama ada tuan/puan ingin menyambung tajaan.';
 
@@ -113,28 +120,28 @@ export function reminderEmail(d: ReminderData, brand: Brand = BRAND): Rendered {
   if (payments.length) {
     body += h2(`Sumbangan tajaan ${month}`) + table(['Anak tajaan', 'Jumlah'], payments.map(r => [`${esc(clean(r.name))} <span style="color:${MUTED};font-size:12px;">${esc(clean(r.code, 30))}</span>${r.state === 'overdue' ? ` <span style="color:#b42318;font-size:11px;font-weight:700;">TERTUNGGAK</span>` : ''}`, esc(rm(r.amount))]), { total: payments.length > 1 ? ['Jumlah', rm(total)] : undefined });
     if (d.payLink) body += `<div style="margin:6px 0 10px;">${button({ label: 'Bayar dalam talian', href: d.payLink })}</div>` + `<p style="margin:0 0 14px;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">Bayar melalui FPX, DuitNow atau kad. Selamat, dan tidak perlu log masuk.</p>`;
-    body += p(`Jika sudah membuat pembayaran, mohon kongsikan bukti pembayaran melalui WhatsApp ${esc(brand.phone)} atau balas emel ini. Abaikan peringatan ini jika bayaran telah dimaklumkan.`);
+    body += p(`Jika pembayaran telah dibuat, sila kongsikan salinan bukti pembayaran melalui WhatsApp ${esc(brand.phone)} atau balas emel ini.`);
     lines.push('', `Sumbangan tajaan ${month}:`, ...payments.map(r => `- ${clean(r.name)} (${clean(r.code, 30)}): ${rm(r.amount)}${r.state === 'overdue' ? ' [tertunggak]' : ''}`));
     if (payments.length > 1) lines.push(`Jumlah: ${rm(total)}`);
     if (d.payLink) lines.push('', 'Bayar dalam talian (FPX, DuitNow atau kad):', d.payLink);
-    lines.push('', `Jika sudah membuat pembayaran, mohon kongsikan bukti melalui WhatsApp ${brand.phone} atau balas emel ini.`);
+    lines.push('', `Jika pembayaran telah dibuat, sila kongsikan salinan bukti pembayaran melalui WhatsApp ${brand.phone} atau balas emel ini.`);
   }
 
   const answer = (word: string) => `https://wa.me/${brand.whatsapp}?text=${encodeURIComponent(`${word} - ${name}`)}`;
   if (upcoming.length) {
-    body += h2('Tempoh tajaan hampir tamat') + table(['Anak tajaan', 'Tamat'], upcoming.map(c => [`${esc(clean(c.name))} <span style="color:${MUTED};font-size:12px;">${esc(clean(c.code, 30))}</span>`, esc(longDate(c.endDate))]));
-    lines.push('', 'Tempoh tajaan hampir tamat:', ...upcoming.map(c => `- ${clean(c.name)} (${clean(c.code, 30)}): tamat ${longDate(c.endDate)}`));
+    body += h2('Tempoh tajaan hampir tamat') + table(['Anak tajaan', 'Tamat'], upcoming.map(c => [`${esc(clean(c.name))} <span style="color:${MUTED};font-size:12px;">${esc(clean(c.code, 30))}</span>`, esc(longDate(monthEnd(c.endDate)))]));
+    lines.push('', 'Tempoh tajaan hampir tamat:', ...upcoming.map(c => `- ${clean(c.name)} (${clean(c.code, 30)}): tamat ${longDate(monthEnd(c.endDate))}`));
   }
   if (lapsed.length) {
-    body += h2('Tempoh tajaan telah tamat') + table(['Anak tajaan', 'Tamat'], lapsed.map(c => [`${esc(clean(c.name))} <span style="color:${MUTED};font-size:12px;">${esc(clean(c.code, 30))}</span>`, esc(longDate(c.endDate))]));
-    lines.push('', 'Tempoh tajaan telah tamat:', ...lapsed.map(c => `- ${clean(c.name)} (${clean(c.code, 30)}): tamat ${longDate(c.endDate)}`));
+    body += h2('Tempoh tajaan telah tamat') + table(['Anak tajaan', 'Tamat'], lapsed.map(c => [`${esc(clean(c.name))} <span style="color:${MUTED};font-size:12px;">${esc(clean(c.code, 30))}</span>`, esc(longDate(monthEnd(c.endDate)))]));
+    lines.push('', 'Tempoh tajaan telah tamat:', ...lapsed.map(c => `- ${clean(c.name)} (${clean(c.code, 30)}): tamat ${longDate(monthEnd(c.endDate))}`));
   }
   if (contracts.length) {
     if (d.renewalLink) {
       body += p('Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Tekan butang di bawah untuk menjawab. Ia mengambil masa kurang dari satu minit dan tidak perlu log masuk.');
       body += `<div style="margin:6px 0 10px;">${button({ label: 'Jawab: sambung atau tidak', href: d.renewalLink })}</div>`;
       body += `<p style="margin:0 0 14px;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">Lebih mudah melalui WhatsApp? <a href="${esc(answer('SETUJU'))}" style="color:${TEAL};">Balas SETUJU</a> atau <a href="${esc(answer('TIDAK'))}" style="color:${TEAL};">balas TIDAK</a>.</p>`;
-      lines.push('', 'Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Sila jawab (kurang dari satu minit, tanpa log masuk):', d.renewalLink, '', 'Atau balas SETUJU atau TIDAK melalui WhatsApp:', `https://wa.me/${brand.whatsapp}`);
+      lines.push('', 'Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Sila balas SETUJU atau TIDAK melalui pautan ini (kurang dari satu minit, tanpa log masuk):', d.renewalLink, '', 'Atau balas SETUJU atau TIDAK melalui WhatsApp:', `https://wa.me/${brand.whatsapp}`);
     } else {
       body += p('Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Tekan satu butang di bawah, atau balas emel ini.');
       body += `<div style="margin:6px 0 14px;">${button({ label: 'Setuju, sambung tajaan', href: answer('SETUJU') })}${button({ label: 'Tidak menyambung', href: answer('TIDAK'), tone: 'quiet' })}</div>`;
@@ -144,11 +151,11 @@ export function reminderEmail(d: ReminderData, brand: Brand = BRAND): Rendered {
   if (auto.length) {
     const first = auto.map(c => c.endDate).filter(Boolean).sort()[0];
     const names = auto.map(c => clean(c.name)).join(', ');
-    body += note(`<strong>Potongan automatik.</strong> Tajaan ${esc(names)} dibayar melalui AutoInfaq atau Arahan Tetap. Emel ini dihantar bagi memastikan tiada potongan automatik dibuat selepas tempoh tajaan tamat. Jika tuan/puan tidak menyambung, sila maklumkan sebelum <strong>${esc(longDate(first))}</strong> supaya potongan dapat dihentikan.`, 'warn');
-    lines.push('', `Potongan automatik: tajaan ${names} dibayar melalui AutoInfaq atau Arahan Tetap. Emel ini dihantar bagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat. Jika tidak menyambung, sila maklumkan sebelum ${longDate(first)}.`);
+    body += note(`<strong>Potongan automatik.</strong> Tajaan ${esc(names)} dibayar melalui AutoInfaq atau Arahan Tetap. Emel ini dihantar bagi memastikan tiada potongan automatik dibuat selepas tempoh tajaan tamat. Jika tuan/puan tidak menyambung, sila maklumkan sebelum <strong>${esc(longDate(monthEnd(first)))}</strong> supaya potongan dapat dihentikan.`, 'warn');
+    lines.push('', `Potongan automatik: tajaan ${names} dibayar melalui AutoInfaq atau Arahan Tetap. Emel ini dihantar bagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat. Jika tidak menyambung, sila maklumkan sebelum ${longDate(monthEnd(first))}.`);
   }
-  body += p('Jazakallahu khairan.<br>Syria Care Malaysia');
-  lines.push('', 'Jazakallahu khairan.', 'Syria Care Malaysia');
+  body += p('Jazakallahu khairan.<br>Syria Care');
+  lines.push('', 'Jazakallahu khairan.', 'Syria Care');
   return layout({ subject, preheader, heading, body, text: lines.join('\n') }, brand);
 }
 
@@ -158,7 +165,7 @@ export function consentEmail(d: ConsentData, brand: Brand = BRAND): Rendered {
   const name = clean(d.sponsorName);
   const orphan = clean(d.orphanName);
   const expiry = longDate(d.expiresOn);
-  const subject = `Surat persetujuan tajaan ${orphan} - Syria Care`;
+  const subject = `SURAT PERSETUJUAN TAJAAN ${orphan.toUpperCase()} - SYRIA CARE`;
   const body = p(`Assalamualaikum ${esc(name)},`)
     + p(`Terima kasih kerana menaja <strong>${esc(orphan)}</strong>. Sila semak profil anak dan syarat tajaan, kemudian tandatangani surat persetujuan secara digital. Ia mengambil masa kurang dari dua minit dan boleh dibuat di telefon.`)
     + `<div style="margin:8px 0 14px;">${button({ label: 'Semak dan tandatangan', href: d.link })}</div>`
@@ -173,7 +180,7 @@ export type ReceiptData = { sponsorName: string; receiptNo: string; orphanName: 
 
 export function receiptEmail(d: ReceiptData, brand: Brand = BRAND): Rendered {
   const name = clean(d.sponsorName);
-  const subject = `Resit bayaran ${clean(d.receiptNo, 40)} - Syria Care`;
+  const subject = `RESIT BAYARAN ${clean(d.receiptNo, 40).toUpperCase()} - SYRIA CARE`;
   const rows: [string, string][] = [['No. resit', clean(d.receiptNo, 40)], ['Anak tajaan', clean(d.orphanName)], ['Bulan tajaan', monthName(d.month)], ['Jumlah diterima', rm(d.amount)]];
   if (d.paidAt) rows.push(['Tarikh bayaran', longDate(d.paidAt)]);
   if (d.method) rows.push(['Kaedah', clean(d.method, 60)]);
@@ -192,22 +199,22 @@ export function authInviteEmail(brand: Brand = BRAND): Rendered {
   const body = p('Assalamualaikum{{ if .Data.full_name }} {{ .Data.full_name }}{{ end }},')
     + '{{ if .Data.sponsor_id }}' + p('Terima kasih kerana menaja anak yatim bersama Syria Care. Kami telah menyediakan akaun <strong>Portal Penaja</strong> untuk anda, supaya anda boleh melihat anak tajaan, laporan perkembangan, sejarah transaksi dan resit pada bila-bila masa.')
     + '{{ else }}' + p('Anda telah dijemput menyertai pasukan Syria Care untuk menguruskan tajaan anak yatim. Tetapkan kata laluan anda sendiri untuk mula menggunakan sistem.') + '{{ end }}'
-    + p('Tekan butang di bawah untuk menetapkan kata laluan. Selepas itu anda akan terus dibawa masuk.')
+    + p('Nama pengguna anda: <strong>{{ .Email }}</strong>') + p('Tekan butang di bawah untuk menetapkan kata laluan. Selepas itu anda akan terus dibawa masuk.')
     + `<div style="margin:8px 0 14px;">${button({ label: 'Tetapkan kata laluan', href: '{{ .ConfirmationURL }}' })}</div>`
     + p('Jika butang tidak berfungsi, salin pautan ini ke pelayar anda:')
     + `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:1.5;word-break:break-all;"><a href="{{ .ConfirmationURL }}" style="color:${TEAL};">{{ .ConfirmationURL }}</a></p>`;
-  const r = layout({ subject: 'Jemputan ke Syria Care', preheader: 'Anda dijemput. Tetapkan kata laluan untuk mula.', heading: 'Anda dijemput ke Syria Care', body, text: 'Anda dijemput ke Syria Care. Tetapkan kata laluan: {{ .ConfirmationURL }}', footerNote: 'Pautan ini hanya boleh digunakan sekali dan akan tamat tempoh. Jika ia sudah tamat, minta jemputan baharu daripada Syria Care. Jika anda tidak menjangka emel ini, abaikan sahaja.' }, brand);
+  const r = layout({ subject: '{{ if .Data.sponsor_id }}JEMPUTAN KE PORTAL PENAJA ANAK YATIM SYRIA CARE{{ else }}JEMPUTAN KE SYRIA CARE{{ end }}', preheader: 'Anda dijemput. Tetapkan kata laluan untuk mula.', heading: '{{ if .Data.sponsor_id }}Anda dijemput ke Portal Penaja Anak Yatim Syria Care{{ else }}Anda dijemput ke Syria Care{{ end }}', body, text: '{{ if .Data.sponsor_id }}Anda dijemput ke Portal Penaja Anak Yatim Syria Care.{{ else }}Anda dijemput ke Syria Care.{{ end }}\nNama pengguna: {{ .Email }}\nTetapkan kata laluan: {{ .ConfirmationURL }}', footerNote: 'Pautan ini hanya boleh digunakan sekali dan akan tamat tempoh. Jika ia sudah tamat, minta jemputan baharu daripada Syria Care. Jika anda tidak menjangka emel ini, abaikan sahaja.' }, brand);
   return { ...r, html: r.html.replace('Anda menerima emel ini kerana anda penaja anak yatim bersama Syria Care. Balas emel ini jika ada pertanyaan.', 'Ada soalan? Balas emel ini atau hubungi kami. Jangan kongsikan pautan di atas kepada sesiapa.') };
 }
 
 export function authRecoveryEmail(brand: Brand = BRAND): Rendered {
   const body = p('Assalamualaikum,')
     + p('Kami menerima permintaan untuk menetapkan kata laluan baharu bagi akaun Syria Care anda ({{ .Email }}).')
-    + p('Tekan butang di bawah untuk memilih kata laluan baharu.')
+    + p('Nama pengguna anda: <strong>{{ .Email }}</strong>') + p('Tekan butang di bawah untuk memilih kata laluan baharu.')
     + `<div style="margin:8px 0 14px;">${button({ label: 'Pilih kata laluan baharu', href: '{{ .ConfirmationURL }}' })}</div>`
     + p('Jika butang tidak berfungsi, salin pautan ini ke pelayar anda:')
     + `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:1.5;word-break:break-all;"><a href="{{ .ConfirmationURL }}" style="color:${TEAL};">{{ .ConfirmationURL }}</a></p>`;
-  const r = layout({ subject: 'Set semula kata laluan Syria Care', preheader: 'Pautan untuk menetapkan kata laluan baharu anda.', heading: 'Set semula kata laluan', body, text: 'Set semula kata laluan: {{ .ConfirmationURL }}', footerNote: 'Pautan ini hanya boleh digunakan sekali dan akan tamat tempoh. Jika anda tidak membuat permintaan ini, abaikan emel ini dan kata laluan anda kekal selamat.' }, brand);
+  const r = layout({ subject: '{{ if .Data.sponsor_id }}Set semula kata laluan anda ke Portal Penaja Anak Yatim Syria Care{{ else }}Set semula kata laluan Syria Care{{ end }}', preheader: 'Pautan untuk menetapkan kata laluan baharu anda.', heading: 'Set semula kata laluan', body, text: 'Set semula kata laluan.\nNama pengguna: {{ .Email }}\nTetapkan kata laluan: {{ .ConfirmationURL }}', footerNote: 'Pautan ini hanya boleh digunakan sekali dan akan tamat tempoh. Jika anda tidak membuat permintaan ini, abaikan emel ini dan kata laluan anda kekal selamat.' }, brand);
   return { ...r, html: r.html.replace('Anda menerima emel ini kerana anda penaja anak yatim bersama Syria Care. Balas emel ini jika ada pertanyaan.', 'Ada soalan? Balas emel ini atau hubungi kami. Jangan kongsikan pautan di atas kepada sesiapa.') };
 }
 
