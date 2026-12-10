@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarClock, CheckCircle2, Clock, Loader2 } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Clock, Loader2, Sparkles } from 'lucide-react';
 import { rm } from './pay';
 
 const STATUS = {
@@ -37,15 +37,18 @@ export default function DebitCard({ debit, onStart, showEmpty = false }) {
     catch (e) { setError(e.message || 'Pendaftaran tidak dapat dimulakan.'); setBusy(false); }
   };
 
-  return <section className="card p-4 sm:p-5" aria-label="Potongan bulanan automatik">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="flex items-start gap-3">
-        <CalendarClock size={20} className="mt-0.5 shrink-0 text-[#135d6f]" aria-hidden="true" />
-        <div><h2 className="text-sm font-bold text-slate-800">Potongan bulanan automatik</h2><p className="mt-0.5 text-xs leading-relaxed text-slate-500">Daftar sekali, kemudian {rm(debit.amount)} ditolak setiap bulan. Tidak perlu bayar manual lagi.</p></div>
+  return <section className="overflow-hidden rounded-2xl border border-[#135d6f] bg-white shadow-lg shadow-teal-900/10 ring-4 ring-teal-100" aria-label="Potongan bulanan automatik">
+    <div className="bg-gradient-to-br from-[#135d6f] to-[#0e4655] p-5 text-white sm:p-6">
+      <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide"><Sparkles size={12} aria-hidden="true" />Paling mudah</span>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <CalendarClock size={26} className="mt-0.5 shrink-0 text-teal-100" aria-hidden="true" />
+          <div className="min-w-0"><h2 className="text-lg font-bold leading-tight">Potongan bulanan automatik</h2><p className="mt-1 text-sm leading-relaxed text-teal-50">Daftar sekali, kemudian <strong className="text-white">{rm(debit.amount)}</strong> ditolak setiap bulan. Tidak perlu bayar manual lagi.</p></div>
+        </div>
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="inline-flex w-full items-center justify-center rounded-xl bg-white px-6 py-3 text-sm font-bold text-[#135d6f] shadow-md transition hover:bg-teal-50 sm:w-auto">{open ? 'Tutup' : 'Daftar'}</button>
       </div>
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="btn btn-light">{open ? 'Tutup' : 'Daftar'}</button>
     </div>
-    {open && <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+    {open && <div className="space-y-3 p-4 sm:p-5">
       <ul className="divide-y divide-slate-100 text-sm">
         {(debit.children || []).map(c => <li key={c.code || c.name} className="flex justify-between gap-3 py-1.5"><span className="text-slate-700">{c.name}</span><span className="font-semibold text-slate-800">{rm(c.amount)}</span></li>)}
       </ul>
