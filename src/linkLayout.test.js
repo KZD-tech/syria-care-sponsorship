@@ -49,3 +49,19 @@ describe('pembetulan templat (Google Doc)', () => {
     expect(recoveryMail({ url: 'u', email: 'a@b.com', sponsor: true }).subject).toBe('Set semula kata laluan anda ke Portal Penaja Anak Yatim Syria Care');
   });
 });
+
+describe('ayat emel boleh diubah admin', () => {
+  const data = { sponsorName: 'A', month: '2026-12', payments: [{ name: 'X', code: 'C', amount: 100, state: 'overdue' }] };
+  it('guna ayat ubah suai yang sah dan abaikan yang rosak', () => {
+    const copy = { email_reminder_subject: 'PERINGATAN {{bulan}} {{tertunggak}}', email_reminder_intro: 'Salam {{sponsor}}, terima kasih.', email_reminder_outro: 'rosak {{foo}} tidak sah' };
+    const r = reminderEmail({ ...data, copy });
+    expect(r.subject).toBe('PERINGATAN DISEMBER 2026 [TERTUNGGAK]');
+    expect(r.text).toContain('Salam A, terima kasih.');
+    expect(r.text).toContain('Jika pembayaran telah dibuat, sila kongsikan salinan'); // invalid override falls back
+  });
+  it('subjek mesti satu baris', async () => {
+    const { validateBody } = await import('../supabase/functions/_shared/messageDefs.ts');
+    expect(validateBody('email_receipt_subject', 'RESIT {{resit}}\nbaris dua')).toMatch(/satu baris/);
+    expect(validateBody('email_receipt_subject', 'RESIT {{resit}} - SYRIA CARE')).toBe('');
+  });
+});

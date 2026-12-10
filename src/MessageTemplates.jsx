@@ -36,7 +36,7 @@ function Editor({ def, saved, canEdit, onSaved, onNotify }) {
     </div>
     <div className="mt-3 grid gap-4 lg:grid-cols-2">
       <div>
-        <textarea ref={ref} aria-label={`Ayat ${def.label}`} className="input min-h-[190px] font-mono text-[13px] leading-relaxed" value={text} onChange={e => setText(e.target.value)} readOnly={!canEdit} />
+        <textarea ref={ref} aria-label={`Ayat ${def.label}`} className={`input font-mono text-[13px] leading-relaxed ${def.single ? 'min-h-[64px]' : def.channel === 'email' ? 'min-h-[110px]' : 'min-h-[190px]'}`} value={text} onChange={e => setText(e.target.value)} readOnly={!canEdit} />
         <p className="mt-2 text-[11px] text-slate-500">Klik untuk masukkan:</p>
         <div className="mt-1 flex flex-wrap gap-1.5">{def.vars.map(v => <button key={v.id} type="button" disabled={!canEdit} onClick={() => insert(v.id)} title={`${v.label}${v.required ? ' (wajib)' : ''}`} className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[11px] text-teal-700 hover:bg-teal-50 disabled:opacity-60">{`{{${v.id}}}`}{v.required && <span className="text-rose-500"> *</span>}</button>)}</div>
         <ul className="mt-2 space-y-0.5 text-[11px] text-slate-400">{def.vars.map(v => <li key={v.id}><span className="font-mono">{`{{${v.id}}}`}</span> = {v.label}</li>)}</ul>
@@ -44,7 +44,7 @@ function Editor({ def, saved, canEdit, onSaved, onNotify }) {
       </div>
       <div>
         <p className="text-xs font-semibold text-slate-600">Pratonton (contoh data)</p>
-        <div className="mt-1.5 whitespace-pre-wrap rounded-xl bg-emerald-50 p-3 text-[13px] leading-relaxed text-slate-700" aria-label={`Pratonton ${def.label}`}>{preview}</div>
+        <div className={`mt-1.5 whitespace-pre-wrap rounded-xl p-3 ${def.channel === 'email' ? 'border border-slate-200 bg-white' : 'bg-emerald-50'} text-[13px] leading-relaxed text-slate-700`} aria-label={`Pratonton ${def.label}`}>{preview}</div>
         <p className="mt-1 text-right text-[11px] text-slate-400">{text.length}/{MAX_BODY}</p>
       </div>
     </div>
@@ -69,11 +69,11 @@ export default function MessageTemplates({ canEdit = false, onNotify }) {
   useEffect(() => { reload(); }, []);
 
   return <div className="fade-in space-y-5">
-    <div><p className="eyebrow mb-2 text-teal-600">Pentadbiran</p><h1 className="text-2xl font-bold sm:text-[28px]">Ayat Notifikasi</h1><p className="mt-1.5 text-sm text-slate-500">Ubah ayat mesej WhatsApp yang dihantar oleh sistem. Perubahan terpakai pada mesej seterusnya. Pautan dan tempat letak <span className="font-mono">{'{{…}}'}</span> diisi sistem secara automatik.</p></div>
+    <div><p className="eyebrow mb-2 text-teal-600">Pentadbiran</p><h1 className="text-2xl font-bold sm:text-[28px]">Ayat Notifikasi</h1><p className="mt-1.5 text-sm text-slate-500">Ubah ayat mesej WhatsApp dan emel yang dihantar oleh sistem. Perubahan terpakai pada mesej seterusnya. Pautan dan tempat letak <span className="font-mono">{'{{…}}'}</span> diisi sistem secara automatik.</p></div>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs text-rose-600">Ayat tidak dapat dimuatkan: {error}</p>}
     {!canEdit && <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Hanya admin utama boleh mengubah ayat.</p>}
     {saved === null && !error ? <p role="status" className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={15} className="animate-spin" />Memuatkan…</p>
-      : MESSAGE_DEFS.map(def => <Editor key={`${def.key}:${saved?.[def.key]?.updated_at ?? 'default'}`} def={def} saved={saved?.[def.key]} canEdit={canEdit} onSaved={reload} onNotify={onNotify} />)}
-    <p className="text-[11px] leading-relaxed text-slate-400">Emel (jemputan, kod log masuk, peringatan emel) mempunyai reka bentuk tetap dan tidak boleh diubah di sini. Mesej yang dihantar secara manual melalui WhatsApp Web juga tidak terjejas.</p>
+      : [['WhatsApp', MESSAGE_DEFS.filter(d => !d.channel)], ['Emel', MESSAGE_DEFS.filter(d => d.channel === 'email')]].map(([title, defs]) => <div key={title} className="space-y-5"><h2 className="pt-2 text-lg font-bold text-slate-800">{title}</h2>{title === 'Emel' && <p className="-mt-3 text-xs text-slate-500">Hanya subjek dan perenggan pembuka/penutup boleh diubah. Butang, jadual dan pautan emel kekal tetap supaya emel tidak rosak.</p>}{defs.map(def => <Editor key={`${def.key}:${saved?.[def.key]?.updated_at ?? 'default'}`} def={def} saved={saved?.[def.key]} canEdit={canEdit} onSaved={reload} onNotify={onNotify} />)}</div>)}
+    <p className="text-[11px] leading-relaxed text-slate-400">Emel jemputan, set semula kata laluan dan kod log masuk mempunyai ayat tetap dan tidak boleh diubah di sini. Mesej yang dihantar secara manual melalui WhatsApp Web juga tidak terjejas.</p>
   </div>;
 }
