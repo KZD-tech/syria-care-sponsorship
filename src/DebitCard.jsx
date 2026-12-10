@@ -39,7 +39,10 @@ export default function DebitCard({ debit, onStart, showEmpty = false }) {
 
   return <section className="overflow-hidden rounded-2xl border border-[#135d6f] bg-white shadow-lg shadow-teal-900/10 ring-4 ring-teal-100" aria-label="Potongan bulanan automatik">
     <div className="bg-gradient-to-br from-[#135d6f] to-[#0e4655] p-5 text-white sm:p-6">
-      <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide"><Sparkles size={12} aria-hidden="true" />Paling mudah</span>
+      <div className="flex items-center justify-between gap-3">
+        <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide"><Sparkles size={12} aria-hidden="true" />Paling mudah</span>
+        <span className="rounded-lg bg-white px-2.5 py-1.5"><img src="/directdebit-logo.png" alt="DirectDebit" width="980" height="200" className="h-5 w-auto sm:h-6" /></span>
+      </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3">
           <CalendarClock size={26} className="mt-0.5 shrink-0 text-teal-100" aria-hidden="true" />
@@ -47,6 +50,10 @@ export default function DebitCard({ debit, onStart, showEmpty = false }) {
         </div>
         <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="inline-flex w-full items-center justify-center rounded-xl bg-white px-6 py-3 text-sm font-bold text-[#135d6f] shadow-md transition hover:bg-teal-50 sm:w-auto">{open ? 'Tutup' : 'Daftar'}</button>
       </div>
+    </div>
+    <div className="border-t border-teal-100 bg-slate-50/60 px-5 py-3.5 sm:px-6">
+      <p className="text-[11px] font-semibold text-slate-500">Menyokong bank-bank utama di Malaysia</p>
+      <img src="/bank-logos.png" alt="Logo bank yang menyokong DirectDebit, termasuk Maybank, CIMB, Bank Islam, RHB, Public Bank, AmBank, Bank Rakyat dan BSN" width="641" height="267" loading="lazy" className="mt-2 h-auto w-full max-w-md" />
     </div>
     {open && <div className="space-y-3 p-4 sm:p-5">
       <ul className="divide-y divide-slate-100 text-sm">
