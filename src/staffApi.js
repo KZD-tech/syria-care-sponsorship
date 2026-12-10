@@ -1,4 +1,5 @@
 // Staff invitations, sent by the `invite-staff` server function (super admin only).
+import { malayMessage } from './malayError';
 import { callFunction } from './functionsApi';
 import { supabase } from './supabase';
 
@@ -28,6 +29,6 @@ export const removeStaff = userId => call('remove', { user_id: userId });
 /** { [user_id]: { email, accepted } } for the staff list. */
 export async function loadStaffStatus() {
   const { data, error } = await supabase.rpc('staff_login_status');
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(malayMessage(error));
   return Object.fromEntries((data || []).map(r => [r.user_id, { email: r.email || '', accepted: Boolean(r.accepted) }]));
 }

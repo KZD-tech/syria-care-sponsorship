@@ -1,5 +1,6 @@
 // Loads the workspace from Supabase and maps rows to the shapes the UI already uses.
 // Row Level Security decides what each signed-in user can read.
+import { malayMessage } from './malayError';
 import { supabase } from './supabase';
 import { TODAY, addMonths } from './domain';
 import { attachConsents } from './consent';
@@ -20,12 +21,12 @@ const PAGE = 1000;
 async function fetchAll(table, columns, order) {
   const page = (from, options) => supabase.from(table).select(columns, options).order(order).range(from, from + PAGE - 1);
   const first = await page(0, { count: 'exact' });
-  if (first.error) throw new Error(`${table}: ${first.error.message}`);
+  if (first.error) throw new Error(`${table}: ${malayMessage(first.error)}`);
   const pages = Math.ceil((first.count ?? first.data.length) / PAGE);
   const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => page((i + 1) * PAGE)));
   const rows = [...first.data];
   rest.forEach(result => {
-    if (result.error) throw new Error(`${table}: ${result.error.message}`);
+    if (result.error) throw new Error(`${table}: ${malayMessage(result.error)}`);
     rows.push(...result.data);
   });
   return rows;
@@ -166,7 +167,7 @@ export function expandLedger(groups) {
 
 async function loadLedger() {
   const { data, error } = await supabase.rpc('payment_ledger');
-  if (error) throw new Error(`payments: ${error.message}`);
+  if (error) throw new Error(`payments: ${malayMessage(error)}`);
   return expandLedger(data);
 }
 
