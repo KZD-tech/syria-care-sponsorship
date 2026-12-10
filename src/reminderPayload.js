@@ -14,15 +14,15 @@ const clean = text => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 20
 export const REMINDER_TEMPLATES = {
   payment_reminder: {
     params: ['Nama penaja', 'Bulan dan tahun', 'Nama anak tajaan', 'Jumlah'],
-    body: 'Assalamualaikum {{1}}. Peringatan mesra untuk sumbangan tajaan bulan {{2}} bagi {{3}} sebanyak {{4}}. Jika sudah membuat bayaran, sila kongsikan bukti bayaran. Terima kasih atas sokongan anda. Syria Care',
+    body: 'Assalamualaikum {{1}},\n\nPeringatan mesra untuk sumbangan tajaan bulan {{2}}:\n\nAnak tajaan: {{3}}\nJumlah: {{4}}\n\nJika sudah membuat bayaran, sila kongsikan bukti bayaran.\n\nTerima kasih atas sokongan anda.\nSyria Care',
   },
   contract_renewal: {
     params: ['Nama penaja', 'Nama anak tajaan', 'Tarikh tamat'],
-    body: 'Assalamualaikum {{1}}. Tempoh tajaan {{2}} akan tamat pada {{3}}. Adakah tuan/puan bersetuju untuk menyambung tajaan dengan kontrak baharu? Sila balas SETUJU atau TIDAK. Syria Care',
+    body: 'Assalamualaikum {{1}},\n\nTempoh tajaan {{2}} akan tamat pada {{3}}.\n\nAdakah tuan/puan bersetuju untuk menyambung tajaan dengan kontrak baharu?\nSila balas SETUJU atau TIDAK.\n\nSyria Care',
   },
   autodebit_renewal: {
     params: ['Nama penaja', 'Nama anak tajaan', 'Tarikh tamat'],
-    body: 'Assalamualaikum {{1}}. Tajaan {{2}} dibayar melalui potongan automatik dan tamat pada {{3}}. Bagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat, sila balas SETUJU jika ingin menyambung atau TIDAK jika tidak menyambung. Syria Care',
+    body: 'Assalamualaikum {{1}},\n\nTajaan {{2}} dibayar melalui potongan automatik dan tamat pada {{3}}.\n\nBagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat, sila balas SETUJU jika ingin menyambung atau TIDAK jika tidak menyambung.\n\nSyria Care',
   },
 };
 
