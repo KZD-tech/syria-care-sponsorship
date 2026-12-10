@@ -51,10 +51,6 @@ export default function DebitCard({ debit, onStart, showEmpty = false }) {
         <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="inline-flex w-full items-center justify-center rounded-xl bg-white px-6 py-3 text-sm font-bold text-[#135d6f] shadow-md transition hover:bg-teal-50 sm:w-auto">{open ? 'Tutup' : 'Daftar'}</button>
       </div>
     </div>
-    <div className="border-t border-teal-100 bg-slate-50/60 px-5 py-3.5 sm:px-6">
-      <p className="text-[11px] font-semibold text-slate-500">Menyokong bank-bank utama di Malaysia</p>
-      <img src="/bank-logos.png" alt="Logo bank yang menyokong DirectDebit, termasuk Maybank, CIMB, Bank Islam, RHB, Public Bank, AmBank, Bank Rakyat dan BSN" width="641" height="267" loading="lazy" className="mt-2 h-auto w-full max-w-md" />
-    </div>
     {open && <div className="space-y-3 p-4 sm:p-5">
       <ul className="divide-y divide-slate-100 text-sm">
         {(debit.children || []).map(c => <li key={c.code || c.name} className="flex justify-between gap-3 py-1.5"><span className="text-slate-700">{c.name}</span><span className="font-semibold text-slate-800">{rm(c.amount)}</span></li>)}

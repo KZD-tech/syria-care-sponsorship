@@ -63,7 +63,11 @@ export default function PayPanel({ due, onPay }) {
           </label>)}
         </div>
       </fieldset>
-      : <p className="card p-4 text-xs leading-relaxed text-slate-600 sm:p-5">Bayar melalui <strong>{PAY_CHANNELS[0].label}</strong>: {PAY_CHANNELS[0].hint}.</p>}
+      : <div className="card p-4 sm:p-5">
+        <p className="text-xs leading-relaxed text-slate-600">Bayar melalui <strong>{PAY_CHANNELS[0].label}</strong>: {PAY_CHANNELS[0].hint}.</p>
+        <p className="mt-3 text-[11px] font-semibold text-slate-500">Bank yang disokong</p>
+        <img src="/bank-logos.png" alt="Logo bank yang menyokong FPX, termasuk Maybank, CIMB, Bank Islam, RHB, Public Bank, AmBank, Bank Rakyat dan BSN" width="641" height="267" loading="lazy" className="mt-2 h-auto w-full max-w-md" />
+      </div>}
 
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs leading-relaxed text-rose-600">{error}</p>}
 
