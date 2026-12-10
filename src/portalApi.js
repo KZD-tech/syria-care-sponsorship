@@ -1,4 +1,5 @@
 // Sponsor portal access, managed by Syria Care staff. The invitation itself is sent by the `invite-sponsor` server function.
+import { malayMessage } from './malayError';
 import { callFunction } from './functionsApi';
 import { supabase } from './supabase';
 
@@ -26,7 +27,7 @@ export function portalState({ linked, lastSignInAt, banned } = {}) {
 
 export async function loadPortalStatus(sponsorId) {
   const { data, error } = await supabase.rpc('sponsor_portal_status');
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(malayMessage(error));
   const row = (data || []).find(r => r.sponsor_id === sponsorId);
   return row ? { linked: row.linked, invitedAt: row.invited_at, lastSignInAt: row.last_sign_in_at, banned: row.banned } : {};
 }

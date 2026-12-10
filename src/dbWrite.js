@@ -1,5 +1,6 @@
 // Writes from the app to Supabase. Every write is checked by Row Level Security on the server;
 // these helpers only map UI objects to table rows and turn database errors into clear messages.
+import { malayMessage } from './malayError';
 import { supabase } from './supabase';
 import { canonicalMode } from './orphanFilters';
 import { LINK_DAYS, consentSnapshot } from './consent';
@@ -27,7 +28,7 @@ export function friendlyError(error) {
   if (code === '23503') return new Error('NGO ini masih dipautkan kepada anak yatim dan tidak boleh dipadam.');
   if (code === '42501' || code === 'PGRST116') return new Error('Anda tiada kebenaran untuk membuat perubahan ini.');
   if (code === '23514' || code === '22P02' || code === '22007') return new Error('Sebahagian maklumat tidak sah. Semak semula borang.');
-  return new Error(error?.message || 'Ralat tidak diketahui.');
+  return new Error(malayMessage(error));
 }
 
 async function run(query) {
@@ -151,7 +152,7 @@ export async function uploadProof(file) {
   if (!id) throw new Error('Pelayar ini tidak menyokong muat naik fail dengan selamat.');
   const path = `proofs/${id}.${pdf ? 'pdf' : 'jpg'}`;
   const { error } = await supabase.storage.from(PROOF_BUCKET).upload(path, body, { contentType: pdf ? 'application/pdf' : 'image/jpeg', upsert: false });
-  if (error) throw new Error(`Bukti gagal dimuat naik: ${error.message}`);
+  if (error) throw new Error(`Bukti gagal dimuat naik: ${malayMessage(error)}`);
   return path;
 }
 
@@ -252,7 +253,7 @@ export async function insertReportRecord({ orphan, content, userId, files = [] }
       const blob = await compressPhoto(file);
       const path = `${folder}/${i + 1}.jpg`;
       const { error } = await supabase.storage.from(REPORT_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false });
-      if (error) throw new Error(`Gambar ${i + 1} gagal dimuat naik: ${error.message}`);
+      if (error) throw new Error(`Gambar ${i + 1} gagal dimuat naik: ${malayMessage(error)}`);
       photos.push(path);
     }
     const saved = await run(supabase.from('development_reports').insert({
@@ -304,7 +305,7 @@ export async function deleteNgoRecord(ngo) {
 /** These functions raise readable (Malay) messages themselves, so the generic error mapping is skipped. */
 async function rpcMessage(name, args) {
   const { data, error } = await supabase.rpc(name, args);
-  if (error) throw new Error(error.message || 'Ralat tidak diketahui.');
+  if (error) throw new Error(malayMessage(error));
   return data;
 }
 
