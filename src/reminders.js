@@ -106,7 +106,7 @@ export function sponsorReminderMessage(group, today = TODAY, { renewalLink = '',
     lines.push('', `Ini peringatan mesra untuk sumbangan tajaan bulan ${month}:`);
     unpaid.forEach(r => lines.push(`• ${r.orphan.name} (${r.orphan.id}): ${rm(r.amount)}`));
     if (unpaid.length > 1) lines.push(`Jumlah: ${rm(unpaid.reduce((s, r) => s + Number(r.amount || 0), 0))}`);
-    if (payLink) lines.push('', 'Bayar dalam talian (FPX, DuitNow atau kad):', payLink);
+    if (payLink) lines.push('', 'Bayar dalam talian (FPX):', payLink);
     lines.push('', `Jika sudah membuat pembayaran, mohon kongsikan bukti pembayaran melalui WhatsApp ${REMINDER_CONTACT.whatsapp} atau emel ${REMINDER_CONTACT.email}. Abaikan mesej ini jika bayaran telah dimaklumkan.`);
   }
   const upcoming = ending.filter(r => !r.ended);

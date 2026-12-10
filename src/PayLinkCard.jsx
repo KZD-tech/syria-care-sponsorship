@@ -24,7 +24,7 @@ export default function PayLinkCard({ sponsor, canWrite, onCreate, onWhatsapp, w
   };
   const copy = async () => { try { await navigator.clipboard.writeText(state.link); setState(s => ({ ...s, copied: true })); } catch { /* the field below can be copied by hand */ } };
   const phone = normalizePhone(sponsor.phone);
-  const message = `Assalamualaikum ${sponsor.name}, berikut pautan untuk membayar tajaan anak yatim secara dalam talian (FPX, DuitNow atau kad): ${state.link}`;
+  const message = `Assalamualaikum ${sponsor.name}, berikut pautan untuk membayar tajaan anak yatim secara dalam talian (FPX): ${state.link}`;
   return <section className="card p-5" aria-label="Pautan bayaran dalam talian">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex items-start gap-3"><CreditCard size={20} className="mt-0.5 text-[#135d6f]" /><div><h2 className="text-sm font-bold text-slate-800">Pautan bayaran dalam talian</h2><p className="mt-0.5 text-xs leading-relaxed text-slate-500">Penaja membayar bulan yang belum dijelaskan melalui Bayarcash. Pautan sah 30 hari dan menggantikan pautan lama.</p></div></div>

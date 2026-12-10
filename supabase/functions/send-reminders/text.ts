@@ -8,7 +8,7 @@ export const BODIES: Record<string, string> = {
   autodebit_renewal: 'Assalamualaikum {{1}},\n\nTajaan {{2}} dibayar melalui potongan automatik dan tamat pada {{3}}.\n\nBagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat, sila balas SETUJU jika ingin menyambung atau TIDAK jika tidak menyambung.\n\nSyria Care',
 };
 
-const LINK_LABEL: Record<string, string> = { payment_reminder: 'Bayar dalam talian (FPX, DuitNow atau kad):', contract_renewal: 'Jawab di sini:', autodebit_renewal: 'Jawab di sini:' };
+const LINK_LABEL: Record<string, string> = { payment_reminder: 'Bayar dalam talian (FPX):', contract_renewal: 'Jawab di sini:', autodebit_renewal: 'Jawab di sini:' };
 
 /** Which link a template may carry, and its address shape. Anything else is refused. */
 export const LINK_PATTERN: Record<string, RegExp> = {

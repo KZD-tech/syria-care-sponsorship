@@ -3,11 +3,9 @@
 export const PAY_TOKEN = /^[0-9a-f]{64}$/;
 export const payLink = (token, origin) => `${origin}/bayar/${token}`;
 
-/** Channels offered at checkout (Bayarcash payment_channel ids). Must match CHANNELS in supabase/functions/bayarcash/core.ts. */
+/** Channels offered at checkout (Bayarcash payment_channel ids), a subset of CHANNELS in supabase/functions/bayarcash/core.ts. Only FPX is offered; DuitNow (5) and card (12) stay switched off. */
 export const PAY_CHANNELS = [
   { id: 1, label: 'FPX', hint: 'Perbankan internet (Maybank2u, CIMB Clicks, dan lain-lain)' },
-  { id: 5, label: 'DuitNow', hint: 'Aplikasi bank atau e-dompet' },
-  { id: 12, label: 'Kad', hint: 'Visa, Mastercard atau MyDebit' },
 ];
 
 const MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];

@@ -264,11 +264,11 @@ function reminderEmail(d, brand = BRAND) {
   const lines = [`Assalamualaikum ${name},`, "", intro];
   if (payments.length) {
     body += h2(`Sumbangan tajaan ${month}`) + table(["Anak tajaan", "Jumlah"], payments.map((r) => [`${esc(clean(r.name))} <span style="color:${MUTED};font-size:12px;">${esc(clean(r.code, 30))}</span>${r.state === "overdue" ? ` <span style="color:#b42318;font-size:11px;font-weight:700;">TERTUNGGAK</span>` : ""}`, esc(rm(r.amount))]), { total: payments.length > 1 ? ["Jumlah", rm(total)] : void 0 });
-    if (d.payLink) body += `<div style="margin:6px 0 10px;">${button({ label: "Bayar dalam talian", href: d.payLink })}</div><p style="margin:0 0 14px;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">Bayar melalui FPX, DuitNow atau kad. Selamat, dan tidak perlu log masuk.</p>`;
+    if (d.payLink) body += `<div style="margin:6px 0 10px;">${button({ label: "Bayar dalam talian", href: d.payLink })}</div><p style="margin:0 0 14px;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">Bayar melalui FPX. Selamat, dan tidak perlu log masuk.</p>`;
     body += p(para(proof));
     lines.push("", `Sumbangan tajaan ${month}:`, ...payments.map((r) => `- ${clean(r.name)} (${clean(r.code, 30)}): ${rm(r.amount)}${r.state === "overdue" ? " [tertunggak]" : ""}`));
     if (payments.length > 1) lines.push(`Jumlah: ${rm(total)}`);
-    if (d.payLink) lines.push("", "Bayar dalam talian (FPX, DuitNow atau kad):", d.payLink);
+    if (d.payLink) lines.push("", "Bayar dalam talian (FPX):", d.payLink);
     lines.push("", proof);
   }
   const answer = (word) => `https://wa.me/${brand.whatsapp}?text=${encodeURIComponent(`${word} - ${name}`)}`;
