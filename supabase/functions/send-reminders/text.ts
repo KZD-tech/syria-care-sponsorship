@@ -8,7 +8,7 @@ export const BODIES: Record<string, string> = {
   autodebit_renewal: 'Assalamualaikum {{1}}. Tajaan {{2}} dibayar melalui potongan automatik dan tamat pada {{3}}. Bagi memastikan tiada potongan dibuat selepas tempoh tajaan tamat, sila balas SETUJU jika ingin menyambung atau TIDAK jika tidak menyambung. Syria Care Malaysia',
 };
 
-const LINK_LABEL: Record<string, string> = { payment_reminder: 'Bayar dalam talian: ', contract_renewal: 'Jawab di sini: ', autodebit_renewal: 'Jawab di sini: ' };
+const LINK_LABEL: Record<string, string> = { payment_reminder: 'Bayar dalam talian:', contract_renewal: 'Jawab di sini:', autodebit_renewal: 'Jawab di sini:' };
 
 /** Which link a template may carry, and its address shape. Anything else is refused. */
 export const LINK_PATTERN: Record<string, RegExp> = {
@@ -30,5 +30,5 @@ export function renderText(template: string, params: string[], link?: string, ov
   const body = custom && !validateBody(template, custom)
     ? fill(custom, Object.fromEntries(ids.map((id, k) => [id, params[k] ?? ''])))
     : (BODIES[template] ?? '').replace(/\{\{(\d)\}\}/g, (_, n) => params[Number(n) - 1] ?? '');
-  return link ? `${body}\n\n${LINK_LABEL[template]}${link}` : body;
+  return link ? `${body}\n\n${LINK_LABEL[template]}\n${link}` : body;
 }

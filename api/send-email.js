@@ -106,7 +106,7 @@ function reminderEmail(d, brand = BRAND) {
     body += p(`Jika sudah membuat pembayaran, mohon kongsikan bukti pembayaran melalui WhatsApp ${esc(brand.phone)} atau balas emel ini. Abaikan peringatan ini jika bayaran telah dimaklumkan.`);
     lines.push("", `Sumbangan tajaan ${month}:`, ...payments.map((r) => `- ${clean(r.name)} (${clean(r.code, 30)}): ${rm(r.amount)}${r.state === "overdue" ? " [tertunggak]" : ""}`));
     if (payments.length > 1) lines.push(`Jumlah: ${rm(total)}`);
-    if (d.payLink) lines.push("", `Bayar dalam talian (FPX, DuitNow atau kad): ${d.payLink}`);
+    if (d.payLink) lines.push("", "Bayar dalam talian (FPX, DuitNow atau kad):", d.payLink);
     lines.push("", `Jika sudah membuat pembayaran, mohon kongsikan bukti melalui WhatsApp ${brand.phone} atau balas emel ini.`);
   }
   const answer = (word) => `https://wa.me/${brand.whatsapp}?text=${encodeURIComponent(`${word} - ${name}`)}`;
@@ -123,11 +123,11 @@ function reminderEmail(d, brand = BRAND) {
       body += p("Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Tekan butang di bawah untuk menjawab. Ia mengambil masa kurang dari satu minit dan tidak perlu log masuk.");
       body += `<div style="margin:6px 0 10px;">${button({ label: "Jawab: sambung atau tidak", href: d.renewalLink })}</div>`;
       body += `<p style="margin:0 0 14px;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">Lebih mudah melalui WhatsApp? <a href="${esc(answer("SETUJU"))}" style="color:${TEAL};">Balas SETUJU</a> atau <a href="${esc(answer("TIDAK"))}" style="color:${TEAL};">balas TIDAK</a>.</p>`;
-      lines.push("", "Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Sila jawab (kurang dari satu minit, tanpa log masuk):", d.renewalLink, `Atau balas SETUJU atau TIDAK melalui WhatsApp: https://wa.me/${brand.whatsapp}`);
+      lines.push("", "Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Sila jawab (kurang dari satu minit, tanpa log masuk):", d.renewalLink, "", "Atau balas SETUJU atau TIDAK melalui WhatsApp:", `https://wa.me/${brand.whatsapp}`);
     } else {
       body += p("Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Tekan satu butang di bawah, atau balas emel ini.");
       body += `<div style="margin:6px 0 14px;">${button({ label: "Setuju, sambung tajaan", href: answer("SETUJU") })}${button({ label: "Tidak menyambung", href: answer("TIDAK"), tone: "quiet" })}</div>`;
-      lines.push("", "Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Balas SETUJU atau TIDAK.", `WhatsApp: https://wa.me/${brand.whatsapp}`);
+      lines.push("", "Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Balas SETUJU atau TIDAK melalui WhatsApp:", `https://wa.me/${brand.whatsapp}`);
     }
   }
   if (auto.length) {

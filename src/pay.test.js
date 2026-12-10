@@ -49,7 +49,7 @@ describe('pay link in reminders', () => {
   const group = { sponsor: { id: 's', name: 'Ahmad' }, month: '2026-11', items: [{ orphan: { id: 'AY-1', name: 'Danish', endDate: '2027-06-01' }, payment: 'overdue', amount: 300 }] };
 
   it('WhatsApp message carries the link only when there is one', () => {
-    expect(sponsorReminderMessage(group, '2026-12-02', { payLink: `https://app/bayar/${token}` })).toContain(`Bayar dalam talian (FPX, DuitNow atau kad): https://app/bayar/${token}`);
+    expect(sponsorReminderMessage(group, '2026-12-02', { payLink: `https://app/bayar/${token}` })).toContain(`Bayar dalam talian (FPX, DuitNow atau kad):\nhttps://app/bayar/${token}`);
     expect(sponsorReminderMessage(group, '2026-12-02')).not.toContain('Bayar dalam talian');
   });
 

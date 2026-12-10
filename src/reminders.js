@@ -100,7 +100,7 @@ export function sponsorReminderMessage(group, today = TODAY, { renewalLink = '',
     lines.push('', `Ini peringatan mesra untuk sumbangan tajaan bulan ${month}:`);
     unpaid.forEach(r => lines.push(`• ${r.orphan.name} (${r.orphan.id}): ${rm(r.amount)}`));
     if (unpaid.length > 1) lines.push(`Jumlah: ${rm(unpaid.reduce((s, r) => s + Number(r.amount || 0), 0))}`);
-    if (payLink) lines.push('', `Bayar dalam talian (FPX, DuitNow atau kad): ${payLink}`);
+    if (payLink) lines.push('', 'Bayar dalam talian (FPX, DuitNow atau kad):', payLink);
     lines.push('', `Jika sudah membuat pembayaran, mohon kongsikan bukti pembayaran melalui WhatsApp ${REMINDER_CONTACT.whatsapp} atau emel ${REMINDER_CONTACT.email}. Abaikan mesej ini jika bayaran telah dimaklumkan.`);
   }
   const upcoming = ending.filter(r => !r.ended);
@@ -108,7 +108,8 @@ export function sponsorReminderMessage(group, today = TODAY, { renewalLink = '',
   if (upcoming.length) {
     lines.push('', 'Tempoh tajaan berikut akan tamat tidak lama lagi:');
     upcoming.forEach(r => lines.push(`• ${r.orphan.name} (${r.orphan.id}): tamat ${longDate(r.orphan.endDate)}`));
-    lines.push('', renewalLink ? `Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Sila jawab melalui pautan ini (kurang dari satu minit): ${renewalLink}` : 'Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Mohon maklumkan keputusan tuan/puan: SETUJU atau TIDAK.');
+    if (renewalLink) lines.push('', 'Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Sila jawab melalui pautan ini (kurang dari satu minit):', renewalLink);
+    else lines.push('', 'Adakah tuan/puan bersetuju untuk menyambung tajaan ini dengan kontrak baharu? Mohon maklumkan keputusan tuan/puan: SETUJU atau TIDAK.');
     const auto = upcoming.filter(r => r.autoDebit);
     if (auto.length) {
       const first = auto.map(r => r.orphan.endDate).sort()[0];
