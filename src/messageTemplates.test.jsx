@@ -59,6 +59,7 @@ describe('sending uses the override', () => {
 describe('MessageTemplates page', () => {
   it('previews with sample data and saves a valid change', async () => {
     render(<MessageTemplates canEdit />);
+    fireEvent.click(await screen.findByText('Pautan bayar'));
     const box = await screen.findByLabelText('Ayat Pautan bayar');
     fireEvent.change(box, { target: { value: 'Salam {{sponsor}}, klik {{pautan}} ya' } });
     expect(screen.getByLabelText('Pratonton Pautan bayar').textContent).toContain('Salam Puan Aminah, klik https://');
@@ -68,12 +69,23 @@ describe('MessageTemplates page', () => {
   });
   it('blocks saving when a required placeholder is missing', async () => {
     render(<MessageTemplates canEdit />);
+    fireEvent.click(await screen.findByText('Pautan bayar'));
     fireEvent.change(await screen.findByLabelText('Ayat Pautan bayar'), { target: { value: 'Salam tanpa pautan langsung' } });
     expect((await screen.findAllByRole('alert'))[0].textContent).toMatch(/pautan/);
     expect(screen.getByRole('region', { name: 'Pautan bayar' }).querySelector('button.btn-primary').disabled).toBe(true);
   });
   it('is read-only without permission', async () => {
     render(<MessageTemplates canEdit={false} />);
+    fireEvent.click(await screen.findByText('Pautan bayar'));
     expect((await screen.findByLabelText('Ayat Pautan bayar')).readOnly).toBe(true);
+  });
+  it('has an Emel tab beside WhatsApp, showing one message at a time', async () => {
+    render(<MessageTemplates canEdit />);
+    expect(await screen.findByRole('tab', { name: 'WhatsApp' })).toBeTruthy();
+    expect(screen.queryByText('Emel resit: subjek')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Emel' }));
+    fireEvent.click(await screen.findByText('Emel resit: subjek'));
+    expect(await screen.findByLabelText('Ayat Emel resit: subjek')).toBeTruthy();
+    expect(screen.queryByLabelText('Ayat Emel peringatan: subjek')).toBeNull();
   });
 });

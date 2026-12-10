@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Loader2, RotateCcw } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Loader2, RotateCcw } from 'lucide-react';
 import { MESSAGE_DEFS, MAX_BODY, fill, validateBody } from '../supabase/functions/_shared/messageDefs.ts';
 import { loadMessageTemplates, resetMessageTemplate, saveMessageTemplate } from './messageTemplatesApi';
 
@@ -61,19 +61,38 @@ function Editor({ def, saved, canEdit, onSaved, onNotify }) {
   </section>;
 }
 
-/** Super admin: edit the wording of every WhatsApp message the system sends. */
+/** Super admin: edit the wording of the WhatsApp messages and emails the system sends (one tab each, one message open at a time). */
 export default function MessageTemplates({ canEdit = false, onNotify }) {
   const [saved, setSaved] = useState(null);
   const [error, setError] = useState('');
+  const [tab, setTab] = useState('whatsapp');
+  const [open, setOpen] = useState(null);
   const reload = async () => { try { setSaved(await loadMessageTemplates()); setError(''); } catch (e) { setError(e.message); } };
   useEffect(() => { reload(); }, []);
 
+  const tabs = [['whatsapp', 'WhatsApp', MESSAGE_DEFS.filter(d => !d.channel)], ['email', 'Emel', MESSAGE_DEFS.filter(d => d.channel === 'email')]];
+  const defs = tabs.find(t => t[0] === tab)[2];
+
   return <div className="fade-in space-y-5">
-    <div><p className="eyebrow mb-2 text-teal-600">Pentadbiran</p><h1 className="text-2xl font-bold sm:text-[28px]">Ayat Notifikasi</h1><p className="mt-1.5 text-sm text-slate-500">Ubah ayat mesej WhatsApp dan emel yang dihantar oleh sistem. Perubahan terpakai pada mesej seterusnya. Pautan dan tempat letak <span className="font-mono">{'{{…}}'}</span> diisi sistem secara automatik.</p></div>
+    <div><p className="eyebrow mb-2 text-teal-600">Pentadbiran</p><h1 className="text-2xl font-bold sm:text-[28px]">Ayat Notifikasi</h1><p className="mt-1.5 text-sm text-slate-500">Ubah ayat mesej WhatsApp dan emel yang dihantar oleh sistem. Perubahan terpakai pada mesej seterusnya.</p></div>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs text-rose-600">Ayat tidak dapat dimuatkan: {error}</p>}
     {!canEdit && <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Hanya admin utama boleh mengubah ayat.</p>}
+    <div role="tablist" aria-label="Jenis mesej" className="flex gap-1 border-b border-slate-200">
+      {tabs.map(([id, label]) => <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => { setTab(id); setOpen(null); }} className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${tab === id ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>{label}</button>)}
+    </div>
     {saved === null && !error ? <p role="status" className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={15} className="animate-spin" />Memuatkan…</p>
-      : [['WhatsApp', MESSAGE_DEFS.filter(d => !d.channel)], ['Emel', MESSAGE_DEFS.filter(d => d.channel === 'email')]].map(([title, defs]) => <div key={title} className="space-y-5"><h2 className="pt-2 text-lg font-bold text-slate-800">{title}</h2>{title === 'Emel' && <p className="-mt-3 text-xs text-slate-500">Hanya subjek dan perenggan pembuka/penutup boleh diubah. Butang, jadual dan pautan emel kekal tetap supaya emel tidak rosak.</p>}{defs.map(def => <Editor key={`${def.key}:${saved?.[def.key]?.updated_at ?? 'default'}`} def={def} saved={saved?.[def.key]} canEdit={canEdit} onSaved={reload} onNotify={onNotify} />)}</div>)}
+      : <div role="tabpanel" className="space-y-2">
+        {tab === 'email' && <p className="text-xs text-slate-500">Hanya subjek dan perenggan pembuka/penutup boleh diubah. Butang, jadual dan pautan emel kekal tetap supaya emel tidak rosak.</p>}
+        {defs.map(def => open === def.key
+          ? <div key={`${def.key}:${saved?.[def.key]?.updated_at ?? 'default'}`}>
+            <button type="button" onClick={() => setOpen(null)} aria-expanded="true" className="mb-1 flex w-full items-center gap-1 text-left text-xs font-semibold text-teal-700"><ChevronDown size={14} />Tutup</button>
+            <Editor def={def} saved={saved?.[def.key]} canEdit={canEdit} onSaved={reload} onNotify={onNotify} />
+          </div>
+          : <button key={def.key} type="button" onClick={() => setOpen(def.key)} aria-expanded="false" className="card flex w-full items-center justify-between gap-3 p-3.5 text-left hover:bg-slate-50 sm:px-5">
+            <span className="min-w-0"><span className="block text-sm font-bold text-slate-800">{def.label}</span><span className="block truncate text-xs text-slate-500">{def.when}</span></span>
+            <span className="flex shrink-0 items-center gap-2"><span className={`status ${saved?.[def.key] ? 'status-active' : 'status-inactive'}`}>{saved?.[def.key] ? 'Diubah suai' : 'Asal'}</span><ChevronRight size={16} className="text-slate-400" /></span>
+          </button>)}
+      </div>}
     <p className="text-[11px] leading-relaxed text-slate-400">Emel jemputan, set semula kata laluan dan kod log masuk mempunyai ayat tetap dan tidak boleh diubah di sini. Mesej yang dihantar secara manual melalui WhatsApp Web juga tidak terjejas.</p>
   </div>;
 }
