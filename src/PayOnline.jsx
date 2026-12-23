@@ -38,12 +38,12 @@ export default function PayOnline() {
   const total = state.due.reduce((s, d) => s + Number(d.amount), 0);
   if (!oneOffEnabled()) return <DebitCard debit={state.debit} onStart={startMandate} />;
   const debitCard = <DebitCard debit={state.debit} onStart={startMandate} />;
-  if (!state.due.length) return <div className="space-y-4"><div className="card flex items-center gap-3 p-4"><CreditCard size={20} className="text-emerald-600" /><p className="text-sm text-slate-600">Tiada bayaran tertunggak. Jazakallahu khairan atas sokongan anda.</p></div>{debitCard}</div>;
-  return <div className="space-y-4"><section className="card p-4 sm:p-5" aria-label="Bayar dalam talian">
+  if (!state.due.length) return <div className="space-y-4">{debitCard}<div className="card flex items-center gap-3 p-4"><CreditCard size={20} className="text-emerald-600" /><p className="text-sm text-slate-600">Tiada bayaran tertunggak. Jazakallahu khairan atas sokongan anda.</p></div></div>;
+  return <div className="space-y-4">{debitCard}<section className="card p-4 sm:p-5" aria-label="Bayar dalam talian">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-start gap-3"><CreditCard size={20} className="mt-0.5 text-[#135d6f]" /><div><h2 className="text-sm font-bold text-slate-800">Bayar dalam talian</h2><p className="mt-0.5 text-xs text-slate-500">{state.due.length} bulan belum dibayar, jumlah {rm(total)}.</p></div></div>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="btn btn-primary">{open ? 'Tutup' : 'Bayar sekarang'}</button>
     </div>
     {open && <div className="mt-4 border-t border-slate-100 pt-4"><PayPanel due={state.due} onPay={pay} /></div>}
-  </section>{debitCard}</div>;
+  </section></div>;
 }

@@ -55,7 +55,7 @@ export default function MasterlistDashboard({ orphans, payments = [], monthlyCou
       <StatTile label="Jumlah keseluruhan" value={stats.total} note="Anak yatim berdaftar" icon={Users} tone={{ bg: '#eef2ff', text: '#4f46e5' }} />
       <StatTile label="Status aktif" value={stats.active} note="Dalam penjagaan & tajaan" icon={UserCheck} tone={{ bg: '#ecfdf5', text: '#047857' }} />
       <StatTile label="Rangkaian NGO" value={stats.ngoCount} note="Rakan kerjasama utama" icon={Handshake} tone={{ bg: '#fff7ed', text: '#c2410c' }} />
-      <StatTile label="Jumlah penyumbang" value={stats.donorCount} note="Individu & organisasi" icon={HandHeart} tone={{ bg: '#fff1f2', text: '#be123c' }} />
+      <StatTile label="Jumlah penaja" value={stats.donorCount} note="Individu & organisasi" icon={HandHeart} tone={{ bg: '#fff1f2', text: '#be123c' }} />
     </div>
 
     <TrendChart title="Trend tajaan bulanan" subtitle={`Bilangan anak ditaja setiap bulan. Garis laporan ialah angka rasmi dan tidak terjejas oleh penapis; garis bayaran mengikut penapis di atas.`}
@@ -69,7 +69,7 @@ export default function MasterlistDashboard({ orphans, payments = [], monthlyCou
     </div>
 
     <div className="card overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5"><p className="text-sm font-semibold">Menampilkan {fmt(view.from)} - {fmt(view.to)} daripada {fmt(rows.length)} rekod</p><p className="text-[11px] text-slate-400">Klik pada baris untuk perincian penuh</p></div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[920px] text-left"><thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400"><tr><th className={th}>Kod / SC</th><th className={th}>Nama anak yatim</th><th className={th}>Jantina / umur</th><th className={th}>NGO</th><th className={th}>Lokasi</th><th className={th}>Penyumbang</th><th className={th}>Status</th><th className={`${th} text-right`}>Tindakan</th></tr></thead>
+      <div className="overflow-x-auto"><table className="w-full min-w-[920px] text-left"><thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400"><tr><th className={th}>Kod / SC</th><th className={th}>Nama anak yatim</th><th className={th}>Jantina / umur</th><th className={th}>NGO</th><th className={th}>Lokasi</th><th className={th}>Penaja</th><th className={th}>Status</th><th className={`${th} text-right`}>Tindakan</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{view.rows.map(o => <tr key={o.id} onClick={() => onSelectOrphan?.(o)} className="cursor-pointer hover:bg-slate-50/70">
           <td className="px-4 py-3 text-xs font-semibold text-slate-700">{o.id}{o.scCode && <p className="mt-0.5 text-[10px] font-normal text-slate-400">{o.scCode}</p>}</td>
           <td className="px-4 py-3 text-sm font-semibold text-slate-800">{o.name}</td>
