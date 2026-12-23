@@ -2,9 +2,10 @@
 // The link comes from Supabase (auth.admin.generateLink: it creates the invited account or the recovery token but sends nothing), and the
 // email carries it. Without RESEND_API_KEY everything falls back to Supabase's mailer, as before.
 import { BRAND, authInviteEmail, authRecoveryEmail, esc, type Rendered } from '../send-email/templates.ts';
+import { APP_ORIGIN } from './origins.ts';
 
 export const resendConfigured = () => Boolean(Deno.env.get('RESEND_API_KEY'));
-const brand = () => ({ ...BRAND, logo: Deno.env.get('EMAIL_LOGO_URL') ?? BRAND.logo });
+const brand = () => ({ ...BRAND, site: APP_ORIGIN, logo: Deno.env.get('EMAIL_LOGO_URL') ?? `${APP_ORIGIN}/syria-care-logo.png` });
 
 type Vars = { url: string; name?: string; sponsor?: boolean; email?: string };
 

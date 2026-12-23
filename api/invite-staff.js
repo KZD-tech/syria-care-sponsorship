@@ -15,11 +15,11 @@ import { createClient } from "@supabase/supabase-js";
 
 // supabase/functions/send-email/templates.ts
 var BRAND = {
-  logo: "https://syria-care-sponsorship.vercel.app/syria-care-logo.png",
+  logo: "https://sponsorship.syriacare.org.my/syria-care-logo.png",
   email: "orphan@syriacare.org.my",
   phone: "011-2100 4807",
   whatsapp: "601121004807",
-  site: "https://syria-care-sponsorship.vercel.app"
+  site: "https://sponsorship.syriacare.org.my"
 };
 var TEAL = "#135d6f";
 var INK = "#17282c";
@@ -83,9 +83,14 @@ function authRecoveryEmail(brand2 = BRAND) {
   return { ...r, html: r.html.replace("Anda menerima emel ini kerana anda penaja anak yatim bersama Syria Care. Balas emel ini jika ada pertanyaan.", "Ada soalan? Balas emel ini atau hubungi kami. Jangan kongsikan pautan di atas kepada sesiapa.") };
 }
 
+// supabase/functions/_shared/origins.ts
+var APP_ORIGIN = (Deno.env.get("APP_ORIGIN") ?? "https://sponsorship.syriacare.org.my").replace(/\/+$/, "");
+var extra = (Deno.env.get("EXTRA_ORIGINS") ?? "").split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean);
+var ALLOWED_ORIGINS = [APP_ORIGIN, ...extra, "http://localhost:5173", "http://localhost:4173"];
+
 // supabase/functions/_shared/authMail.ts
 var resendConfigured = () => Boolean(Deno.env.get("RESEND_API_KEY"));
-var brand = () => ({ ...BRAND, logo: Deno.env.get("EMAIL_LOGO_URL") ?? BRAND.logo });
+var brand = () => ({ ...BRAND, site: APP_ORIGIN, logo: Deno.env.get("EMAIL_LOGO_URL") ?? `${APP_ORIGIN}/syria-care-logo.png` });
 function fillAuth(r, v) {
   const sub = (s, safe) => s.replace(/\{\{ if \.Data\.full_name \}\} \{\{ \.Data\.full_name \}\}\{\{ end \}\}/g, v.name ? ` ${safe(v.name)}` : "").replace(/\{\{ if \.Data\.sponsor_id \}\}([\s\S]*?)\{\{ else \}\}([\s\S]*?)\{\{ end \}\}/g, (_m, a, b) => v.sponsor ? a : b).replace(/\{\{ \.ConfirmationURL \}\}/g, () => safe(v.url)).replace(/\{\{ \.Email \}\}/g, () => safe(v.email ?? ""));
   return { subject: sub(r.subject, (x) => x), html: sub(r.html, esc), text: sub(r.text, (x) => x) };
@@ -133,7 +138,6 @@ async function recoveryByMail(admin, anon, email, redirectTo, sponsor = false) {
 }
 
 // supabase/functions/invite-staff/index.ts
-var ALLOWED_ORIGINS = ["https://syria-care-sponsorship.vercel.app", "http://localhost:5173", "http://localhost:4173"];
 var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 var ROLES = ["admin", "staff", "viewer"];

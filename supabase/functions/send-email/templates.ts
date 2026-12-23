@@ -5,11 +5,11 @@ import { bodyFor, fill } from '../_shared/messageDefs.ts';
 
 export type Brand = { logo: string; email: string; phone: string; whatsapp: string; site: string };
 export const BRAND: Brand = {
-  logo: 'https://syria-care-sponsorship.vercel.app/syria-care-logo.png',
+  logo: 'https://sponsorship.syriacare.org.my/syria-care-logo.png',
   email: 'orphan@syriacare.org.my',
   phone: '011-2100 4807',
   whatsapp: '601121004807',
-  site: 'https://syria-care-sponsorship.vercel.app',
+  site: 'https://sponsorship.syriacare.org.my',
 };
 
 export type Rendered = { subject: string; html: string; text: string };

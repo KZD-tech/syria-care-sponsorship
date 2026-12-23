@@ -17,11 +17,12 @@ Fungsi pelayan (bayaran Bayarcash, emel Resend, WhatsApp Murpati, jemputan penaj
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Pilihan. Jika tiada, fungsi guna `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` yang sedia ada. |
 | `BAYARCASH_TOKEN`, `BAYARCASH_SECRET`, `BAYARCASH_PORTAL_KEY` | Kunci Bayarcash. |
 | `BAYARCASH_ENV` | `sandbox` atau `production`. |
-| `BAYARCASH_CALLBACK_URL` | `https://syria-care-sponsorship.vercel.app/api/bayarcash` |
+| `BAYARCASH_CALLBACK_URL` | `https://sponsorship.syriacare.org.my/api/bayarcash` |
 | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` | Emel Resend (`EMAIL_LOGO_URL` pilihan). |
 | `MURPATI_API_KEY`, `MURPATI_SESSION_ID` | WhatsApp Murpati. |
 | `WA_PROVIDER`, `WA_PHONE_NUMBER_ID`, `WA_ACCESS_TOKEN`, `WA_LANGUAGE` | Hanya jika guna Meta Cloud API. |
-| `APP_ORIGIN` | Pilihan; lalai `https://syria-care-sponsorship.vercel.app`. |
+| `APP_ORIGIN` | Alamat laman (lalai `https://sponsorship.syriacare.org.my`). Semua fungsi mengambil alamat dan senarai asal dibenarkan daripada sini, jadi tukar domain hanya perlu tukar nilai ini. |
+| `EXTRA_ORIGINS` | Pilihan. Alamat lama dipisahkan koma yang masih dibenarkan (contoh `https://syria-care-sponsorship.vercel.app`) selagi pautan lama masih digunakan. |
 | `VITE_ONLINE_PAYMENTS`, `VITE_EMAIL_API`, `VITE_WHATSAPP_API`, `VITE_ONE_OFF_PAYMENTS` | Suis awam untuk butang di laman (bukan rahsia). |
 
 Selepas menukar pembolehubah, **deploy semula** (Redeploy) supaya ia berkesan.
@@ -29,7 +30,7 @@ Selepas menukar pembolehubah, **deploy semula** (Redeploy) supaya ia berkesan.
 ## Langkah pemindahan
 
 1. Masukkan pembolehubah di atas di Vercel, kemudian Redeploy daripada branch yang mengandungi `api/`.
-2. Di portal Bayarcash, tukar URL callback kepada `https://syria-care-sponsorship.vercel.app/api/bayarcash` (dahulu: `.../functions/v1/bayarcash` di Supabase).
+2. Di portal Bayarcash, tukar URL callback kepada `https://sponsorship.syriacare.org.my/api/bayarcash` (dahulu: `.../functions/v1/bayarcash` di Supabase).
 3. Cuba satu penghantaran emel dan satu pendaftaran mandat sandbox.
 4. Apabila yakin, padam rahsia lama di Supabase Edge Functions Secrets dan (pilihan) padam fungsi Edge lama.
 

@@ -8,7 +8,7 @@ import { murpatiConfigured, murpatiReady, murpatiSend } from './murpati.ts';
 import { LINK_PATTERN, renderText } from './text.ts';
 import { loadOverrides } from '../_shared/messageDefs.ts';
 
-const ALLOWED_ORIGINS = ['https://syria-care-sponsorship.vercel.app', 'http://localhost:5173', 'http://localhost:4173'];
+import { ALLOWED_ORIGINS } from '../_shared/origins.ts';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // template name -> number of variables (must match what was approved by Meta; see src/reminderPayload.js)
 const TEMPLATES: Record<string, number> = { payment_reminder: 4, contract_renewal: 3, autodebit_renewal: 3 };

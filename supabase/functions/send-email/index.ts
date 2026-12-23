@@ -8,7 +8,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { loadOverrides } from '../_shared/messageDefs.ts';
 import { BRAND, consentEmail, receiptEmail, reminderEmail, type Rendered } from './templates.ts';
 
-const ALLOWED_ORIGINS = ['https://syria-care-sponsorship.vercel.app', 'http://localhost:5173', 'http://localhost:4173'];
+import { ALLOWED_ORIGINS, APP_ORIGIN } from '../_shared/origins.ts';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const YM = /^\d{4}-\d{2}$/;
@@ -35,7 +35,7 @@ type Attachment = { filename: string; content: string };
 
 /** Validates the browser's data and renders the email. Throws Invalid on anything unexpected. */
 function build(kind: string, sponsor: Sponsor, data: Record<string, unknown>, origin: string | null, attachment: unknown, copy: Record<string, string> = {}): { rendered: Rendered; attachment?: Attachment; log: Record<string, unknown> } {
-  const brand = { ...BRAND, logo: Deno.env.get('EMAIL_LOGO_URL') ?? BRAND.logo };
+  const brand = { ...BRAND, site: APP_ORIGIN, logo: Deno.env.get('EMAIL_LOGO_URL') ?? `${APP_ORIGIN}/syria-care-logo.png` };
   if (kind === 'reminder') {
     const month = str(data.month, 7); if (!YM.test(month)) throw new Invalid('Bulan tidak sah.');
     const payments = list(data.payments).map(r => ({ name: str(r.name), code: str(r.code, 30), amount: num(r.amount), state: r.state === 'overdue' ? 'overdue' as const : 'due' as const }));
