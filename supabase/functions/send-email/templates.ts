@@ -183,6 +183,28 @@ export function consentEmail(d: ConsentData, brand: Brand = BRAND): Rendered {
   return layout({ subject, preheader: `Semak profil ${orphan} dan tandatangan surat persetujuan.`, heading: 'Surat persetujuan tajaan', body, text }, brand);
 }
 
+export type PayLinkData = { sponsorName: string; link: string; purpose: 'bayar' | 'daftar' };
+
+/** The private pay link: either "pay the unpaid months through FPX" or "register monthly Direct Debit". The link is built and checked on the server. */
+export function payLinkEmail(d: PayLinkData, brand: Brand = BRAND): Rendered {
+  const name = clean(d.sponsorName);
+  const daftar = d.purpose === 'daftar';
+  const subject = daftar ? 'JEMPUTAN POTONGAN BULANAN AUTOMATIK (DIRECT DEBIT) - SYRIA CARE' : 'PAUTAN BAYARAN TAJAAN ANAK YATIM - SYRIA CARE';
+  const intro = daftar
+    ? 'Kami menjemput tuan/puan mendaftar potongan bulanan automatik (Direct Debit) bagi tajaan anak yatim. Daftar sekali sahaja, dan jumlah tajaan akan ditolak setiap bulan daripada akaun bank tuan/puan, tanpa perlu membayar secara manual lagi.'
+    : 'Berikut pautan untuk membayar tajaan anak yatim bagi bulan yang belum dijelaskan, secara dalam talian melalui FPX. Anda akan dibawa ke halaman bayaran selamat Bayarcash.';
+  const label = daftar ? 'Daftar potongan bulanan' : 'Bayar sekarang';
+  const body = p(`Assalamualaikum ${esc(name)},`)
+    + p(esc(intro))
+    + `<div style="margin:8px 0 14px;">${button({ label, href: d.link })}</div>`
+    + note('Pautan ini <strong>peribadi</strong> untuk tuan/puan. Jangan kongsikannya kepada orang lain. Syria Care tidak menyimpan maklumat kad atau akaun bank anda.')
+    + p('Jika butang tidak berfungsi, salin pautan ini ke pelayar anda:')
+    + `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:1.5;word-break:break-all;"><a href="${esc(d.link)}" style="color:${TEAL};">${esc(d.link)}</a></p>`
+    + p('Jazakallahu khairan.<br>Syria Care');
+  const text = `Assalamualaikum ${name},\n\n${intro}\n\n${d.link}\n\nPautan ini peribadi untuk tuan/puan. Jangan kongsikannya kepada orang lain.\n\nJazakallahu khairan.`;
+  return layout({ subject, preheader: daftar ? 'Daftar sekali, potongan bulanan automatik.' : 'Bayar tajaan anak yatim secara dalam talian.', heading: daftar ? 'Potongan bulanan automatik' : 'Bayaran tajaan', body, text }, brand);
+}
+
 export type ReceiptData = { sponsorName: string; receiptNo: string; orphanName: string; month: string; amount: number; paidAt?: string; method?: string; reference?: string; attached?: boolean; copy?: Record<string, string> };
 
 export function receiptEmail(d: ReceiptData, brand: Brand = BRAND): Rendered {

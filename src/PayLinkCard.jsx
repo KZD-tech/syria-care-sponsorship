@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Copy, CreditCard, Loader2, MessageCircle } from 'lucide-react';
+import { Copy, CreditCard, Loader2, Mail, MessageCircle } from 'lucide-react';
 import { latestMandate, onlinePaymentsEnabled } from './payApi';
 import { rm } from './pay';
 import { normalizePhone, whatsappLink } from './whatsapp';
 
 /** Admin: make a private pay link for this sponsor from the profile (no need to go through Peringatan), copy it or open it in WhatsApp. */
-export default function PayLinkCard({ sponsor, canWrite, onCreate, onWhatsapp, whatsappEnabled = false }) {
+export default function PayLinkCard({ sponsor, canWrite, onCreate, onWhatsapp, whatsappEnabled = false, onEmail, emailEnabled = false }) {
   const [state, setState] = useState({ busy: false, link: '', error: '', copied: false });
   const [mandate, setMandate] = useState(null);
   const [wa, setWa] = useState({ busy: false, message: '', ok: false });
+  const [mail, setMail] = useState({ busy: false, message: '', ok: false });
   useEffect(() => {
     if (!canWrite || !sponsor?.id) return undefined;
     let stop = false;
@@ -24,6 +25,15 @@ export default function PayLinkCard({ sponsor, canWrite, onCreate, onWhatsapp, w
   };
   const copy = async () => { try { await navigator.clipboard.writeText(state.link); setState(s => ({ ...s, copied: true })); } catch { /* the field below can be copied by hand */ } };
   const phone = normalizePhone(sponsor.phone);
+  const hasEmail = Boolean(String(sponsor.email || '').trim());
+  const sendMail = async purpose => {
+    setMail({ busy: true, message: '', ok: false });
+    try {
+      const r = await onEmail({ sponsor, link: state.link, purpose });
+      const row = r?.results?.[0];
+      setMail({ busy: false, ok: Boolean(r?.configured !== false && row?.ok), message: r?.configured === false ? 'Penghantaran emel belum disambungkan di pelayan.' : row?.ok ? 'Emel dihantar.' : (row?.error || 'Emel tidak dapat dihantar.') });
+    } catch (e) { setMail({ busy: false, message: e.message, ok: false }); }
+  };
   const message = `Assalamualaikum ${sponsor.name}, berikut pautan untuk membayar tajaan anak yatim secara dalam talian (FPX): ${state.link}`;
   return <section className="card p-5" aria-label="Pautan bayaran dalam talian">
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -38,8 +48,10 @@ export default function PayLinkCard({ sponsor, canWrite, onCreate, onWhatsapp, w
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={copy} className="btn btn-light"><Copy size={14} />{state.copied ? 'Disalin' : 'Salin pautan'}</button>
         {phone && whatsappEnabled && onWhatsapp && ['bayar', 'daftar'].map(purpose => <button key={purpose} type="button" disabled={wa.busy} onClick={async () => { setWa({ busy: true, message: '', ok: false }); try { const r = await onWhatsapp({ sponsor, link: state.link, purpose }); setWa({ busy: false, message: r.configured === false ? 'Penghantaran WhatsApp belum disambungkan di pelayan.' : r.ok ? 'Mesej WhatsApp dihantar.' : (r.error || 'Mesej tidak dapat dihantar.'), ok: Boolean(r.ok) }); } catch (e) { setWa({ busy: false, message: e.message, ok: false }); } }} className="btn btn-primary"><MessageCircle size={14} />{purpose === 'daftar' ? 'Hantar jemputan potongan bulanan' : 'Hantar pautan bayar'}</button>)}
+        {hasEmail && emailEnabled && onEmail && ['bayar', 'daftar'].map(purpose => <button key={`mail-${purpose}`} type="button" disabled={mail.busy} onClick={() => sendMail(purpose)} className="btn btn-primary"><Mail size={14} />{purpose === 'daftar' ? 'Emel jemputan potongan bulanan' : 'Emel pautan bayar'}</button>)}
         {phone && <a href={whatsappLink(phone, message)} target="_blank" rel="noreferrer" className="btn btn-light"><MessageCircle size={14} />Hantar melalui WhatsApp</a>}
       </div>
+      {mail.message && <p role={mail.ok ? 'status' : 'alert'} className={`rounded-lg p-3 text-xs ${mail.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}`}>{mail.message}</p>}
       {wa.message && <p role={wa.ok ? 'status' : 'alert'} className={`rounded-lg p-3 text-xs ${wa.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}`}>{wa.message}</p>}
     </div>}
   </section>;

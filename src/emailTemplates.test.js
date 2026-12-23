@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authInviteEmail, authRecoveryEmail, BRAND, consentEmail, esc, longDate, monthName, receiptEmail, reminderEmail, rm } from '../supabase/functions/send-email/templates.ts';
+import { authInviteEmail, authRecoveryEmail, BRAND, consentEmail, esc, longDate, monthName, payLinkEmail, receiptEmail, reminderEmail, rm } from '../supabase/functions/send-email/templates.ts';
 
 describe('email helpers', () => {
   it('escapes HTML and formats money and dates in Malay', () => {
@@ -96,5 +96,23 @@ describe('renewal reply link in the reminder email', () => {
     const r = reminderEmail(data);
     expect(r.html).toContain('Setuju, sambung tajaan');
     expect(r.html).not.toContain('Jawab: sambung atau tidak');
+  });
+});
+
+describe('pay link email', () => {
+  const link = 'https://app/bayar/' + 'a'.repeat(64);
+  it('invites the sponsor to pay the unpaid months through FPX', () => {
+    const r = payLinkEmail({ sponsorName: 'Ahmad <b>', link, purpose: 'bayar' });
+    expect(r.subject).toBe('PAUTAN BAYARAN TAJAAN ANAK YATIM - SYRIA CARE');
+    expect(r.html).toContain('Bayar sekarang');
+    expect(r.html).toContain(link);
+    expect(r.html).not.toContain('<b>');
+    expect(r.text).toContain(link);
+  });
+  it('invites the sponsor to register monthly Direct Debit', () => {
+    const r = payLinkEmail({ sponsorName: 'Ahmad', link, purpose: 'daftar' });
+    expect(r.subject).toBe('JEMPUTAN POTONGAN BULANAN AUTOMATIK (DIRECT DEBIT) - SYRIA CARE');
+    expect(r.html).toContain('Daftar potongan bulanan');
+    expect(r.text).toContain('Direct Debit');
   });
 });
