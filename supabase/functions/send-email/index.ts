@@ -1,12 +1,12 @@
 // Branded emails to sponsors through Resend. Staff only (admin or staff).
 //   preview: { mode: 'preview', kind, sponsor_id, data }            -> { subject, html, text, to }   (nothing is sent)
 //   send:    { mode: 'send', emails: [{ kind, sponsor_id, data, attachment? }] }   at most 60 per call
-// kind: 'reminder' | 'consent' | 'receipt'. The sponsor's name and address come from the database, never from the browser, and the
+// kind: 'reminder' | 'consent' | 'receipt' | 'paylink'. The sponsor's name and address come from the database, never from the browser, and the
 // email is built here from validated fields, so the browser cannot send arbitrary content in Syria Care's name.
 // Secrets: RESEND_API_KEY (required to send), EMAIL_FROM, EMAIL_REPLY_TO, EMAIL_LOGO_URL (optional). Without a key, sending answers { configured: false }.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { loadOverrides } from '../_shared/messageDefs.ts';
-import { BRAND, consentEmail, receiptEmail, reminderEmail, type Rendered } from './templates.ts';
+import { BRAND, consentEmail, payLinkEmail, receiptEmail, reminderEmail, type Rendered } from './templates.ts';
 
 import { ALLOWED_ORIGINS, APP_ORIGIN } from '../_shared/origins.ts';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -59,6 +59,12 @@ function build(kind: string, sponsor: Sponsor, data: Record<string, unknown>, or
     if (!okOrigin || !/\/tandatangan\/[0-9a-f]{64}$/.test(link)) throw new Invalid('Pautan tandatangan tidak sah.');
     const expiresOn = optStr(data.expiresOn, 10); if (expiresOn && !DATE.test(expiresOn)) throw new Invalid('Tarikh tidak sah.');
     return { rendered: consentEmail({ sponsorName: sponsor.name, orphanName: str(data.orphanName), orphanCode: str(data.orphanCode, 30), link, expiresOn, copy }, brand), log: { kind, orphan: optStr(data.orphanCode, 30) } };
+  }
+  if (kind === 'paylink') {
+    const link = str(data.link, 200);
+    if (!ALLOWED_ORIGINS.some(o => link.startsWith(`${o}/bayar/`)) || !/\/bayar\/[0-9a-f]{64}$/.test(link)) throw new Invalid('Pautan bayaran tidak sah.');
+    const purpose = data.purpose === 'daftar' ? 'daftar' as const : 'bayar' as const;
+    return { rendered: payLinkEmail({ sponsorName: sponsor.name, link, purpose }, brand), log: { kind, purpose } };
   }
   if (kind === 'receipt') {
     const month = str(data.month, 7); if (!YM.test(month)) throw new Invalid('Bulan tidak sah.');
@@ -142,7 +148,7 @@ Deno.serve(async req => {
         const sent = await resendSend(sponsor.email.trim(), built.rendered, built.attachment).catch(x => ({ ok: false, error: String(x?.message ?? x).slice(0, 200) }));
         results.push({ sponsor_id: sponsorId, ok: sent.ok, error: sent.ok ? undefined : sent.error });
         if (sent.ok) {
-          const action = e.kind === 'reminder' ? 'reminder.sent' : e.kind === 'consent' ? 'consent.emailed' : 'receipt.emailed';
+          const action = e.kind === 'reminder' ? 'reminder.sent' : e.kind === 'consent' ? 'consent.emailed' : e.kind === 'paylink' ? 'paylink.emailed' : 'receipt.emailed';
           await admin.from('audit_events').insert({ actor: who.user.id, action, table_name: 'sponsors', row_id: sponsorId, details: { channel: 'email_api', by: profile?.full_name ?? null, bulk: emails.length > 1, ...built.log } }).then(() => {}, () => {});
         }
         await new Promise(r => setTimeout(r, 550)); // Resend allows about 2 requests a second

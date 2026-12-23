@@ -320,6 +320,24 @@ Pautan ini peribadi untuk tuan/puan${expiry ? ` dan sah sehingga ${expiry}` : ""
 Jazakallahu khairan.`;
   return layout({ subject, preheader: `Semak profil ${orphan} dan tandatangan surat persetujuan.`, heading: "Surat persetujuan tajaan", body, text }, brand);
 }
+function payLinkEmail(d, brand = BRAND) {
+  const name = clean(d.sponsorName);
+  const daftar = d.purpose === "daftar";
+  const subject = daftar ? "JEMPUTAN POTONGAN BULANAN AUTOMATIK (DIRECT DEBIT) - SYRIA CARE" : "PAUTAN BAYARAN TAJAAN ANAK YATIM - SYRIA CARE";
+  const intro = daftar ? "Kami menjemput tuan/puan mendaftar potongan bulanan automatik (Direct Debit) bagi tajaan anak yatim. Daftar sekali sahaja, dan jumlah tajaan akan ditolak setiap bulan daripada akaun bank tuan/puan, tanpa perlu membayar secara manual lagi." : "Berikut pautan untuk membayar tajaan anak yatim bagi bulan yang belum dijelaskan, secara dalam talian melalui FPX. Anda akan dibawa ke halaman bayaran selamat Bayarcash.";
+  const label = daftar ? "Daftar potongan bulanan" : "Bayar sekarang";
+  const body = p(`Assalamualaikum ${esc(name)},`) + p(esc(intro)) + `<div style="margin:8px 0 14px;">${button({ label, href: d.link })}</div>` + note("Pautan ini <strong>peribadi</strong> untuk tuan/puan. Jangan kongsikannya kepada orang lain. Syria Care tidak menyimpan maklumat kad atau akaun bank anda.") + p("Jika butang tidak berfungsi, salin pautan ini ke pelayar anda:") + `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:1.5;word-break:break-all;"><a href="${esc(d.link)}" style="color:${TEAL};">${esc(d.link)}</a></p>` + p("Jazakallahu khairan.<br>Syria Care");
+  const text = `Assalamualaikum ${name},
+
+${intro}
+
+${d.link}
+
+Pautan ini peribadi untuk tuan/puan. Jangan kongsikannya kepada orang lain.
+
+Jazakallahu khairan.`;
+  return layout({ subject, preheader: daftar ? "Daftar sekali, potongan bulanan automatik." : "Bayar tajaan anak yatim secara dalam talian.", heading: daftar ? "Potongan bulanan automatik" : "Bayaran tajaan", body, text }, brand);
+}
 function receiptEmail(d, brand = BRAND) {
   const name = clean(d.sponsorName);
   const subject = words(d.copy, "email_receipt_subject", { resit: clean(d.receiptNo, 40).toUpperCase() });
@@ -405,6 +423,12 @@ function build(kind, sponsor2, data, origin, attachment, copy = {}) {
     const expiresOn = optStr(data.expiresOn, 10);
     if (expiresOn && !DATE.test(expiresOn)) throw new Invalid("Tarikh tidak sah.");
     return { rendered: consentEmail({ sponsorName: sponsor2.name, orphanName: str(data.orphanName), orphanCode: str(data.orphanCode, 30), link, expiresOn, copy }, brand), log: { kind, orphan: optStr(data.orphanCode, 30) } };
+  }
+  if (kind === "paylink") {
+    const link = str(data.link, 200);
+    if (!ALLOWED_ORIGINS.some((o) => link.startsWith(`${o}/bayar/`)) || !/\/bayar\/[0-9a-f]{64}$/.test(link)) throw new Invalid("Pautan bayaran tidak sah.");
+    const purpose = data.purpose === "daftar" ? "daftar" : "bayar";
+    return { rendered: payLinkEmail({ sponsorName: sponsor2.name, link, purpose }, brand), log: { kind, purpose } };
   }
   if (kind === "receipt") {
     const month = str(data.month, 7);
@@ -497,7 +521,7 @@ Deno.serve(async (req) => {
         const sent = await resendSend(sponsor2.email.trim(), built.rendered, built.attachment).catch((x) => ({ ok: false, error: String(x?.message ?? x).slice(0, 200) }));
         results.push({ sponsor_id: sponsorId, ok: sent.ok, error: sent.ok ? void 0 : sent.error });
         if (sent.ok) {
-          const action = e.kind === "reminder" ? "reminder.sent" : e.kind === "consent" ? "consent.emailed" : "receipt.emailed";
+          const action = e.kind === "reminder" ? "reminder.sent" : e.kind === "consent" ? "consent.emailed" : e.kind === "paylink" ? "paylink.emailed" : "receipt.emailed";
           await admin.from("audit_events").insert({ actor: who.user.id, action, table_name: "sponsors", row_id: sponsorId, details: { channel: "email_api", by: profile?.full_name ?? null, bulk: emails.length > 1, ...built.log } }).then(() => {
           }, () => {
           });
