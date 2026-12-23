@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { motion, useReducedMotion } from 'motion/react';
 import AnimatedCounter from './ui/AnimatedCounter.jsx';
 import Pagination from './ui/Pagination.jsx';
@@ -501,16 +502,16 @@ function AnnualReport({ orphans }) {
 export default function App() {
   const signToken = signTokenFrom(window.location.pathname);
   // The sponsor signing page needs no login and none of the staff data, so it never loads the workspace.
-  if (isPasswordSetupPath(window.location.pathname)) return <SetPasswordPage />;
+  if (isPasswordSetupPath(window.location.pathname)) return <><SetPasswordPage /><Analytics /></>;
   const renewalToken = renewalTokenFrom(window.location.pathname);
-  if (renewalToken !== null) return <RenewalPage token={renewalToken} />;
+  if (renewalToken !== null) return <><RenewalPage token={renewalToken} /><Analytics /></>;
   const payToken = payTokenFrom(window.location.pathname);
-  if (payToken !== null) return <PayPage token={payToken} />;
+  if (payToken !== null) return <><PayPage token={payToken} /><Analytics /></>;
   const payOrder = payResultFrom(window.location.pathname, window.location.search);
-  if (payOrder !== null) return <PayResultPage order={payOrder} />;
+  if (payOrder !== null) return <><PayResultPage order={payOrder} /><Analytics /></>;
   const mandateOrder = mandateResultFrom(window.location.pathname, window.location.search);
-  if (mandateOrder !== null) return <MandateResultPage order={mandateOrder} />;
-  return signToken === null ? <StaffApp /> : <ConsentSignPage token={signToken} />;
+  if (mandateOrder !== null) return <><MandateResultPage order={mandateOrder} /><Analytics /></>;
+  return signToken === null ? <><StaffApp /><Analytics /></> : <><ConsentSignPage token={signToken} /><Analytics /></>;
 }
 
 function StaffApp() {
