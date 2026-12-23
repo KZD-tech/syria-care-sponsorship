@@ -73,11 +73,12 @@ export default function PayPage({ token }) {
     <div className="mt-6">
       <p className="eyebrow mb-2 text-teal-600">Tajaan anak yatim</p>
       <h1 className="text-2xl font-bold">Bayar tajaan</h1>
-      <p className="mt-1.5 text-sm leading-relaxed text-slate-500">Assalamualaikum {data?.sponsor?.name}. {oneOffEnabled() ? 'Daftar potongan bulanan automatik, atau pilih bulan yang ingin dibayar melalui FPX.' : 'Daftar potongan bulanan automatik daripada akaun bank anda.'}</p>
+      <p className="mt-1.5 text-sm leading-relaxed text-slate-500">Assalamualaikum {data?.sponsor?.name}. {oneOffEnabled() ? 'Pilih bulan yang ingin dibayar, kemudian pilih kaedah pembayaran.' : 'Daftar potongan bulanan automatik daripada akaun bank anda.'}</p>
     </div>
     <div className="mt-5 space-y-4">
-      <DebitCard debit={data?.debit} onStart={startMandate} showEmpty={!oneOffEnabled()} />
-      {oneOffEnabled() && <PayPanel key={view.key || 'first'} due={data?.due || []} onPay={pay} />}
+      {oneOffEnabled()
+        ? <PayPanel key={view.key || 'first'} due={data?.due || []} onPay={pay} methods={<DebitCard debit={data?.debit} onStart={startMandate} />} />
+        : <DebitCard debit={data?.debit} onStart={startMandate} showEmpty />}
     </div>
   </Shell>;
 }

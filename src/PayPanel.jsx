@@ -5,8 +5,9 @@ import { PAY_CHANNELS, allKeys, groupDue, rm, selectedItems, selectedTotal, ymLa
 /**
  * Choose which months to pay and how. Used on the public pay page and in the sponsor portal.
  * `onPay(items, channel)` should start the payment (and throw an Error with a readable message on failure).
+ * `methods` (optional) is rendered under the total as "Pilih kaedah pembayaran": that node (Direct Debit), then ATAU, then the FPX box.
  */
-export default function PayPanel({ due, onPay }) {
+export default function PayPanel({ due, onPay, methods }) {
   const groups = useMemo(() => groupDue(due), [due]);
   const [selected, setSelected] = useState(() => allKeys(due));
   const [channel, setChannel] = useState(PAY_CHANNELS[0].id);
@@ -31,6 +32,20 @@ export default function PayPanel({ due, onPay }) {
 
   if (!groups.length) return <div className="card p-6 text-center"><p className="text-sm font-semibold text-slate-700">Tiada bayaran tertunggak</p><p className="mt-1.5 text-xs leading-relaxed text-slate-500">Semua tajaan anda yang dibayar secara manual telah dijelaskan. Jazakallahu khairan atas sokongan anda.</p></div>;
 
+  const fpxBox = <div className="card p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0"><h2 className="text-sm font-bold text-slate-800">Bayar melalui {PAY_CHANNELS[0].label}</h2><p className="mt-1 text-xs leading-relaxed text-slate-500">{PAY_CHANNELS[0].hint}.</p></div>
+          <span className="shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"><img src="/fpx-logo.png" alt="FPX" width="993" height="332" className="h-5 w-auto sm:h-6" /></span>
+        </div>
+      </div>;
+
+  const totalBar = <div className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+      <div><p className="text-xs text-slate-500">{count} bulan dipilih</p><p className="text-xl font-bold text-slate-800" aria-live="polite">{rm(total)}</p></div>
+      <button type="button" onClick={submit} disabled={busy || !count} className="btn btn-primary min-w-[170px] justify-center">{busy ? <><Loader2 size={16} className="animate-spin" />Memproses…</> : <><Lock size={15} />Bayar {rm(total)}</>}</button>
+    </div>;
+  const errorBox = error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs leading-relaxed text-rose-600">{error}</p>;
+  const note = <p className="text-center text-[11px] leading-relaxed text-slate-400">Anda akan dibawa ke halaman bayaran selamat Bayarcash. Syria Care tidak menyimpan maklumat kad atau akaun bank anda.</p>;
+
   return <div className="space-y-4">
     {groups.map(g => {
       const all = g.months.every(m => selected.has(m.key));
@@ -51,7 +66,7 @@ export default function PayPanel({ due, onPay }) {
       </section>;
     })}
 
-    {PAY_CHANNELS.length > 1
+    {!methods && (PAY_CHANNELS.length > 1
       ? <fieldset className="card p-4 sm:p-5">
         <legend className="sr-only">Kaedah bayaran</legend>
         <p className="text-xs font-semibold text-slate-600">Bayar menggunakan</p>
@@ -63,19 +78,22 @@ export default function PayPanel({ due, onPay }) {
           </label>)}
         </div>
       </fieldset>
-      : <div className="card p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0"><h2 className="text-sm font-bold text-slate-800">Bayar melalui {PAY_CHANNELS[0].label}</h2><p className="mt-1 text-xs leading-relaxed text-slate-500">{PAY_CHANNELS[0].hint}.</p></div>
-          <span className="shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"><img src="/fpx-logo.png" alt="FPX" width="993" height="332" className="h-5 w-auto sm:h-6" /></span>
-        </div>
-      </div>}
+      : fpxBox)}
 
-    {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs leading-relaxed text-rose-600">{error}</p>}
-
-    <div className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-      <div><p className="text-xs text-slate-500">{count} bulan dipilih</p><p className="text-xl font-bold text-slate-800" aria-live="polite">{rm(total)}</p></div>
-      <button type="button" onClick={submit} disabled={busy || !count} className="btn btn-primary min-w-[170px] justify-center">{busy ? <><Loader2 size={16} className="animate-spin" />Memproses…</> : <><Lock size={15} />Bayar {rm(total)}</>}</button>
-    </div>
-    <p className="text-center text-[11px] leading-relaxed text-slate-400">Anda akan dibawa ke halaman bayaran selamat Bayarcash. Syria Care tidak menyimpan maklumat kad atau akaun bank anda.</p>
+    {methods
+      ? <>
+        {errorBox}
+        {totalBar}
+        <h2 className="pt-2 text-sm font-bold text-slate-800">Pilih kaedah pembayaran</h2>
+        {methods}
+        <p className="text-center text-xs font-bold tracking-widest text-slate-400" aria-hidden="true">ATAU</p>
+        {fpxBox}
+        {note}
+      </>
+      : <>
+        {errorBox}
+        {totalBar}
+        {note}
+      </>}
   </div>;
 }
