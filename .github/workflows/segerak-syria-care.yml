@@ -1,8 +1,8 @@
 # Menolak cabang main ke repo Syria Care setiap kali ada gabungan, supaya Vercel mereka membina versi terkini.
-# Disediakan di repo KZD-tech sahaja: tanpa pemboleh ubah SYRIA_CARE_REPO (contoh repo salinan), langkah ini dilangkau.
+# Disediakan di repo KZD-tech sahaja: tanpa pemboleh ubah SYRIA_CARE_REPO, langkah ini dilangkau.
 # Tetapan (Settings, Secrets and variables, Actions):
-#   Variables: SYRIA_CARE_REPO  = pemilik/nama-repo di GitHub Syria Care
-#   Secrets:   SYRIA_CARE_PAT   = token (fine-grained) dengan Contents: Read and write pada repo itu sahaja
+#   Variables: SYRIA_CARE_REPO       = pemilik/nama-repo di GitHub Syria Care
+#   Secrets:   SYRIA_CARE_DEPLOY_KEY = kunci SSH peribadi; kunci awamnya dipasang sebagai Deploy key (Allow write access) pada repo itu
 # Panduan: docs/segerak-syria-care.md
 name: Segerak ke repo Syria Care
 
@@ -33,13 +33,18 @@ jobs:
           fetch-depth: 0
       - name: Tolak main ke repo Syria Care
         env:
-          TOKEN: ${{ secrets.SYRIA_CARE_PAT }}
+          DEPLOY_KEY: ${{ secrets.SYRIA_CARE_DEPLOY_KEY }}
           REPO: ${{ vars.SYRIA_CARE_REPO }}
           FORCE: ${{ inputs.force }}
         run: |
           set -euo pipefail
-          if [ -z "${TOKEN}" ]; then echo "Rahsia SYRIA_CARE_PAT belum ditetapkan." >&2; exit 1; fi
-          echo "::add-mask::${TOKEN}"
+          if [ -z "${DEPLOY_KEY}" ]; then echo "Rahsia SYRIA_CARE_DEPLOY_KEY belum ditetapkan." >&2; exit 1; fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${DEPLOY_KEY}" > ~/.ssh/segerak_key
+          chmod 600 ~/.ssh/segerak_key
+          ssh-keyscan -t ed25519,rsa github.com >> ~/.ssh/known_hosts 2>/dev/null
           args=""
           if [ "${FORCE}" = "true" ]; then args="--force"; fi
-          git push ${args} "https://x-access-token:${TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/main
+          GIT_SSH_COMMAND="ssh -i ${HOME}/.ssh/segerak_key -o IdentitiesOnly=yes" \
+            git push ${args} "git@github.com:${REPO}.git" HEAD:refs/heads/main
+          rm -f ~/.ssh/segerak_key
