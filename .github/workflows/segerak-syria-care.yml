@@ -1,0 +1,45 @@
+# Menolak cabang main ke repo Syria Care setiap kali ada gabungan, supaya Vercel mereka membina versi terkini.
+# Disediakan di repo KZD-tech sahaja: tanpa pemboleh ubah SYRIA_CARE_REPO (contoh repo salinan), langkah ini dilangkau.
+# Tetapan (Settings, Secrets and variables, Actions):
+#   Variables: SYRIA_CARE_REPO  = pemilik/nama-repo di GitHub Syria Care
+#   Secrets:   SYRIA_CARE_PAT   = token (fine-grained) dengan Contents: Read and write pada repo itu sahaja
+# Panduan: docs/segerak-syria-care.md
+name: Segerak ke repo Syria Care
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Ganti sejarah main di repo Syria Care (hanya untuk penyegerakan pertama)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: segerak-syria-care
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  segerak:
+    if: ${{ vars.SYRIA_CARE_REPO != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tolak main ke repo Syria Care
+        env:
+          TOKEN: ${{ secrets.SYRIA_CARE_PAT }}
+          REPO: ${{ vars.SYRIA_CARE_REPO }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TOKEN}" ]; then echo "Rahsia SYRIA_CARE_PAT belum ditetapkan." >&2; exit 1; fi
+          echo "::add-mask::${TOKEN}"
+          args=""
+          if [ "${FORCE}" = "true" ]; then args="--force"; fi
+          git push ${args} "https://x-access-token:${TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/main
