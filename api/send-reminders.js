@@ -91,21 +91,21 @@ var MESSAGE_DEFS = [
     key: "consent",
     label: "Pautan surat persetujuan",
     when: "Dihantar dari halaman Surat Persetujuan.",
-    vars: [sponsor, { id: "anak", label: "Nama anak tajaan", sample: "Ahmad" }, { id: "pautan", label: "Pautan tandatangan", sample: "https://syria-care-sponsorship.vercel.app/tandatangan/\u2026", required: true }, { id: "ayat_sah", label: "Ayat tempoh sah pautan (automatik)", sample: "Pautan ini sah sehingga 31 Disember 2026 dan hanya untuk tuan/puan. Jangan kongsikan kepada orang lain." }],
+    vars: [sponsor, { id: "anak", label: "Nama anak tajaan", sample: "Ahmad" }, { id: "pautan", label: "Pautan tandatangan", sample: "https://sponsorship.syriacare.org.my/tandatangan/\u2026", required: true }, { id: "ayat_sah", label: "Ayat tempoh sah pautan (automatik)", sample: "Pautan ini sah sehingga 31 Disember 2026 dan hanya untuk tuan/puan. Jangan kongsikan kepada orang lain." }],
     body: "Assalamualaikum {{sponsor}},\n\nTerima kasih kerana menaja {{anak}} melalui Syria Care.\n\nSila semak profil anak tajaan dan sahkan persetujuan tuan/puan secara digital melalui pautan ini:\n{{pautan}}\n\n{{ayat_sah}}\nJika ada soalan, hubungi orphan@syriacare.org.my.\n\nJazakallahu khairan.\nSyria Care"
   },
   {
     key: "pay_link_bayar",
     label: "Pautan bayar",
     when: 'Dihantar dari profil penaja ("Hantar pautan bayar").',
-    vars: [sponsor, { id: "pautan", label: "Pautan bayar", sample: "https://syria-care-sponsorship.vercel.app/bayar/\u2026", required: true }],
+    vars: [sponsor, { id: "pautan", label: "Pautan bayar", sample: "https://sponsorship.syriacare.org.my/bayar/\u2026", required: true }],
     body: "Assalamualaikum {{sponsor}},\n\nBerikut pautan untuk membayar tajaan anak yatim secara dalam talian.\n\n{{pautan}}\n\nPautan ini peribadi, jangan kongsikan kepada orang lain.\n\nJazakallahu khairan.\nSyria Care"
   },
   {
     key: "pay_link_daftar",
     label: "Jemputan potongan bulanan (Direct Debit)",
     when: 'Dihantar dari profil penaja ("Hantar jemputan potongan bulanan").',
-    vars: [sponsor, { id: "pautan", label: "Pautan pendaftaran", sample: "https://syria-care-sponsorship.vercel.app/bayar/\u2026", required: true }],
+    vars: [sponsor, { id: "pautan", label: "Pautan pendaftaran", sample: "https://sponsorship.syriacare.org.my/bayar/\u2026", required: true }],
     body: "Assalamualaikum {{sponsor}},\n\nUntuk memudahkan tuan/puan, kami sediakan pilihan potongan bulanan automatik daripada akaun bank bagi tajaan anak yatim. Daftar sekali sahaja melalui bank anda. Ada caj pendaftaran bank RM1.00 sekali sahaja (tidak dikembalikan), dan kelulusan bank mengambil 3 hingga 5 hari bekerja. Potongan dibuat pada awal setiap bulan dan tarikhnya tidak boleh dipilih. Ini pilihan sahaja; bayaran manual boleh diteruskan.\n\n{{pautan}}\n\nPautan ini peribadi, jangan kongsikan kepada orang lain.\n\nJazakallahu khairan.\nSyria Care"
   },
   {
@@ -237,8 +237,12 @@ ${LINK_LABEL[template]}
 ${link}${signed ? "\n\nSyria Care" : ""}`;
 }
 
+// supabase/functions/_shared/origins.ts
+var APP_ORIGIN = (Deno.env.get("APP_ORIGIN") ?? "https://sponsorship.syriacare.org.my").replace(/\/+$/, "");
+var extra = (Deno.env.get("EXTRA_ORIGINS") ?? "").split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean);
+var ALLOWED_ORIGINS = [APP_ORIGIN, ...extra, "http://localhost:5173", "http://localhost:4173"];
+
 // supabase/functions/send-reminders/index.ts
-var ALLOWED_ORIGINS = ["https://syria-care-sponsorship.vercel.app", "http://localhost:5173", "http://localhost:4173"];
 var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 var TEMPLATES = { payment_reminder: 4, contract_renewal: 3, autodebit_renewal: 3 };
 var MAX_MESSAGES = 200;

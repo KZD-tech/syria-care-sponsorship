@@ -31,7 +31,7 @@ Pada dialog emel, admin melihat **pratonton sebenar** emel itu (dalam bingkai te
 
 ## Selepas berpindah domain
 
-Ubah `ALLOWED_ORIGINS` dan `BRAND` (logo dan alamat laman) dalam `supabase/functions/send-email/`, dan ubah logo dalam templat Supabase dengan menjalankan semula skrip di bawah.
+Tetapkan `APP_ORIGIN` pada hos (Vercel). Alamat laman dan logo emel mengikutnya. Jika mahu menukar nilai lalai dalam kod, ubah `supabase/functions/_shared/origins.ts` dan `BRAND` dalam `supabase/functions/send-email/templates.ts`. Ubah logo dalam templat Supabase dengan menjalankan semula skrip di bawah.
 
 ## Mengubah rupa emel
 

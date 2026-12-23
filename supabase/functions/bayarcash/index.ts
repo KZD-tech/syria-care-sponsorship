@@ -16,8 +16,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { otpVerified } from '../_shared/otp.ts';
 import { CHANNELS, ENVIRONMENTS, MANDATE_ORDER, ORDER, TOKEN, buildIntent, buildMandate, callbackChecksumOk, klToIso, mandateState, money, orderState, payerId, pickSuccess, tomorrowKl, txMandateId, txOutcome, type MandateTx, type Tx } from './core.ts';
 
-const APP_ORIGIN = Deno.env.get('APP_ORIGIN') ?? 'https://syria-care-sponsorship.vercel.app';
-const ALLOWED_ORIGINS = [APP_ORIGIN, 'http://localhost:5173', 'http://localhost:4173'];
+import { ALLOWED_ORIGINS, APP_ORIGIN } from '../_shared/origins.ts';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const YM = /^\d{4}-(0[1-9]|1[0-2])$/;
 

@@ -7,7 +7,7 @@ import { murpatiConfigured, murpatiReady, murpatiSend, murpatiSendDocument } fro
 import { consentText, payLinkText, receiptText } from './text.ts';
 import { loadOverrides } from '../_shared/messageDefs.ts';
 
-const ALLOWED_ORIGINS = ['https://syria-care-sponsorship.vercel.app', 'http://localhost:5173', 'http://localhost:4173'];
+import { ALLOWED_ORIGINS } from '../_shared/origins.ts';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const YM = /^\d{4}-\d{2}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

@@ -15,11 +15,11 @@ import { createClient } from "@supabase/supabase-js";
 
 // supabase/functions/send-email/templates.ts
 var BRAND = {
-  logo: "https://syria-care-sponsorship.vercel.app/syria-care-logo.png",
+  logo: "https://sponsorship.syriacare.org.my/syria-care-logo.png",
   email: "orphan@syriacare.org.my",
   phone: "011-2100 4807",
   whatsapp: "601121004807",
-  site: "https://syria-care-sponsorship.vercel.app"
+  site: "https://sponsorship.syriacare.org.my"
 };
 var TEAL = "#135d6f";
 var INK = "#17282c";
@@ -75,6 +75,11 @@ Sah selama ${Number(d.minutes)} minit. Jangan kongsikan kod ini kepada sesiapa. 
   return { ...r, html: r.html.replace("Anda menerima emel ini kerana anda penaja anak yatim bersama Syria Care. Balas emel ini jika ada pertanyaan.", "Emel keselamatan automatik daripada Syria Care.") };
 }
 
+// supabase/functions/_shared/origins.ts
+var APP_ORIGIN = (Deno.env.get("APP_ORIGIN") ?? "https://sponsorship.syriacare.org.my").replace(/\/+$/, "");
+var extra = (Deno.env.get("EXTRA_ORIGINS") ?? "").split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean);
+var ALLOWED_ORIGINS = [APP_ORIGIN, ...extra, "http://localhost:5173", "http://localhost:4173"];
+
 // supabase/functions/_shared/authMail.ts
 async function sendMail(to, r) {
   const res = await fetch("https://api.resend.com/emails", {
@@ -89,7 +94,6 @@ async function sendMail(to, r) {
 }
 
 // supabase/functions/login-otp/index.ts
-var ALLOWED_ORIGINS = ["https://syria-care-sponsorship.vercel.app", "http://localhost:5173", "http://localhost:4173"];
 var TTL_MIN = 10;
 var MAX_TRIES = 5;
 var MAX_SENDS_PER_HOUR = 5;

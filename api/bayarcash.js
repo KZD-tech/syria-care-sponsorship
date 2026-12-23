@@ -135,9 +135,12 @@ var txOutcome = (status) => {
   return "pending";
 };
 
+// supabase/functions/_shared/origins.ts
+var APP_ORIGIN = (Deno.env.get("APP_ORIGIN") ?? "https://sponsorship.syriacare.org.my").replace(/\/+$/, "");
+var extra = (Deno.env.get("EXTRA_ORIGINS") ?? "").split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean);
+var ALLOWED_ORIGINS = [APP_ORIGIN, ...extra, "http://localhost:5173", "http://localhost:4173"];
+
 // supabase/functions/bayarcash/index.ts
-var APP_ORIGIN = Deno.env.get("APP_ORIGIN") ?? "https://syria-care-sponsorship.vercel.app";
-var ALLOWED_ORIGINS = [APP_ORIGIN, "http://localhost:5173", "http://localhost:4173"];
 var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 var YM = /^\d{4}-(0[1-9]|1[0-2])$/;
 var cors = (origin) => ({
